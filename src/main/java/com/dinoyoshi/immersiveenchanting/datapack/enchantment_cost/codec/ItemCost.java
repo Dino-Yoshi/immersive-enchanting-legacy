@@ -36,6 +36,15 @@ public final class ItemCost {
     return ids;
   }
 
+  /** The metadata of each item, in the same order as {@link #items()}. */
+  public List<Integer> metas() {
+    List<Integer> metas = new ArrayList<>();
+    for (ItemRef item : items) {
+      metas.add(item.meta());
+    }
+    return metas;
+  }
+
   /** The ore dictionary name, or null for an item cost. */
   public String tag() {
     return tag;

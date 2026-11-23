@@ -9,10 +9,28 @@ import net.minecraft.util.ResourceLocation;
 /** A texture drawn at its own size. Each PNG is bound as its own texture. */
 public enum Sprite {
   ENCHANTING_TABLE_GUI("textures/gui/container/enchanting_table.png", 256, 256),
+  BACKGROUND_TILE("textures/gui/sprites/background_tile.png", 16, 16),
+  ALT_BACKGROUND_TILE("textures/gui/sprites/alt_background_tile.png", 16, 16),
 
   ENCHANTING_TABLE_TOP("textures/gui/sprites/enchantingtab/enchanting_table_top.png", 32, 32),
   BOOK_OPEN("textures/gui/sprites/enchantingtab/book_open.png", 32, 32),
-  BOOK_CLOSED("textures/gui/sprites/enchantingtab/book_closed.png", 32, 32);
+  BOOK_CLOSED("textures/gui/sprites/enchantingtab/book_closed.png", 32, 32),
+
+  XP_LEVEL("textures/gui/sprites/tooltip/xp_level.png", 16, 16),
+  MOUSE_HINT_OFF("textures/gui/sprites/tooltip/mouse_hint_off.png", 8, 8),
+  MOUSE_HINT_ON("textures/gui/sprites/tooltip/mouse_hint_on.png", 8, 8),
+
+  BASIC_NODE_UNOBTAINED("textures/gui/sprites/node/basic_node_unobtained.png", 26, 26),
+  BASIC_NODE_OBTAINED("textures/gui/sprites/node/basic_node_obtained.png", 26, 26),
+  ADVANCED_NODE_UNOBTAINED("textures/gui/sprites/node/advanced_node_unobtained.png", 26, 26),
+  ADVANCED_NODE_OBTAINED("textures/gui/sprites/node/advanced_node_obtained.png", 26, 26),
+  ELITE_NODE_UNOBTAINED("textures/gui/sprites/node/elite_node_unobtained.png", 26, 26),
+  ELITE_NODE_OBTAINED("textures/gui/sprites/node/elite_node_obtained.png", 26, 26),
+  LOCKED_NODE("textures/gui/sprites/node/locked_node.png", 26, 26),
+  ALERT_NODE("textures/gui/sprites/node/alert_node.png", 26, 26),
+  ERROR_NODE("textures/gui/sprites/node/error_node.png", 26, 26);
+
+  private static final float BYTE = 255F;
 
   private final ResourceLocation location;
   private final int width;
@@ -24,11 +42,43 @@ public enum Sprite {
     this.height = height;
   }
 
+  public ResourceLocation location() {
+    return location;
+  }
+
+  public int width() {
+    return width;
+  }
+
+  public int height() {
+    return height;
+  }
+
   /** Draws the whole texture with its top-left corner at x, y. */
   public void draw(int x, int y) {
-    // Earlier fills leave their colour set, which would tint the texture.
-    GlStateManager.color(1F, 1F, 1F, 1F);
-    Minecraft.getMinecraft().getTextureManager().bindTexture(location);
+    draw(x, y, 0xFFFFFFFF);
+  }
+
+  /** Draws the whole texture at x, y, multiplied by the ARGB colour. */
+  public void draw(int x, int y, int argb) {
+    blit(location, x, y, width, height, argb);
+  }
+
+  /** Draws a texture that is {@code width} by {@code height} pixels, tinted by an ARGB colour. */
+  public static void blit(ResourceLocation texture, int x, int y, int width, int height, int argb) {
+    tint(argb);
+    Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
     Gui.drawModalRectWithCustomSizedTexture(x, y, 0F, 0F, width, height, width, height);
+    tint(0xFFFFFFFF);
+  }
+
+  /** Sets the colour every following draw is multiplied by. */
+  static void tint(int argb) {
+    GlStateManager.enableBlend();
+    GlStateManager.color(
+        ((argb >> 16) & 0xFF) / BYTE,
+        ((argb >> 8) & 0xFF) / BYTE,
+        (argb & 0xFF) / BYTE,
+        ((argb >> 24) & 0xFF) / BYTE);
   }
 }

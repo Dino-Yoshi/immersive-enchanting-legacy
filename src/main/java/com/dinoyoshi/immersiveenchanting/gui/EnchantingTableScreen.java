@@ -1,39 +1,223 @@
 package com.dinoyoshi.immersiveenchanting.gui;
 
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
+import com.dinoyoshi.immersiveenchanting.gui.canvas.Canvas;
+import com.dinoyoshi.immersiveenchanting.gui.canvas.CanvasCamera;
 import com.dinoyoshi.immersiveenchanting.gui.core.ScreenState;
 import com.dinoyoshi.immersiveenchanting.gui.core.Sprite;
 import com.dinoyoshi.immersiveenchanting.gui.tab.TabButton;
 import com.dinoyoshi.immersiveenchanting.gui.tab.book.BookTab;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.EnchantingTab;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.BranchManager;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.CostRenderer;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.TooltipManager;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
+import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
 
-/** The enchanting table's screen: the table background, the central slot and the two tabs. */
+/** The enchanting table's screen: the canvas with the enchanting tab, the book tab and the tabs. */
 public final class EnchantingTableScreen extends GuiContainer {
 
   private static final int IMAGE_SIZE = 256;
-  private static final int CANVAS_BOTTOM = 122;
-  private static final int CANVAS_COLOR = 0xFF000000;
+  private static final int VIEWPORT_INSET = 4;
+  private static final int WHEEL_NOTCH = 120;
+  private static final float TOOLTIP_Z = 300F;
 
   private final EnchantingTableMenu menu;
+  private final Canvas canvas;
   private final EnchantingTab enchantingTab;
   private final BookTab bookTab;
   private final TabButton tabButton;
+  private final CostRenderer enchantmentCostRenderer;
+  private final TooltipManager tooltipManager;
+  private CanvasCamera camera;
   private ScreenState state = ScreenState.ENCHANTING;
+  private ItemStack lastTool = ItemStack.EMPTY;
+  private List<String> lastAvailable = Collections.emptyList();
 
   public EnchantingTableScreen(EnchantingTableMenu menu) {
     super(menu);
     this.menu = menu;
     this.xSize = IMAGE_SIZE;
     this.ySize = IMAGE_SIZE;
+    this.canvas = new Canvas(this);
     this.enchantingTab = new EnchantingTab(this);
     this.bookTab = new BookTab();
     this.tabButton = new TabButton(this);
+    this.enchantmentCostRenderer = new CostRenderer();
+    this.tooltipManager = new TooltipManager(this);
+  }
+
+  @Override
+  public void initGui() {
+    super.initGui();
+    camera = new CanvasCamera(this, guiLeft + VIEWPORT_INSET, guiTop + VIEWPORT_INSET);
+    // Size the canvas for the tool first, so the camera centres on the final canvas.
+    refresh();
+    camera.centerCameraOnCanvas();
+  }
+
+  @Override
+  public void updateScreen() {
+    super.updateScreen();
+    ItemStack tool = menu.getToolSlot().getStack();
+    List<String> available = menu.getAvailableEnchantments();
+    if (!ItemStack.areItemStacksEqual(tool, lastTool) || !available.equals(lastAvailable)) {
+      boolean toolChanged = tool.getItem() != lastTool.getItem();
+      refresh();
+      if (toolChanged && camera != null) {
+        camera.setDraggingEnabled(!tool.isEmpty());
+        resetCamera();
+      }
+    }
+  }
+
+  /** Rebuilds the branches for the tool in the slot, and sizes the canvas to fit them. */
+  private void refresh() {
+    ItemStack tool = menu.getToolSlot().getStack();
+    lastTool = tool.copy();
+    lastAvailable = new ArrayList<>(menu.getAvailableEnchantments());
+    enchantingTab.branchManager().buildBranches(tool);
+    canvas.setSizeToFitNodes(BranchManager.highestLevel(CostRegistry.client()));
+    enchantingTab.branchManager().positionBranches();
+  }
+
+  private void resetCamera() {
+    camera.setZoom(1f);
+    camera.centerCameraOnCanvas();
+  }
+
+  @Override
+  protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
+    if (camera != null) {
+      drawCanvas(mouseX, mouseY);
+    }
+    Sprite.ENCHANTING_TABLE_GUI.draw(guiLeft, guiTop);
+    if (state == ScreenState.BOOKS) {
+      bookTab.render(mouseX, mouseY);
+    }
+    tabButton.render(mouseX, mouseY);
+  }
+
+  /** Draws the canvas and its nodes, moved and zoomed by the camera and clipped to the viewport. */
+  private void drawCanvas(int mouseX, int mouseY) {
+    enableViewportScissor();
+    GlStateManager.pushMatrix();
+    GlStateManager.translate(camera.VIEWPORT_X, camera.VIEWPORT_Y, 0F);
+    GlStateManager.scale(camera.zoom(), camera.zoom(), 1F);
+    GlStateManager.translate(-camera.x(), -camera.y(), 0F);
+    canvas.render(mouseX, mouseY);
+    if (state == ScreenState.ENCHANTING) {
+      enchantingTab.render(mouseX, mouseY);
+    }
+    GlStateManager.popMatrix();
+    GL11.glDisable(GL11.GL_SCISSOR_TEST);
+  }
+
+  @Override
+  protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
+    fontRenderer.drawString(I18n.format("container.inventory"), 16, ySize - 94 - 33, 0x404040);
+  }
+
+  @Override
+  public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+    drawDefaultBackground();
+    super.drawScreen(mouseX, mouseY, partialTicks);
+    if (state == ScreenState.ENCHANTING) {
+      updateTooltips(mouseX, mouseY);
+    }
+    tabButton.renderTooltip(mouseX, mouseY);
+  }
+
+  /** Draws the open tooltip, and drops it when no node asked for it this frame. */
+  private void updateTooltips(int mouseX, int mouseY) {
+    // Lifted above the canvas, so its depth does not hide the tooltip.
+    GlStateManager.pushMatrix();
+    GlStateManager.translate(0F, 0F, TOOLTIP_Z);
+    enchantingTab.renderTooltip(mouseX, mouseY);
+    List<Node> rendered = enchantingTab.branchManager().getAllNodes();
+    if (tooltipManager.hasActiveTooltip()
+        && !rendered.contains(tooltipManager.getActiveTooltipNode())) {
+      tooltipManager.clearActiveTooltip();
+    }
+    if (tooltipManager.hasActiveTooltip()) {
+      tooltipManager.getActiveTooltip().render(mouseX, mouseY);
+    }
+    GlStateManager.popMatrix();
+    if (!tooltipManager.isTooltipRequestedThisFrame() && !tooltipManager.isTooltipLocked()) {
+      tooltipManager.clearActiveTooltip();
+    }
+    tooltipManager.resetFrameState();
+  }
+
+  @Override
+  protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+    if (tabButton.onClick(mouseX, mouseY)) {
+      return;
+    }
+    if (state == ScreenState.ENCHANTING) {
+      if (enchantingTab.onClick(mouseX, mouseY, button)) {
+        return;
+      }
+      if (tooltipManager.hasActiveTooltip()
+          && tooltipManager.getActiveTooltip().onMouseClick(mouseX, mouseY, button)) {
+        return;
+      }
+      if (camera.onMouseClick(mouseX, mouseY, button)) {
+        return;
+      }
+    }
+    super.mouseClicked(mouseX, mouseY, button);
+  }
+
+  @Override
+  protected void mouseClickMove(int mouseX, int mouseY, int button, long timeSinceLastClick) {
+    if (camera != null && camera.onMouseDrag(mouseX, mouseY)) {
+      return;
+    }
+    super.mouseClickMove(mouseX, mouseY, button, timeSinceLastClick);
+  }
+
+  @Override
+  protected void mouseReleased(int mouseX, int mouseY, int button) {
+    if (camera != null) {
+      camera.onMouseRelease();
+    }
+    super.mouseReleased(mouseX, mouseY, button);
+  }
+
+  @Override
+  public void handleMouseInput() throws IOException {
+    int wheel = Mouse.getEventDWheel();
+    if (wheel != 0 && camera != null && state == ScreenState.ENCHANTING) {
+      int mouseX = Mouse.getEventX() * width / mc.displayWidth;
+      int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
+      camera.onMouseScrolled(mouseX, mouseY, wheel / (double) WHEEL_NOTCH);
+    }
+    super.handleMouseInput();
+  }
+
+  /** Clips the drawing to the viewport. GL's origin is the bottom left, in device pixels. */
+  private void enableViewportScissor() {
+    ScaledResolution resolution = new ScaledResolution(Minecraft.getMinecraft());
+    int scale = resolution.getScaleFactor();
+    GL11.glEnable(GL11.GL_SCISSOR_TEST);
+    GL11.glScissor(
+        camera.VIEWPORT_X * scale,
+        mc.displayHeight - (camera.VIEWPORT_Y + camera.VIEWPORT_HEIGHT) * scale,
+        camera.VIEWPORT_WIDTH * scale,
+        camera.VIEWPORT_HEIGHT * scale);
   }
 
   public EnchantingTableMenu getMenu() {
@@ -53,6 +237,10 @@ public final class EnchantingTableScreen extends GuiContainer {
     return state;
   }
 
+  public boolean isState(ScreenState state) {
+    return this.state == state;
+  }
+
   /** Switches between the enchanting tab and the book tab. */
   public void toggleTab() {
     if (state == ScreenState.ENCHANTING) {
@@ -61,6 +249,26 @@ public final class EnchantingTableScreen extends GuiContainer {
     } else {
       state = ScreenState.ENCHANTING;
     }
+  }
+
+  public Canvas canvas() {
+    return canvas;
+  }
+
+  public CanvasCamera camera() {
+    return camera;
+  }
+
+  public EnchantingTab enchantingTab() {
+    return enchantingTab;
+  }
+
+  public CostRenderer enchantmentCostRenderer() {
+    return enchantmentCostRenderer;
+  }
+
+  public TooltipManager tooltipManager() {
+    return tooltipManager;
   }
 
   /** Draws an item at x, y with the lighting the GUI uses for items. */
@@ -76,43 +284,5 @@ public final class EnchantingTableScreen extends GuiContainer {
 
   public void drawTextTooltip(String text, int mouseX, int mouseY) {
     drawHoveringText(Collections.singletonList(text), mouseX, mouseY);
-  }
-
-  @Override
-  protected void drawGuiContainerBackgroundLayer(float partialTicks, int mouseX, int mouseY) {
-    drawRect(guiLeft + 4, guiTop + 4, guiLeft + 252, guiTop + CANVAS_BOTTOM, CANVAS_COLOR);
-    Sprite.ENCHANTING_TABLE_GUI.draw(guiLeft, guiTop);
-    if (state == ScreenState.ENCHANTING) {
-      enchantingTab.render(mouseX, mouseY);
-    } else {
-      bookTab.render(mouseX, mouseY);
-    }
-    tabButton.render(mouseX, mouseY);
-  }
-
-  @Override
-  protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
-    fontRenderer.drawString(I18n.format("container.inventory"), 16, ySize - 94 - 33, 0x404040);
-  }
-
-  @Override
-  public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-    drawDefaultBackground();
-    super.drawScreen(mouseX, mouseY, partialTicks);
-    if (state == ScreenState.ENCHANTING) {
-      enchantingTab.renderTooltip(mouseX, mouseY);
-    }
-    tabButton.renderTooltip(mouseX, mouseY);
-  }
-
-  @Override
-  protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
-    if (tabButton.onClick(mouseX, mouseY)) {
-      return;
-    }
-    if (state == ScreenState.ENCHANTING && enchantingTab.onClick(mouseX, mouseY, button)) {
-      return;
-    }
-    super.mouseClicked(mouseX, mouseY, button);
   }
 }
