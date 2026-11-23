@@ -115,6 +115,133 @@ tasks.register('runGameTests', JavaExec) {
     }
 }
 
+// Dedicated-server check: boots a dedicated server with server-only overrides, joins it with a dev client
+// and runs the dedicated scenarios. Kept out of build and check, like runGameTests.
+tasks.register('runServerTests', JavaExec) {
+    group = 'verification'
+    description = 'Boots a dedicated server, joins it with a dev client and fails when a scenario or the server fails.'
+    dependsOn tasks.named('gameTestClasses')
+    dependsOn { tasks.named('runClient').get().dependsOn }
+    dependsOn { tasks.named('runServer').get().dependsOn }
+    // The client classpath includes the launcher jar, which only this task builds.
+    dependsOn tasks.named('packageMcLauncher')
+    // The scenario report decides the result, so the client's exit code does not stop the server cleanup.
+    ignoreExitValue = true
+    def outputDir = layout.buildDirectory.dir('server-tests')
+    def runDir = layout.projectDirectory.dir('run/server-tests').asFile
+    def serverDir = new File(runDir, 'server')
+    def clientDir = new File(runDir, 'client')
+    def serverPort = 25577
+    doFirst {
+        def client = tasks.named('runClient').get()
+        def server = tasks.named('runServer').get()
+        project.delete(runDir, outputDir.get().asFile)
+        serverDir.mkdirs()
+        clientDir.mkdirs()
+        outputDir.get().asFile.mkdirs()
+
+        new File(serverDir, 'eula.txt').text = 'eula=true\n'
+        new File(serverDir, 'server.properties').text = """\
+online-mode=false
+server-ip=127.0.0.1
+server-port=${serverPort}
+level-name=world
+level-type=FLAT
+generate-structures=false
+spawn-protection=0
+spawn-animals=false
+spawn-monsters=false
+spawn-npcs=false
+gamemode=survival
+difficulty=peaceful
+max-players=4
+view-distance=10
+white-list=false
+enable-rcon=false
+enable-query=false
+"""
+        // The dev player is the op. Offline mode names the player by its offline UUID.
+        def opUuid = UUID.nameUUIDFromBytes('OfflinePlayer:Developer'.getBytes('UTF-8'))
+        new File(serverDir, 'ops.json').text =
+                """[{"uuid":"${opUuid}","name":"Developer","level":4,"bypassesPlayerLimit":false}]\n"""
+        // Server-only cost and config overrides. The client folder gets none of them.
+        project.copy {
+            from layout.projectDirectory.dir('src/gameTest/resources/dedicated/config')
+            into new File(serverDir, 'config')
+        }
+
+        def javaExe = server.javaLauncher.get().executablePath.asFile.absolutePath
+        def serverCmd = [javaExe] + server.calculateJvmArgs() +
+                ['-classpath', (server.classpath + sourceSets.gameTest.output).asPath, server.mainClass.get()] +
+                server.calculateArgs()
+        def serverConsole = new File(outputDir.get().asFile, 'server-console.txt')
+        def process = new ProcessBuilder(serverCmd).directory(serverDir)
+                .redirectErrorStream(true).redirectOutput(serverConsole).start()
+        ext.serverProcess = process
+
+        def latest = new File(serverDir, 'logs/latest.log')
+        def bootDeadline = System.currentTimeMillis() + 300_000L
+        while (!(latest.exists() && latest.text.contains('Done ('))) {
+            if (!process.alive) {
+                throw new GradleException("the dedicated server exited while booting, see ${serverConsole}")
+            }
+            if (System.currentTimeMillis() > bootDeadline) {
+                process.destroyForcibly()
+                throw new GradleException("the dedicated server did not finish booting, see ${serverConsole}")
+            }
+            Thread.sleep(1000L)
+        }
+
+        mainClass.set(client.mainClass.get())
+        classpath = client.classpath + sourceSets.gameTest.output
+        def clientArgs = new ArrayList<String>(client.calculateArgs())
+        def gameDirArg = clientArgs.indexOf('--gameDir')
+        if (gameDirArg >= 0) {
+            clientArgs[gameDirArg + 1] = clientDir.absolutePath
+        }
+        clientArgs += ['--server', '127.0.0.1', '--port', "${serverPort}"]
+        args = clientArgs
+        def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
+        jvmArgs = client.calculateJvmArgs() + props + [
+            '-Dimmersiveenchanting.gameTestMode=dedicated',
+            "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
+            "-Dimmersiveenchanting.gameTestDir=${outputDir.get().asFile.absolutePath}"
+        ]
+        ['gameTestOnly', 'gameTestRepeat'].each { name ->
+            if (project.hasProperty(name)) {
+                jvmArgs "-Dimmersiveenchanting.${name}=${project.property(name)}"
+            }
+        }
+        workingDir = clientDir
+    }
+    doLast {
+        def process = ext.serverProcess
+        def problems = []
+        if (!process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) {
+            process.destroyForcibly().waitFor()
+            problems << 'the server did not stop after the client finished'
+        }
+        if (process.exitValue() != 0) {
+            problems << "the server exited with ${process.exitValue()}"
+        }
+        def report = new File(outputDir.get().asFile, 'report.txt')
+        if (!report.exists()) {
+            problems << 'the client wrote no report'
+        } else {
+            report.readLines().findAll { it.startsWith('FAIL') }.each { problems << it }
+        }
+        if (new File(serverDir, 'crash-reports').exists()) {
+            problems << 'the server wrote a crash report, see run/server-tests/server/crash-reports'
+        }
+        new File(serverDir, 'logs/latest.log').readLines().findAll { line ->
+            ['NoClassDefFoundError', 'ClassNotFoundException', 'invalid side', 'Exception'].any { line.contains(it) }
+        }.each { problems << "server log: ${it}" }
+        if (!problems.isEmpty()) {
+            throw new GradleException('runServerTests failed:\n  ' + problems.join('\n  '))
+        }
+    }
+}
+
 test {
     useJUnitPlatform()
     javaLauncher.set(javaToolchains.launcherFor {

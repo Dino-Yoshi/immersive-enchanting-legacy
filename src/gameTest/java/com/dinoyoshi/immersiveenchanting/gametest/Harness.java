@@ -9,11 +9,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.play.client.CPacketHeldItemChange;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumFacing;
@@ -38,6 +40,7 @@ final class Harness {
   private static final int SCREENSHOT_DELAY_TICKS = 10;
   private static final String SCREENSHOT_DIR_PROPERTY = "immersiveenchanting.gameTestDir";
   private static final String DEFAULT_SCREENSHOT_DIR = "build/game-tests";
+  private static final String MODE_PROPERTY = "immersiveenchanting.gameTestMode";
 
   private static final WorldSettings SETTINGS =
       new WorldSettings(1L, GameType.SURVIVAL, false, false, WorldType.FLAT);
@@ -46,6 +49,20 @@ final class Harness {
   private volatile UUID playerId;
   private volatile String worldName;
   private volatile int[] pointer;
+
+  /** True when the run joins a dedicated server instead of launching its own world. */
+  static boolean dedicated() {
+    return "dedicated".equals(System.getProperty(MODE_PROPERTY));
+  }
+
+  /** The suite starts once the main menu is up, or once the dedicated server has been joined. */
+  static boolean readyToStart() {
+    Minecraft mc = Minecraft.getMinecraft();
+    if (dedicated()) {
+      return mc.world != null && mc.player != null && !mc.isIntegratedServerRunning();
+    }
+    return mc.currentScreen instanceof GuiMainMenu;
+  }
 
   /** Called from the client END tick. */
   void onClientTick() {
@@ -79,6 +96,9 @@ final class Harness {
   }
 
   <T> T onServer(Callable<T> task) throws Exception {
+    if (dedicated()) {
+      throw new ScenarioFailed("the server runs in its own process, so it cannot be read here");
+    }
     IntegratedServer server = Minecraft.getMinecraft().getIntegratedServer();
     if (server == null) {
       throw new ScenarioFailed("no integrated server running");
@@ -114,6 +134,9 @@ final class Harness {
   void awaitUntil(String what, boolean onServerThread, Callable<Boolean> condition, int maxTicks)
       throws Exception {
     for (int i = 0; ; i++) {
+      if (dedicated() && Minecraft.getMinecraft().world == null) {
+        throw new ScenarioFailed("the client left the dedicated server while waiting for " + what);
+      }
       boolean met = Boolean.TRUE.equals(onServerThread ? onServer(condition) : onClient(condition));
       if (met) {
         return;
@@ -156,6 +179,19 @@ final class Harness {
           return null;
         });
     awaitWorld();
+  }
+
+  /** Waits until the client has joined the dedicated server and has its world. */
+  void awaitDedicatedWorld() throws Exception {
+    awaitUntil("the dedicated server to join", false, Harness::readyToStart, LOAD_TICKS);
+    onServerCommands();
+  }
+
+  /** Commands the dedicated server needs before the scenarios, sent as the op player. */
+  private void onServerCommands() throws Exception {
+    runServerCommand("gamerule doMobSpawning false");
+    runServerCommand("gamerule doDaylightCycle false");
+    runServerCommand("time set 6000");
   }
 
   void awaitWorld() throws Exception {
@@ -203,11 +239,25 @@ final class Harness {
 
   /** Sets a block on the server and waits until the client shows the same state. */
   void placeBlock(BlockPos pos, IBlockState state) throws Exception {
-    onServer(
-        () -> {
-          world().setBlockState(pos, state);
-          return null;
-        });
+    if (dedicated()) {
+      String block = Block.REGISTRY.getNameForObject(state.getBlock()).toString();
+      int meta = state.getBlock().getMetaFromState(state);
+      runServerCommand(
+          String.format(
+              Locale.ROOT,
+              "setblock %d %d %d %s %d",
+              pos.getX(),
+              pos.getY(),
+              pos.getZ(),
+              block,
+              meta));
+    } else {
+      onServer(
+          () -> {
+            world().setBlockState(pos, state);
+            return null;
+          });
+    }
     awaitUntil(
         "the block to reach the client",
         false,
@@ -217,6 +267,10 @@ final class Harness {
 
   /** Puts the stack in the server player's main hand and waits until the client has it. */
   void holdOnServer(ItemStack stack) throws Exception {
+    if (dedicated()) {
+      holdByCommand(stack);
+      return;
+    }
     onServer(
         () -> {
           serverPlayer().setHeldItem(EnumHand.MAIN_HAND, stack.copy());
@@ -270,8 +324,34 @@ final class Harness {
     return onClient(() -> Minecraft.getMinecraft().player.getName());
   }
 
-  /** Runs a command as the integrated server console, which may use any command. */
+  /**
+   * Stops the dedicated server from the op player, then gives the packet a moment to leave. Does
+   * nothing for the integrated server, which the client stops with its own exit.
+   */
+  void stopServer() {
+    if (!dedicated()) {
+      return;
+    }
+    try {
+      runServerCommand("stop");
+      Thread.sleep(1000L);
+    } catch (Exception e) {
+      // The client may already be gone; the build waits for the server process either way.
+    }
+  }
+
+  /**
+   * Runs a command. The integrated server takes it as its console, which may use any command. A
+   * dedicated server takes it as the op player's chat, so the client sends it.
+   */
   int runServerCommand(String command) throws Exception {
+    if (dedicated()) {
+      return onClient(
+          () -> {
+            Minecraft.getMinecraft().player.sendChatMessage("/" + command);
+            return 0;
+          });
+    }
     return onServer(
         () -> {
           IntegratedServer server = Minecraft.getMinecraft().getIntegratedServer();
@@ -280,6 +360,42 @@ final class Harness {
   }
 
   // Helpers.
+
+  /** Clears the op player, gives the stack, and holds the first hotbar slot where it lands. */
+  private void holdByCommand(ItemStack stack) throws Exception {
+    String player = clientPlayerName();
+    runServerCommand("clear " + player);
+    awaitUntil(
+        "the inventory to clear",
+        false,
+        () -> Minecraft.getMinecraft().player.inventory.isEmpty(),
+        200);
+    onClient(
+        () -> {
+          Minecraft.getMinecraft().player.inventory.currentItem = 0;
+          Minecraft.getMinecraft().getConnection().sendPacket(new CPacketHeldItemChange(0));
+          return null;
+        });
+    if (!stack.isEmpty()) {
+      String nbt = stack.getTagCompound() == null ? "" : " " + stack.getTagCompound();
+      runServerCommand(
+          String.format(
+              Locale.ROOT,
+              "give %s %s %d %d%s",
+              player,
+              stack.getItem().getRegistryName(),
+              stack.getCount(),
+              stack.getMetadata(),
+              nbt));
+    }
+    awaitUntil(
+        "the held item to reach the client",
+        false,
+        () ->
+            ItemStack.areItemStacksEqual(
+                Minecraft.getMinecraft().player.getHeldItemMainhand(), stack),
+        200);
+  }
 
   static WorldServer world() {
     return Minecraft.getMinecraft().getIntegratedServer().getWorld(0);
