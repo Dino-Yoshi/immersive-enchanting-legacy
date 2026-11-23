@@ -300,6 +300,20 @@ final class EnchantScenarios {
   /** Clicks a stack from the player's inventory, then clicks the table slot to put it there. */
   static void load(Harness h, Item item, int meta, Function<EnchantingTableMenu, Slot> target)
       throws Exception {
+    moveToTable(h, item, meta, target);
+    h.awaitUntil(
+        "the " + item.getRegistryName() + " to reach the table",
+        true,
+        () -> {
+          ItemStack stack = target.apply(serverMenu(h)).getStack();
+          return stack.getItem() == item && stack.getMetadata() == meta;
+        },
+        200);
+  }
+
+  /** The two clicks of {@link #load}, without waiting for the server. */
+  static void moveToTable(
+      Harness h, Item item, int meta, Function<EnchantingTableMenu, Slot> target) throws Exception {
     h.onClient(
         () -> {
           Container container = Minecraft.getMinecraft().player.openContainer;
@@ -309,14 +323,6 @@ final class EnchantScenarios {
           click(container, target.apply((EnchantingTableMenu) container).slotNumber);
           return null;
         });
-    h.awaitUntil(
-        "the " + item.getRegistryName() + " to reach the table",
-        true,
-        () -> {
-          ItemStack stack = target.apply(serverMenu(h)).getStack();
-          return stack.getItem() == item && stack.getMetadata() == meta;
-        },
-        200);
   }
 
   /** Moves whatever the table slot holds back to the first empty slot of the player's inventory. */
@@ -459,8 +465,7 @@ final class EnchantScenarios {
     h.awaitTicks(SETTLE_TICKS);
   }
 
-  private static void awaitClientEnchant(Harness h, Enchantment enchantment, int level)
-      throws Exception {
+  static void awaitClientEnchant(Harness h, Enchantment enchantment, int level) throws Exception {
     h.awaitUntil(
         "the client to show " + enchantment.getRegistryName() + " " + level,
         false,

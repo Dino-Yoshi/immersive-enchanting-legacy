@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import java.io.File;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 
@@ -30,19 +31,28 @@ final class Suite {
 
   private void drive() {
     try {
-      harness.launchWorld(WORLD_NAME);
-      harness.awaitWorld();
-      harness.prepareWorld();
+      List<Scenario> scenarios;
+      if (Harness.dedicated()) {
+        harness.awaitDedicatedWorld();
+        scenarios = DedicatedScenarios.all();
+      } else {
+        harness.launchWorld(WORLD_NAME);
+        harness.awaitWorld();
+        harness.prepareWorld();
+        scenarios = Scenarios.all();
+      }
       for (int round = 0; round < repeat(); round++) {
-        for (Scenario scenario : Scenarios.all()) {
+        for (Scenario scenario : scenarios) {
           if (selected(scenario)) {
             runScenario(scenario);
           }
         }
       }
+      harness.stopServer();
       finish(report.failed() == 0 ? 0 : 1);
     } catch (Exception e) {
       report.fail("setup", e.toString());
+      harness.stopServer();
       finish(1);
     }
   }

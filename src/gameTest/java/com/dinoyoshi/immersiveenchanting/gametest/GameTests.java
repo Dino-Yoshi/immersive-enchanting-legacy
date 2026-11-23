@@ -1,7 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.event.GuiScreenEvent;
@@ -39,7 +38,7 @@ public final class GameTests {
       return;
     }
     harness.onClientTick();
-    if (!started && Minecraft.getMinecraft().currentScreen instanceof GuiMainMenu) {
+    if (!started && Harness.readyToStart()) {
       started = true;
       new Suite(harness).start();
     }

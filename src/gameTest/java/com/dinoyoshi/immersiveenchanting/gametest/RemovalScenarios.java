@@ -250,7 +250,7 @@ final class RemovalScenarios {
   // Input.
 
   /** Moves the pointer onto the node at the position, and draws the frame a hover makes. */
-  private static int[] hover(Harness h, int position) throws Exception {
+  static int[] hover(Harness h, int position) throws Exception {
     return h.onClient(
         () -> {
           EnchantingTableScreen screen = screen();
@@ -272,7 +272,7 @@ final class RemovalScenarios {
    * Presses the left button on the node, then draws frames with the mouse held until the tool
    * passes the test. When a name is given, saves a screenshot part way through the hold.
    */
-  private static Frame holdUntil(Harness h, int x, int y, String shot, Predicate<ItemStack> removed)
+  static Frame holdUntil(Harness h, int x, int y, String shot, Predicate<ItemStack> removed)
       throws Exception {
     h.pointAt(x, y);
     h.onClient(
@@ -366,7 +366,7 @@ final class RemovalScenarios {
   }
 
   /** What one drawn frame showed. */
-  private static final class Frame {
+  static final class Frame {
     boolean holding;
     boolean shotSaved;
     List<String> lines = new ArrayList<>();

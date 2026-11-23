@@ -1,0 +1,393 @@
+package com.dinoyoshi.immersiveenchanting.gametest;
+
+import com.dinoyoshi.immersiveenchanting.config.ServerSettings;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.Cost;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.CostHolder;
+import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
+import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
+import com.dinoyoshi.immersiveenchanting.item.ModItems;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
+import com.dinoyoshi.immersiveenchanting.util.IEnchantingTableInventory;
+import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+import net.minecraft.client.Minecraft;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Enchantments;
+import net.minecraft.init.Items;
+import net.minecraft.inventory.Slot;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+
+/**
+ * Scenarios for a dedicated server. The client is the only game process here, so every check reads
+ * what the server sent it: the client registry and settings, the open table, the synced inventory
+ * and experience, the table's tile entity and the dropped items.
+ */
+final class DedicatedScenarios {
+
+  private static final String SHARPNESS = "minecraft:sharpness";
+  private static final String LOOTING = "minecraft:looting";
+  private static final String UNBREAKING = "minecraft:unbreaking";
+  private static final String REPLICATE = "immersiveenchanting:replicate";
+  private static final String TRANSMUTE = "immersiveenchanting:transmute";
+  private static final String ANCIENT_BOOK = "immersiveenchanting:ancient_book";
+  private static final String SHARPNESS_BOOK = "{StoredEnchantments:[{id:16s,lvl:1s}]}";
+  private static final String SHARPNESS_TWO = "{ench:[{id:16s,lvl:2s}]}";
+  private static final double DROP_REACH = 3.0;
+
+  private DedicatedScenarios() {}
+
+  static List<Scenario> all() {
+    return Arrays.asList(
+        new Scenario("dedicated-costs-synced", DedicatedScenarios::costsSynced),
+        new Scenario("dedicated-enchant-pays-override", DedicatedScenarios::enchantPaysOverride),
+        new Scenario("dedicated-table-sync-to-others", DedicatedScenarios::tableSyncToOthers),
+        new Scenario(
+            "dedicated-remove-replicate-transmute", DedicatedScenarios::removeReplicateTransmute));
+  }
+
+  /** The server's sharpness override reaches the client, and locked titles are not obfuscated. */
+  private static String costsSynced(Harness h) throws Exception {
+    h.awaitUntil(
+        "the client to receive the cost registry",
+        false,
+        () -> CostRegistry.client().isRegistered(CostRegistry.ENCHANTING_FUELS),
+        400);
+    String sharpness =
+        h.onClient(() -> Scenarios.describeLevelOne(CostRegistry.client(), SHARPNESS));
+    h.check(
+        sharpness.equals("minecraft:flint x2"),
+        "the client sharpness level 1 costs " + sharpness + ", not 2 flint");
+    int xp = h.onClient(() -> levelOneXp(SHARPNESS));
+    h.check(xp == 1, "the client sharpness level 1 takes " + xp + " XP levels, not 1");
+    boolean obfuscated = h.onClient(() -> ServerSettings.client().obfuscateLockedEnchantments());
+    h.check(!obfuscated, "the client still obfuscates locked enchantments");
+    return "the client has the server's sharpness override (2 flint and 1 XP level) and no obfuscation";
+  }
+
+  private static int levelOneXp(String enchantment) {
+    CostHolder holder = CostRegistry.client().get(enchantment).levelCosts().getLevel(1);
+    Cost cost = holder.costs().get(0);
+    return cost.xpLevels();
+  }
+
+  /** The override is what the client pays: 2 flint and 1 XP level for Sharpness I. */
+  private static String enchantPaysOverride(Harness h) throws Exception {
+    BlockPos table = referenceSetUp(h, 1000);
+    resetPlayer(h, 5);
+    give(h, "minecraft:diamond_sword", Items.DIAMOND_SWORD, 0, 1);
+    give(h, "minecraft:dye", Items.DYE, 4, 10);
+    give(h, "minecraft:flint", Items.FLINT, 0, 3);
+    EnchantingScenarios.openTable(h, table);
+    EnchantScenarios.moveToTable(h, Items.DIAMOND_SWORD, 0, EnchantScenarios::tool);
+    EnchantScenarios.moveToTable(h, Items.DYE, 4, EnchantScenarios::fuel);
+    EnchantScenarios.moveToTable(h, Items.FLINT, 0, EnchantScenarios::cost);
+    h.awaitUntil(
+        "the table to hold the sword, 10 lapis and 3 flint",
+        false,
+        () -> {
+          EnchantingTableMenu menu = EnchantScenarios.clientMenu();
+          return menu != null
+              && menu.getToolSlot().getStack().getItem() == Items.DIAMOND_SWORD
+              && menu.getFuelSlot().getStack().getCount() == 10
+              && menu.getCostSlot().getStack().getCount() == 3;
+        },
+        200);
+    EnchantScenarios.awaitClientNode(h, SHARPNESS, 1);
+
+    EnchantScenarios.clickNode(h, SHARPNESS, 1);
+    EnchantScenarios.awaitClientEnchant(h, Enchantments.SHARPNESS, 1);
+    int fuel = clientCount(h, EnchantScenarios::fuel);
+    h.check(fuel == 9, "lapis is " + fuel + ", not 9");
+    int flint = clientCount(h, EnchantScenarios::cost);
+    h.check(flint == 1, "flint is " + flint + ", not 1");
+    int xp = h.onClient(() -> Minecraft.getMinecraft().player.experienceLevel);
+    h.check(xp == 4, "experience is " + xp + ", not 4");
+
+    EnchantScenarios.awaitClientNode(h, LOOTING, 1);
+    NodeScenarios.Snapshot looting = NodeScenarios.hover(h, LOOTING);
+    h.check(
+        LOOTING.equals(looting.tooltipBranch),
+        "hovering the looting node did not open its tooltip, got " + looting.tooltipBranch);
+    h.check(!looting.galactic, "the locked looting title is galactic: " + looting.title);
+    h.check(looting.title.contains("Looting"), "the looting title is " + looting.title);
+    EnchantingScenarios.closeScreen(h);
+    return "Sharpness I took 2 flint and 1 XP level on the server's override, and Looting reads";
+  }
+
+  /** A table changed by another player reaches the client, with and without a chunk watch. */
+  private static String tableSyncToOthers(Harness h) throws Exception {
+    BlockPos near = new BlockPos(1200, 4, 0);
+    h.teleport(near.getX() + 0.5, 4, near.getZ() + 3.5, 180F, 0F);
+    h.placeBlock(near, Blocks.ENCHANTING_TABLE.getDefaultState());
+    tablePut(h, near, 0, "minecraft:diamond");
+    h.awaitUntil(
+        "the client to show the diamond in the table",
+        false,
+        () -> clientTableStack(near, 0).getItem() == Items.DIAMOND,
+        200);
+    h.check(
+        !h.onClient(() -> Minecraft.getMinecraft().currentScreen instanceof EnchantingTableScreen),
+        "the table screen is open, so the check did not use the tile entity alone");
+
+    // The server only loads chunks near a player, so the far table is placed while the client is
+    // close, then the client leaves, so its chunk is unwatched, and approaches again.
+    BlockPos far = new BlockPos(1400, 4, 0);
+    h.teleport(far.getX() + 0.5, 4, far.getZ() + 3.5, 180F, 0F);
+    h.placeBlock(far, Blocks.ENCHANTING_TABLE.getDefaultState());
+    tablePut(h, far, 2, "minecraft:emerald");
+    h.teleport(1000.5, 4, 0.5, 90F, 0F);
+    h.awaitUntil(
+        "the far table to leave the client",
+        false,
+        () -> Minecraft.getMinecraft().world.getTileEntity(far) == null,
+        200);
+    h.teleport(far.getX() + 0.5, 4, far.getZ() + 3.5, 180F, 0F);
+    h.awaitUntil(
+        "the table to show the emerald once its chunk is watched",
+        false,
+        () -> clientTableStack(far, 2).getItem() == Items.EMERALD,
+        200);
+    return "a diamond put in by another player and an emerald placed before the approach both show"
+        + " on the client, without the GUI";
+  }
+
+  /** One short pass each of removal, replicate and transmute, checked on the client. */
+  private static String removeReplicateTransmute(Harness h) throws Exception {
+    removePass(h);
+    replicatePass(h);
+    transmutePass(h);
+    return "holding removes a level, replicate drops two copies and transmute drops one book,"
+        + " all seen on the client";
+  }
+
+  private static void removePass(Harness h) throws Exception {
+    BlockPos table = referenceSetUp(h, 1600);
+    resetPlayer(h, 10);
+    give(h, "minecraft:dye", Items.DYE, 4, 10);
+    give(h, "minecraft:cactus", Item.getItemFromBlock(Blocks.CACTUS), 0, 10);
+    RemovalScenarios.giveEnchanted(
+        h,
+        "minecraft:diamond_sword",
+        SHARPNESS_TWO,
+        Items.DIAMOND_SWORD,
+        Enchantments.SHARPNESS,
+        2);
+    EnchantingScenarios.openTable(h, table);
+    EnchantScenarios.moveToTable(h, Items.DIAMOND_SWORD, 0, EnchantScenarios::tool);
+    EnchantScenarios.moveToTable(h, Items.DYE, 4, EnchantScenarios::fuel);
+    EnchantScenarios.moveToTable(
+        h, Item.getItemFromBlock(Blocks.CACTUS), 0, EnchantScenarios::cost);
+    EnchantScenarios.awaitClientNode(h, SHARPNESS, 2);
+
+    int[] at = RemovalScenarios.hover(h, 2);
+    RemovalScenarios.holdUntil(
+        h,
+        at[0],
+        at[1],
+        null,
+        stack -> EnchantmentUtil.getEnchantmentLevel(stack, Enchantments.SHARPNESS) == 1);
+    EnchantScenarios.awaitClientEnchant(h, Enchantments.SHARPNESS, 1);
+    h.check(clientCount(h, EnchantScenarios::fuel) == 10, "lapis changed on removal");
+    h.check(clientCount(h, EnchantScenarios::cost) == 10, "cactus changed on removal");
+    int xp = h.onClient(() -> Minecraft.getMinecraft().player.experienceLevel);
+    h.check(xp == 10, "experience is " + xp + ", not 10");
+    EnchantingScenarios.closeScreen(h);
+  }
+
+  private static void replicatePass(Harness h) throws Exception {
+    BlockPos table = referenceSetUp(h, 1640);
+    resetPlayer(h, 10);
+    giveBook(h, SHARPNESS_BOOK);
+    give(h, "minecraft:dye", Items.DYE, 4, 10);
+    give(h, "minecraft:writable_book", Items.WRITABLE_BOOK, 0, 1);
+    EnchantingScenarios.openTable(h, table);
+    EnchantScenarios.moveToTable(h, ModItems.ANCIENT_BOOK, 0, EnchantScenarios::tool);
+    EnchantScenarios.moveToTable(h, Items.DYE, 4, EnchantScenarios::fuel);
+    EnchantScenarios.moveToTable(h, Items.WRITABLE_BOOK, 0, EnchantScenarios::cost);
+    EnchantScenarios.awaitNode(h, REPLICATE, 1);
+    EnchantScenarios.clickNode(h, REPLICATE, 1);
+    awaitScreenClosed(h);
+
+    h.awaitUntil(
+        "the two copies to drop on the client",
+        false,
+        () -> droppedOnClient(table).size() == 2,
+        200);
+    List<ItemStack> copies = h.onClient(() -> droppedStacks(table));
+    int replicated = 0;
+    for (ItemStack copy : copies) {
+      h.check(copy.getItem() == ModItems.ANCIENT_BOOK, "a dropped copy is not an Ancient Book");
+      h.check(
+          EnchantmentUtil.getStoredEnchantment(copy) == Enchantments.SHARPNESS,
+          "a dropped copy lost its Sharpness");
+      h.check(copy.getCount() == 1, "a dropped copy has " + copy.getCount() + " books");
+      if (EnchantmentUtil.isReplicated(copy)) {
+        replicated++;
+      }
+    }
+    h.check(replicated == 1, replicated + " dropped copies are replicated, not 1");
+    int xp = h.onClient(() -> Minecraft.getMinecraft().player.experienceLevel);
+    h.check(xp == 0, "experience is " + xp + ", not 0");
+  }
+
+  private static void transmutePass(Harness h) throws Exception {
+    BlockPos table = referenceSetUp(h, 1680);
+    resetPlayer(h, 10);
+    giveBook(h, SHARPNESS_BOOK);
+    give(h, "minecraft:dye", Items.DYE, 4, 10);
+    EnchantingScenarios.openTable(h, table);
+    EnchantScenarios.moveToTable(h, ModItems.ANCIENT_BOOK, 0, EnchantScenarios::tool);
+    EnchantScenarios.moveToTable(h, Items.DYE, 4, EnchantScenarios::fuel);
+    EnchantScenarios.awaitClientNode(h, TRANSMUTE, 1);
+    EnchantScenarios.clickNode(h, TRANSMUTE, 1);
+    awaitScreenClosed(h);
+
+    h.awaitUntil(
+        "the Ancient Book to drop on the client",
+        false,
+        () -> droppedOnClient(table).size() == 1,
+        200);
+    ItemStack book = h.onClient(() -> droppedStacks(table).get(0));
+    h.check(book.getItem() == ModItems.ANCIENT_BOOK, "the dropped stack is not an Ancient Book");
+    h.check(!EnchantmentUtil.isReplicated(book), "the dropped book is marked replicated");
+    Enchantment stored = EnchantmentUtil.getStoredEnchantment(book);
+    h.check(
+        stored != null && stored != Enchantments.SHARPNESS && stored != Enchantments.UNBREAKING,
+        "the dropped book stores " + stored + ", not a new enchantment");
+    String id = stored.getRegistryName().toString();
+    boolean enabled = h.onClient(() -> CostRegistry.client().enabledEnchantments().contains(id));
+    h.check(enabled, id + " is not an enabled enchantment on the client");
+    int xp = h.onClient(() -> Minecraft.getMinecraft().player.experienceLevel);
+    h.check(xp == 0, "experience is " + xp + ", not 0");
+  }
+
+  // Setup.
+
+  /**
+   * The reference setup at x: a table, a shelf with Sharpness I and Unbreaking I, an empty shelf.
+   */
+  private static BlockPos referenceSetUp(Harness h, int x) throws Exception {
+    BlockPos table = new BlockPos(x, 4, 0);
+    BlockPos shelf = new BlockPos(x + 2, 4, 0);
+    BlockPos empty = new BlockPos(x, 4, -2);
+    h.teleport(x + 0.5, 4, 3.5, 180F, 0F);
+    h.placeBlock(table, Blocks.ENCHANTING_TABLE.getDefaultState());
+    Scenarios.placeShelf(h, shelf);
+    insertBook(h, shelf, 0, Enchantments.SHARPNESS);
+    insertBook(h, shelf, 1, Enchantments.UNBREAKING);
+    Scenarios.placeShelf(h, empty);
+    return table;
+  }
+
+  /** Holds a named Ancient Book and right-clicks the shelf slot with it, as a player does. */
+  private static void insertBook(Harness h, BlockPos shelf, int slot, Enchantment enchantment)
+      throws Exception {
+    ItemStack book = new ItemStack(ModItems.ANCIENT_BOOK);
+    EnchantmentUtil.setStoredEnchantment(book, enchantment);
+    h.holdOnServer(book);
+    h.check(
+        Scenarios.useSlot(h, shelf, slot) == EnumActionResult.SUCCESS,
+        "the shelf refused " + enchantment.getRegistryName());
+    h.awaitUntil(
+        "the shelf to take the book",
+        false,
+        () -> Minecraft.getMinecraft().player.getHeldItemMainhand().isEmpty(),
+        200);
+  }
+
+  /** Empties the op player's inventory and sets the experience to the given levels. */
+  private static void resetPlayer(Harness h, int levels) throws Exception {
+    String player = h.clientPlayerName();
+    h.runServerCommand("clear " + player);
+    h.awaitUntil(
+        "the inventory to clear",
+        false,
+        () -> Minecraft.getMinecraft().player.inventory.isEmpty(),
+        200);
+    h.runServerCommand("xp -100000L " + player);
+    h.runServerCommand("xp " + levels + "L " + player);
+    h.awaitUntil(
+        "the experience to be " + levels + " levels",
+        false,
+        () -> Minecraft.getMinecraft().player.experienceLevel == levels,
+        200);
+  }
+
+  private static void give(Harness h, String id, Item item, int meta, int count) throws Exception {
+    EnchantScenarios.give(h, id, item, meta, count);
+  }
+
+  private static void giveBook(Harness h, String nbt) throws Exception {
+    h.runServerCommand("give " + h.clientPlayerName() + " " + ANCIENT_BOOK + " 1 0 " + nbt);
+    h.awaitUntil(
+        "the Ancient Book to reach the client",
+        false,
+        () ->
+            Minecraft.getMinecraft()
+                .player
+                .inventory
+                .hasItemStack(new ItemStack(ModItems.ANCIENT_BOOK)),
+        200);
+  }
+
+  /** Puts an item into a table's slot with the server's table command, as another player would. */
+  private static void tablePut(Harness h, BlockPos pos, int slot, String item) throws Exception {
+    h.runServerCommand(
+        String.format(
+            Locale.ROOT,
+            "ietest tableput %d %d %d %d %s",
+            pos.getX(),
+            pos.getY(),
+            pos.getZ(),
+            slot,
+            item));
+  }
+
+  // Observation. These run on the client thread.
+
+  private static int clientCount(Harness h, Function<EnchantingTableMenu, Slot> slot)
+      throws Exception {
+    return h.onClient(() -> slot.apply(EnchantScenarios.clientMenu()).getStack().getCount());
+  }
+
+  private static ItemStack clientTableStack(BlockPos pos, int slot) {
+    TileEntity tile = Minecraft.getMinecraft().world.getTileEntity(pos);
+    IEnchantingTableInventory inventory = TableInventoryCapability.get(tile);
+    return inventory == null ? ItemStack.EMPTY : inventory.getStack(slot).copy();
+  }
+
+  private static List<EntityItem> droppedOnClient(BlockPos table) {
+    return new ArrayList<>(
+        Minecraft.getMinecraft()
+            .world
+            .getEntitiesWithinAABB(EntityItem.class, new AxisAlignedBB(table).grow(DROP_REACH)));
+  }
+
+  private static List<ItemStack> droppedStacks(BlockPos table) {
+    List<ItemStack> stacks = new ArrayList<>();
+    for (EntityItem entity : droppedOnClient(table)) {
+      stacks.add(entity.getItem().copy());
+    }
+    return stacks;
+  }
+
+  private static void awaitScreenClosed(Harness h) throws Exception {
+    h.awaitUntil(
+        "the table screen to close",
+        false,
+        () -> !(Minecraft.getMinecraft().currentScreen instanceof EnchantingTableScreen),
+        200);
+  }
+}
