@@ -1,8 +1,10 @@
 package com.dinoyoshi.immersiveenchanting;
 
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostDatapack;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.ModContainer;
+import net.minecraftforge.fml.common.event.FMLServerAboutToStartEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -15,6 +17,11 @@ public final class ImmersiveEnchanting {
 
   public static final String MODID = "immersiveenchanting";
   public static final Logger LOGGER = LogManager.getLogger(MODID);
+
+  @Mod.EventHandler
+  public void serverAboutToStart(FMLServerAboutToStartEvent event) {
+    CostDatapack.reload();
+  }
 
   /** The mod's display name for a namespace, or the namespace when no such mod is loaded. */
   public static String getModName(String namespace) {

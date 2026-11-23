@@ -1,0 +1,6 @@
+{
+  "levels": {
+    "1": [{"item_cost": {"item": "minecraft:snow", "count": 1}}],
+    "2": [{"item_cost": {"item": "minecraft:packed_ice", "count": 16}}]
+  }
+}

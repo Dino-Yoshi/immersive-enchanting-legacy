@@ -1,0 +1,6 @@
+{
+  "enabled": false,
+  "levels": {
+    "1": [{"item_cost": {"item": "minecraft:nether_star", "count": 1}}]
+  }
+}

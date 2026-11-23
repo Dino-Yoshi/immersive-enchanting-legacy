@@ -1,0 +1,7 @@
+{
+  "levels": {
+    "1": [{"item_cost": {"item": "minecraft:fish:0", "count": 1}}],
+    "2": [{"item_cost": {"item": "minecraft:prismarine_crystals", "count": 1}}],
+    "3": [{"item_cost": {"item": "minecraft:fish:3", "count": 1}}]
+  }
+}

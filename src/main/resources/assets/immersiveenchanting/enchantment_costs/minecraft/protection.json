@@ -1,0 +1,8 @@
+{
+  "levels": {
+    "1": [{"item_cost": {"item": "minecraft:leather", "count": 1}}],
+    "2": [{"item_cost": {"item": "minecraft:iron_ingot", "count": 1}}],
+    "3": [{"item_cost": {"item": "minecraft:diamond", "count": 1}}],
+    "4": [{"item_cost": {"item": "minecraft:shulker_shell", "count": 1}}]
+  }
+}

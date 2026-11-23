@@ -1,0 +1,8 @@
+{
+  "levels": {
+    "1": [{"item_cost": {"item": "minecraft:feather", "count": 2}}],
+    "2": [{"item_cost": {"item": "minecraft:water_bucket", "count": 1}}],
+    "3": [{"item_cost": {"item": "minecraft:hay_block", "count": 8}}],
+    "4": [{"item_cost": {"item": "minecraft:slime", "count": 1}}]
+  }
+}
