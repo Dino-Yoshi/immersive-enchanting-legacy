@@ -69,6 +69,29 @@ class BranchFactoryTest {
     assertTrue(BranchFactory.showsReplicateNode(false, false));
   }
 
+  @Test
+  void transmuteNodeIsUnobtainedWhenItsEnchantmentIsOnTheShelves() {
+    assertEquals(NodeState.UNOBTAINED, BranchFactory.transmuteState(true, false));
+  }
+
+  @Test
+  void transmuteNodeIsLockedWhenItsEnchantmentIsNotOnTheShelves() {
+    assertEquals(NodeState.LOCKED, BranchFactory.transmuteState(false, false));
+  }
+
+  @Test
+  void transmuteNodeAlertsWhenTheBookIsReplicatedWhateverTheShelves() {
+    assertEquals(NodeState.ALERT, BranchFactory.transmuteState(true, true));
+    assertEquals(NodeState.ALERT, BranchFactory.transmuteState(false, true));
+  }
+
+  @Test
+  void transmuteNodeIsShownUnlessItsEntryIsDisabled() {
+    assertTrue(BranchFactory.showsTransmuteNode(true, true));
+    assertFalse(BranchFactory.showsTransmuteNode(true, false));
+    assertTrue(BranchFactory.showsTransmuteNode(false, false));
+  }
+
   private static void assertAngles(java.util.List<Float> actual, double... expected) {
     assertEquals(expected.length, actual.size());
     for (int i = 0; i < expected.length; i++) {

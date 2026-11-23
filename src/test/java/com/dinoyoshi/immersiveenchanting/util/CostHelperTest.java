@@ -61,4 +61,19 @@ class CostHelperTest {
   void replicateIsRefusedWhenItsEntryIsMissing() {
     assertFalse(CostHelper.replicateEnabled(false, true));
   }
+
+  @Test
+  void transmuteRunsWhenItsEntryIsRegisteredAndEnabled() {
+    assertTrue(CostHelper.transmuteEnabled(true, true));
+  }
+
+  @Test
+  void transmuteIsRefusedWhenItsEntryIsDisabled() {
+    assertFalse(CostHelper.transmuteEnabled(true, false));
+  }
+
+  @Test
+  void transmuteIsRefusedWhenItsEntryIsMissing() {
+    assertFalse(CostHelper.transmuteEnabled(false, true));
+  }
 }
