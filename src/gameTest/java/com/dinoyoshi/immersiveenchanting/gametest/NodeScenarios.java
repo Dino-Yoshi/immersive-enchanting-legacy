@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
+import com.dinoyoshi.immersiveenchanting.config.ClientConfig;
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import com.dinoyoshi.immersiveenchanting.config.ServerSettings;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
@@ -47,7 +48,6 @@ final class NodeScenarios {
   private static final int MOUSE_OFFSET = 13;
   private static final String SCREENSHOT_DIR_PROPERTY = "immersiveenchanting.gameTestDir";
   private static final String DEFAULT_SCREENSHOT_DIR = "build/game-tests";
-  private static final String OBFUSCATED = "§k";
   private static final String FORMATTING = "§[0-9a-fk-or]";
 
   private NodeScenarios() {}
@@ -55,7 +55,9 @@ final class NodeScenarios {
   static List<Scenario> all() {
     return Arrays.asList(
         new Scenario("node-description", NodeScenarios::nodeDescription),
-        new Scenario("locked-obfuscated", NodeScenarios::lockedObfuscated),
+        new Scenario("locked-galactic", NodeScenarios::lockedGalactic),
+        new Scenario("carousel-advances", NodeScenarios::carouselAdvances),
+        new Scenario("node-hover-sound", NodeScenarios::nodeHoverSound),
         new Scenario("reopen-with-tool", NodeScenarios::reopenWithTool));
   }
 
@@ -109,7 +111,9 @@ final class NodeScenarios {
     h.check(s.lines.contains("Materials: "), "the description has no materials line: " + s.lines);
     h.check(s.lines.contains("Fuel: "), "the description has no fuel line: " + s.lines);
     h.check("1 Cactus".equals(s.material), "the material is " + s.material);
-    h.check("1 Lapis Lazuli".equals(s.fuel), "the fuel is " + s.fuel);
+    h.check(
+        s.fuelOptions.contains("1 Lapis Lazuli"),
+        "the fuel options are " + s.fuelOptions + ", without 1 Lapis Lazuli");
 
     screenshotWithHover(h, "node-tooltip", s.mouseX, s.mouseY);
     closeScreen(h);
@@ -117,11 +121,11 @@ final class NodeScenarios {
   }
 
   /**
-   * A locked node's title is obfuscated while the server asks for it. With the setting off it is
-   * readable. The setting is restored afterwards.
+   * A locked node's title is drawn in the galactic alphabet while the server asks for obfuscation,
+   * and in the standard font once the server turns that off. The setting is restored afterwards.
    */
-  private static String lockedObfuscated(Harness h) throws Exception {
-    BlockPos table = setUpReference(h, 180);
+  private static String lockedGalactic(Harness h) throws Exception {
+    BlockPos table = setUpReference(h, 800);
     openWithSword(h, table);
     awaitNodes(h);
 
@@ -135,8 +139,8 @@ final class NodeScenarios {
             + " did not open its tooltip (tooltip: "
             + locked.tooltipBranch
             + ")");
-    h.check(
-        locked.title.contains(OBFUSCATED), "the locked title is not obfuscated: " + locked.title);
+    h.check(locked.galactic, "the locked title is not drawn in the galactic font: " + locked.title);
+    screenshotWithHover(h, "locked-galactic", locked.mouseX, locked.mouseY);
     closeScreen(h);
 
     try {
@@ -153,14 +157,94 @@ final class NodeScenarios {
               + ","
               + readable.mouseY
               + ")");
-      h.check(
-          !readable.title.contains(OBFUSCATED),
-          "the locked title is still obfuscated: " + readable.title);
+      h.check(!readable.galactic, "the locked title is still galactic: " + readable.title);
       closeScreen(h);
     } finally {
       setObfuscation(h, true);
     }
-    return "a locked title is obfuscated, and readable once the server turns that off";
+    return "a locked title is galactic, and standard once the server turns that off";
+  }
+
+  /**
+   * Hovering a node with several fuel items cycles the fuel: after one carousel interval the shown
+   * item is the next one. The test registers emerald as a second gemLapis item.
+   */
+  private static String carouselAdvances(Harness h) throws Exception {
+    BlockPos table = setUpReference(h, 760);
+    openWithSword(h, table);
+    awaitNodes(h);
+
+    Snapshot s = hover(h, SHARPNESS);
+    h.check(
+        SHARPNESS.equals(s.tooltipBranch),
+        "hovering the sharpness node did not open its tooltip (tooltip: " + s.tooltipBranch + ")");
+    h.check(
+        s.fuelOptions.contains("1 Lapis Lazuli") && s.fuelOptions.contains("1 Emerald"),
+        "the fuel options are " + s.fuelOptions + ", not lapis and emerald");
+    String first = h.onClient(() -> describeCost(false));
+    h.awaitUntil(
+        "the fuel to move on to the next item",
+        false,
+        () -> !first.equals(describeCost(false)),
+        200);
+    String next = h.onClient(() -> describeCost(false));
+    h.check(!first.equals(next), "the fuel stayed " + first);
+
+    screenshotWithHover(h, "fuel-carousel", s.mouseX, s.mouseY);
+    closeScreen(h);
+    return "the fuel moves from " + first + " to " + next + " within the carousel interval";
+  }
+
+  /**
+   * Hovering the sharpness node plays its node sound: the 1.12.2 item.spear.attack under the mod's
+   * name, at volume 0.5 and the position's pitch. With the client setting off nothing plays.
+   */
+  private static String nodeHoverSound(Harness h) throws Exception {
+    BlockPos table = setUpReference(h, 780);
+    openWithSword(h, table);
+    awaitNodes(h);
+
+    Snapshot on = hover(h, SHARPNESS);
+    h.check(SHARPNESS.equals(on.tooltipBranch), "the sharpness tooltip did not open");
+    SoundRecorder.Played sound = null;
+    for (SoundRecorder.Played played : on.sounds) {
+      if (played.name.equals("immersiveenchanting:item.spear.attack")) {
+        sound = played;
+      }
+    }
+    h.check(sound != null, "no sharpness sound played, heard " + names(on.sounds));
+    h.check(sound.volume == 0.5F, "the sharpness sound is at volume " + sound.volume);
+    float pitch = Math.min(1.0F + 0.5F * on.position, 2.0F);
+    h.check(
+        sound.pitch == pitch, "the sharpness sound is at pitch " + sound.pitch + ", not " + pitch);
+
+    h.onClient(
+        () -> {
+          ClientConfig.playNodeHoverSounds = false;
+          return null;
+        });
+    try {
+      Snapshot off = hover(h, SHARPNESS);
+      h.check(
+          SHARPNESS.equals(off.tooltipBranch), "the sharpness tooltip did not open with sound off");
+      h.check(off.sounds.isEmpty(), "sounds played with hover sounds off: " + names(off.sounds));
+    } finally {
+      h.onClient(
+          () -> {
+            ClientConfig.playNodeHoverSounds = true;
+            return null;
+          });
+    }
+    closeScreen(h);
+    return "hovering sharpness plays its node sound, and nothing with the setting off";
+  }
+
+  private static List<String> names(List<SoundRecorder.Played> sounds) {
+    List<String> names = new ArrayList<>();
+    for (SoundRecorder.Played sound : sounds) {
+      names.add(sound.name);
+    }
+    return names;
   }
 
   /**
@@ -335,30 +419,37 @@ final class NodeScenarios {
           int x = (int) screen.canvas().canvasToScreen(node.canvasX() + Node.WIDTH / 2f, 0).x;
           int y = (int) screen.canvas().canvasToScreen(0, node.canvasY() + Node.HEIGHT / 2f).y;
           // A frame with the mouse away first, so a tooltip left from an earlier hover closes.
+          SoundRecorder.clear();
           screen.drawScreen(0, 0, 0F);
           screen.drawScreen(x, y, 0F);
           Snapshot snapshot = new Snapshot(x, y);
+          snapshot.sounds = SoundRecorder.heard();
           NodeTooltip tooltip = tooltipNode();
           if (tooltip != null) {
             snapshot.tooltipBranch = tooltip.node().branchId();
             snapshot.title = tooltip.title().getTitleText();
+            snapshot.galactic = tooltip.title().usesGalacticFont();
+            snapshot.position = tooltip.node().getPosition();
             snapshot.lines = tooltipLines();
             snapshot.material = describeCost(true);
-            snapshot.fuel = describeCost(false);
+            snapshot.fuelOptions = describeOptions(false);
           }
           return snapshot;
         });
   }
 
-  /** What the tooltip showed right after a hover. */
+  /** What the tooltip showed right after a hover, and the sounds it started. */
   private static final class Snapshot {
     final int mouseX;
     final int mouseY;
     String tooltipBranch;
     String title = "";
+    boolean galactic;
+    int position;
     List<String> lines = new ArrayList<>();
     String material = "";
-    String fuel = "";
+    List<String> fuelOptions = new ArrayList<>();
+    List<SoundRecorder.Played> sounds = new ArrayList<>();
 
     Snapshot(int mouseX, int mouseY) {
       this.mouseX = mouseX;
@@ -445,16 +536,31 @@ final class NodeScenarios {
     return lines;
   }
 
-  /** The item name of the cost or fuel's first item, with its count, such as "1 Cactus". */
+  /** The item the cost or fuel shows right now, with its count, such as "1 Cactus". */
   private static String describeCost(boolean material) {
     EnchantingTableScreen screen = screen();
     RenderedCost cost =
         material
             ? screen.enchantmentCostRenderer().getCurrentRenderedCost()
             : screen.enchantmentCostRenderer().getCurrentRenderedFuel();
-    if (cost == null) {
-      return "";
+    return cost == null ? "" : describe(cost);
+  }
+
+  /** Every item the cost or fuel cycles through, each described as {@link #describeCost} does. */
+  private static List<String> describeOptions(boolean material) {
+    EnchantingTableScreen screen = screen();
+    List<RenderedCost> costs =
+        material
+            ? screen.enchantmentCostRenderer().renderedCostOptions()
+            : screen.enchantmentCostRenderer().renderedFuelOptions();
+    List<String> options = new ArrayList<>();
+    for (RenderedCost cost : costs) {
+      options.add(describe(cost));
     }
+    return options;
+  }
+
+  private static String describe(RenderedCost cost) {
     ItemStack stack = cost.stack();
     return stack.getCount() + " " + stack.getDisplayName();
   }
