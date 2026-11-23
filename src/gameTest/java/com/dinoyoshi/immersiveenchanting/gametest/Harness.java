@@ -1,6 +1,8 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import java.io.File;
+import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -27,6 +29,8 @@ import net.minecraft.world.GameType;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
+import org.lwjgl.opengl.Display;
+import org.lwjgl.opengl.DisplayMode;
 
 /**
  * Bridges the scenario thread and the game threads. Scenario code runs off the client thread and
@@ -38,6 +42,11 @@ final class Harness {
   private static final long WAIT_MS = 10_000L;
   private static final int LOAD_TICKS = 1200;
   private static final int SCREENSHOT_DELAY_TICKS = 10;
+
+  /** The frame the reference runner also uses, so screenshots compare pixel for pixel. */
+  static final int FRAME_WIDTH = 940;
+
+  static final int FRAME_HEIGHT = 498;
   private static final String SCREENSHOT_DIR_PROPERTY = "immersiveenchanting.gameTestDir";
   private static final String DEFAULT_SCREENSHOT_DIR = "build/game-tests";
   private static final String MODE_PROPERTY = "immersiveenchanting.gameTestMode";
@@ -299,13 +308,79 @@ final class Harness {
 
   // Observation.
 
+  /**
+   * Holds the window at the frame the reference runner also uses. A tiling compositor can tile the
+   * window, and the window manager can resize it mid-run, so the size is checked and set again
+   * before each grab. Hyprland's hyprctl floats and sizes the game's own window, by its pid.
+   */
+  void pinWindow() throws Exception {
+    for (int attempt = 0; attempt < 3 && !atFrameSize(); attempt++) {
+      onClient(
+          () -> {
+            Display.setDisplayMode(new DisplayMode(FRAME_WIDTH, FRAME_HEIGHT));
+            return null;
+          });
+      floatOwnWindow();
+      awaitTicks(20);
+    }
+  }
+
+  private boolean atFrameSize() throws Exception {
+    return onClient(() -> Display.getWidth() == FRAME_WIDTH && Display.getHeight() == FRAME_HEIGHT);
+  }
+
+  private static void floatOwnWindow() {
+    String name = ManagementFactory.getRuntimeMXBean().getName();
+    String pid = "pid:" + name.substring(0, name.indexOf('@'));
+    hyprctl("dispatch", "setfloating", pid);
+    hyprctl(
+        "dispatch", "resizewindowpixel", "exact " + FRAME_WIDTH + " " + FRAME_HEIGHT + "," + pid);
+  }
+
+  /** Runs hyprctl when it is installed. Anywhere else the window keeps the size it has. */
+  private static void hyprctl(String... arguments) {
+    String[] command = new String[arguments.length + 1];
+    command[0] = "hyprctl";
+    System.arraycopy(arguments, 0, command, 1, arguments.length);
+    try {
+      Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+      process.waitFor(5, TimeUnit.SECONDS);
+    } catch (IOException e) {
+      // Not a Hyprland session.
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
   /** Waits a few ticks so the frame is drawn, then saves it as name.png. */
   void screenshot(String name) throws Exception {
-    awaitTicks(SCREENSHOT_DELAY_TICKS);
+    screenshot(name, SCREENSHOT_DELAY_TICKS);
+  }
+
+  /** Grabs the frame after delayTicks, so a timed state such as a hold is caught where it is. */
+  void screenshot(String name, int delayTicks) throws Exception {
+    pinWindow();
+    // Recipe and tutorial toasts are world HUD, not the GUI being compared, so they are cleared.
+    onClient(
+        () -> {
+          Minecraft.getMinecraft().getToastGui().clear();
+          return null;
+        });
+    awaitTicks(delayTicks);
     File dir = new File(System.getProperty(SCREENSHOT_DIR_PROPERTY, DEFAULT_SCREENSHOT_DIR));
     onClient(
         () -> {
           Minecraft mc = Minecraft.getMinecraft();
+          check(
+              mc.displayWidth == FRAME_WIDTH && mc.displayHeight == FRAME_HEIGHT,
+              "the window is "
+                  + mc.displayWidth
+                  + "x"
+                  + mc.displayHeight
+                  + ", not "
+                  + FRAME_WIDTH
+                  + "x"
+                  + FRAME_HEIGHT);
           ScreenShotHelper.saveScreenshot(
               dir, name + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
           return null;

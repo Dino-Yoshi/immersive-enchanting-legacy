@@ -77,21 +77,29 @@ public abstract class CanvasRenderable {
     canvasY = baseCanvasY + offsetY;
   }
 
-  protected void blit(Sprite sprite, int color) {
-    blit(sprite.location(), sprite.width(), sprite.height(), 0, 0, color);
+  /**
+   * Draws a sprite at full brightness. Upstream drops the canvas brightness for nodes, icons and
+   * branch lines, so only the tiles fade.
+   */
+  protected void blit(Sprite sprite) {
+    blit(sprite.location(), sprite.width(), sprite.height(), 0, 0);
   }
 
-  protected void blit(ResourceLocation texture, int width, int height, int color) {
-    blit(texture, width, height, 0, 0, color);
+  protected void blit(ResourceLocation texture, int width, int height) {
+    blit(texture, width, height, 0, 0);
   }
 
   /** Draws a texture at the object's position, moved by offsetX and offsetY canvas pixels. */
-  protected void blit(
-      ResourceLocation texture, int width, int height, int offsetX, int offsetY, int color) {
+  protected void blit(ResourceLocation texture, int width, int height, int offsetX, int offsetY) {
     GlStateManager.pushMatrix();
     applyScale();
     Sprite.blit(
-        texture, (int) canvasX() + offsetX, (int) canvasY() + offsetY, width, height, color);
+        texture,
+        (int) canvasX() + offsetX,
+        (int) canvasY() + offsetY,
+        width,
+        height,
+        Canvas.FULL_BRIGHTNESS);
     GlStateManager.popMatrix();
   }
 

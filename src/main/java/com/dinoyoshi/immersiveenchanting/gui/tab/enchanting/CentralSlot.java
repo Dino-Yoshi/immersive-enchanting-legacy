@@ -23,13 +23,13 @@ public class CentralSlot extends CanvasRenderable {
   @Override
   public void render(int mouseX, int mouseY) {
     setCenterPos(Sprite.ENCHANTING_TABLE_TOP);
-    blit(Sprite.ENCHANTING_TABLE_TOP, Canvas.FULL_BRIGHTNESS);
+    blit(Sprite.ENCHANTING_TABLE_TOP);
 
     ItemStack tool = screen().getMenu().getToolSlot().getStack();
     if (tool.isEmpty()) {
-      blit(Sprite.BOOK_CLOSED, Canvas.FULL_BRIGHTNESS);
+      blit(Sprite.BOOK_CLOSED);
     } else {
-      blit(Sprite.BOOK_OPEN, Canvas.FULL_BRIGHTNESS);
+      blit(Sprite.BOOK_OPEN);
       setCenterPos(ITEM_SIZE, ITEM_SIZE);
       item(tool, 0, 0);
       setCenterPos(Sprite.ENCHANTING_TABLE_TOP);

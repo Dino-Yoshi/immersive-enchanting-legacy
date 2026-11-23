@@ -38,11 +38,7 @@ public class BranchTexture extends CanvasRenderable {
     if (!baked) {
       return;
     }
-    boolean focused =
-        canvas().screen().tooltipManager().hasActiveTooltip()
-            && branch.nodes().contains(canvas().screen().tooltipManager().getActiveTooltipNode());
-    int brightness = focused ? Canvas.FULL_BRIGHTNESS : canvas().getCurrentBrightness();
-    blit(textureId, textureWidth, textureHeight, brightness);
+    blit(textureId, textureWidth, textureHeight);
   }
 
   /** Draws the lines from the centre to the first node, then between each pair of nodes. */

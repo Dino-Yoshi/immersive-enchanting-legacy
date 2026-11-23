@@ -66,6 +66,7 @@ final class Scenarios {
     scenarios.addAll(ReplicateScenarios.all());
     scenarios.addAll(RemovalScenarios.all());
     scenarios.addAll(TransmuteScenarios.all());
+    scenarios.addAll(FidelityScenarios.all());
     return scenarios;
   }
 
