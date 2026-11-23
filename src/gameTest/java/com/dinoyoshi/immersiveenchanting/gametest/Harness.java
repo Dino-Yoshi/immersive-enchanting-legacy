@@ -163,13 +163,26 @@ final class Harness {
     return onServer(() -> serverPlayer().interactionManager.getGameType());
   }
 
+  String clientPlayerName() throws Exception {
+    return onClient(() -> Minecraft.getMinecraft().player.getName());
+  }
+
+  /** Runs a command as the integrated server console, which may use any command. */
+  int runServerCommand(String command) throws Exception {
+    return onServer(
+        () -> {
+          IntegratedServer server = Minecraft.getMinecraft().getIntegratedServer();
+          return server.getCommandManager().executeCommand(server, command);
+        });
+  }
+
   // Helpers.
 
   private static WorldServer world() {
     return Minecraft.getMinecraft().getIntegratedServer().getWorld(0);
   }
 
-  private EntityPlayerMP serverPlayer() {
+  EntityPlayerMP serverPlayer() {
     return Minecraft.getMinecraft().getIntegratedServer().getPlayerList().getPlayerByUUID(playerId);
   }
 
