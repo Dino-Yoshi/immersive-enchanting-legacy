@@ -75,6 +75,11 @@ public class NodeTooltip {
   public boolean onMouseClick(int mouseX, int mouseY, int button) {
     int left = (int) screenPos.x;
     int top = (int) screenPos.y;
+    if (button == LEFT_BUTTON && isOver(mouseX, mouseY, left, top, Node.WIDTH, Node.HEIGHT)) {
+      node.click();
+      screen.tooltipManager().unlockTooltip();
+      return true;
+    }
     if (!isOver(mouseX, mouseY, left, top, hoverWidth, hoverHeight)) {
       return false;
     }

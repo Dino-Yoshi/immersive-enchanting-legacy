@@ -13,6 +13,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
+import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import net.minecraftforge.fml.relauncher.Side;
 
@@ -37,6 +38,7 @@ public final class ModPackets {
         Side.CLIENT);
     CHANNEL.registerMessage(
         CostRegistryPacket.Handler.class, CostRegistryPacket.class, 3, Side.CLIENT);
+    CHANNEL.registerMessage(EnchantPacket.Handler.class, EnchantPacket.class, 4, Side.SERVER);
   }
 
   /** Sends the enchantments the table offers, found from its bookshelves, to one player. */
@@ -75,7 +77,7 @@ public final class ModPackets {
   }
 
   /** Sends a message to the server from the client. */
-  public static void sendToServer(UpdateToolSlotPacket message) {
+  public static void sendToServer(IMessage message) {
     CHANNEL.sendToServer(message);
   }
 }

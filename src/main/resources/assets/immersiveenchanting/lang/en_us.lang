@@ -34,3 +34,4 @@ immersiveenchanting.tooltip.desc.no_cost_data=Could not find cost data for this 
 immersiveenchanting.filter.unlocked=Show unlocked
 immersiveenchanting.filter.locked=Show locked
 immersiveenchanting.label.total_enchantments=%d enchantment(s)
+subtitles.block.beacon.power_select=Beacon power selected

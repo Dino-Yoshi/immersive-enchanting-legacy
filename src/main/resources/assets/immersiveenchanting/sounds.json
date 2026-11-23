@@ -275,5 +275,14 @@
       "immersiveenchanting:block/chiseled_bookshelf/step5"
     ],
     "subtitle": "subtitles.block.generic.footsteps"
+  },
+  "block.beacon.power_select": {
+    "category": "blocks",
+    "sounds": [
+      "immersiveenchanting:block/beacon/power1",
+      "immersiveenchanting:block/beacon/power2",
+      "immersiveenchanting:block/beacon/power3"
+    ],
+    "subtitle": "subtitles.block.beacon.power_select"
   }
 }

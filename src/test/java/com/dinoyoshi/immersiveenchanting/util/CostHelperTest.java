@@ -1,0 +1,34 @@
+package com.dinoyoshi.immersiveenchanting.util;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class CostHelperTest {
+
+  @Test
+  void firstLevelIsAcceptedOnAnUnenchantedItem() {
+    assertTrue(CostHelper.isNextLevel(false, 0, 1));
+  }
+
+  @Test
+  void nextLevelIsAcceptedAfterTheEquippedOne() {
+    assertTrue(CostHelper.isNextLevel(false, 2, 3));
+  }
+
+  @Test
+  void skippingALevelIsRefused() {
+    assertFalse(CostHelper.isNextLevel(false, 1, 3));
+  }
+
+  @Test
+  void repeatingTheEquippedLevelIsRefused() {
+    assertFalse(CostHelper.isNextLevel(false, 2, 2));
+  }
+
+  @Test
+  void plainBookAcceptsAnyLevel() {
+    assertTrue(CostHelper.isNextLevel(true, 0, 4));
+  }
+}
