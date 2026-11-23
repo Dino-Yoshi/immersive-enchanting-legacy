@@ -7,6 +7,7 @@ import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.ModContainer;
+import net.minecraftforge.fml.common.SidedProxy;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerAboutToStartEvent;
@@ -27,6 +28,11 @@ public final class ImmersiveEnchanting {
   @Mod.Instance(MODID)
   public static ImmersiveEnchanting instance;
 
+  @SidedProxy(
+      clientSide = "com.dinoyoshi.immersiveenchanting.client.ClientProxy",
+      serverSide = "com.dinoyoshi.immersiveenchanting.CommonProxy")
+  static CommonProxy proxy;
+
   @Mod.EventHandler
   public void preInit(FMLPreInitializationEvent event) {
     TableInventoryCapability.register();
@@ -36,6 +42,7 @@ public final class ImmersiveEnchanting {
   @Mod.EventHandler
   public void init(FMLInitializationEvent event) {
     NetworkRegistry.INSTANCE.registerGuiHandler(this, new ModGuiHandler());
+    proxy.init();
   }
 
   @Mod.EventHandler
