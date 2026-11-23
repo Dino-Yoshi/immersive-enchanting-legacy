@@ -59,6 +59,7 @@ final class Scenarios {
                 new Scenario("shelf-persists", Scenarios::shelfPersists),
                 new Scenario("shelf-enchant-power", Scenarios::shelfEnchantPower)));
     scenarios.addAll(TableScenarios.all());
+    scenarios.addAll(EnchantingScenarios.all());
     return scenarios;
   }
 
@@ -205,13 +206,13 @@ final class Scenarios {
   }
 
   /** Puts the player south of the shelf, looking north at it, and places the shelf. */
-  private static void placeShelf(Harness h, BlockPos shelf) throws Exception {
+  static void placeShelf(Harness h, BlockPos shelf) throws Exception {
     h.teleport(shelf.getX() + 0.5, shelf.getY(), shelf.getZ() + 3.5, 180F, 20F);
     h.placeBlock(shelf, shelfState());
   }
 
   /** Right-clicks a slot of a shelf facing south, aiming at the middle of the slot's cell. */
-  private static EnumActionResult useSlot(Harness h, BlockPos shelf, int slot) throws Exception {
+  static EnumActionResult useSlot(Harness h, BlockPos shelf, int slot) throws Exception {
     double hitX = (slot % 3 + 0.5) / 3.0;
     double hitY = slot < 3 ? 0.75 : 0.25;
     return h.rightClick(shelf, EnumFacing.SOUTH, hitX, hitY, 1.0);
@@ -239,7 +240,7 @@ final class Scenarios {
   }
 
   /** Waits until the server has applied the last click, so the held stack is final. */
-  private static void awaitHeldCount(Harness h, int count) throws Exception {
+  static void awaitHeldCount(Harness h, int count) throws Exception {
     h.awaitUntil(
         "the hand to hold " + count,
         true,
@@ -454,17 +455,19 @@ final class Scenarios {
   private static String costOverride(Harness h) throws Exception {
     List<String> problems = h.onServer(() -> CostRegistry.server().problems());
     h.check(problems.isEmpty(), "cost files have problems: " + problems);
-    String knockback = h.onServer(() -> describeLevelOne("minecraft:knockback"));
+    String knockback =
+        h.onServer(() -> describeLevelOne(CostRegistry.server(), "minecraft:knockback"));
     h.check(
         knockback.equals("minecraft:clay_ball x3"),
         "knockback level 1 costs " + knockback + ", not the override");
-    String sharpness = h.onServer(() -> describeLevelOne("minecraft:sharpness"));
+    String sharpness =
+        h.onServer(() -> describeLevelOne(CostRegistry.server(), "minecraft:sharpness"));
     h.check(sharpness.equals("minecraft:cactus x1"), "sharpness level 1 costs " + sharpness);
     return "knockback level 1 is the config override and sharpness level 1 is the default";
   }
 
-  private static String describeLevelOne(String enchantment) {
-    CostHolder holder = CostRegistry.server().get(enchantment).levelCosts().getLevel(1);
+  static String describeLevelOne(CostRegistry registry, String enchantment) {
+    CostHolder holder = registry.get(enchantment).levelCosts().getLevel(1);
     StringBuilder text = new StringBuilder();
     for (Cost cost : holder.costs()) {
       ItemCost itemCost = cost.itemCost();
