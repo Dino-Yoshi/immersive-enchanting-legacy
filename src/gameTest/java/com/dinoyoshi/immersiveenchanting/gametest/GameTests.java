@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
@@ -41,6 +42,16 @@ public final class GameTests {
     if (!started && Minecraft.getMinecraft().currentScreen instanceof GuiMainMenu) {
       started = true;
       new Suite(harness).start();
+    }
+  }
+
+  /** While a scenario holds the pointer, every frame is drawn with the pointer where it is held. */
+  @SubscribeEvent
+  public void onDrawScreen(GuiScreenEvent.DrawScreenEvent.Pre event) {
+    int[] pointer = harness.pointer();
+    if (pointer != null) {
+      event.setCanceled(true);
+      event.getGui().drawScreen(pointer[0], pointer[1], event.getRenderPartialTicks());
     }
   }
 }

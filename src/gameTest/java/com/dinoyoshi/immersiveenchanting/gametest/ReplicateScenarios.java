@@ -51,7 +51,7 @@ final class ReplicateScenarios {
     EnchantScenarios.load(h, ModItems.ANCIENT_BOOK, 0, EnchantScenarios::tool);
     EnchantScenarios.loadLapis(h);
     EnchantScenarios.load(h, Items.WRITABLE_BOOK, 0, EnchantScenarios::cost);
-    EnchantScenarios.awaitClientNode(h, REPLICATE, 1);
+    EnchantScenarios.awaitNode(h, REPLICATE, 1);
 
     NodeScenarios.Snapshot shown = NodeScenarios.hover(h, REPLICATE);
     String title = shown.title.replaceAll("§[0-9a-fk-or]", "");
@@ -99,7 +99,7 @@ final class ReplicateScenarios {
     EnchantScenarios.load(h, ModItems.ANCIENT_BOOK, 0, EnchantScenarios::tool);
     EnchantScenarios.loadLapis(h);
     EnchantScenarios.load(h, Items.WRITABLE_BOOK, 0, EnchantScenarios::cost);
-    EnchantScenarios.awaitClientNode(h, REPLICATE, 1);
+    EnchantScenarios.awaitNode(h, REPLICATE, 1);
 
     EnchantScenarios.clickNode(h, REPLICATE, 1);
     h.awaitTicks(SETTLE_TICKS);

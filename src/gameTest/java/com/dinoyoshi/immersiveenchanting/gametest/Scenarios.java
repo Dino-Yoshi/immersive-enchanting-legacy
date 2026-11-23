@@ -64,6 +64,7 @@ final class Scenarios {
     scenarios.addAll(NodeScenarios.all());
     scenarios.addAll(BookTabScenarios.all());
     scenarios.addAll(ReplicateScenarios.all());
+    scenarios.addAll(RemovalScenarios.all());
     return scenarios;
   }
 
