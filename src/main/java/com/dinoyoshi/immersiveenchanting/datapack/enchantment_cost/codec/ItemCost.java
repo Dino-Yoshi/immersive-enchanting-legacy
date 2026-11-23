@@ -54,9 +54,13 @@ public final class ItemCost {
     return false;
   }
 
+  /** Whether the stack is one of this cost's items or ore names, whatever its count. */
+  public boolean matchesKind(StackView stack) {
+    return tag != null ? stack.isOre(tag) : matchesAnyItem(stack);
+  }
+
   boolean isValid(StackView stack) {
-    boolean kind = tag != null ? stack.isOre(tag) : matchesAnyItem(stack);
-    return kind && stack.count() >= count;
+    return matchesKind(stack) && stack.count() >= count;
   }
 
   public void tryConsume(StackView stack) {

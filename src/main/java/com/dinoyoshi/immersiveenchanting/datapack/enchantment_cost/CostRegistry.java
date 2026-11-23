@@ -104,6 +104,16 @@ public final class CostRegistry {
     return data != null ? data : CostData.EMPTY;
   }
 
+  /** Whether the stack is an enchanting fuel at any level, ignoring its count. */
+  public boolean isEnchantingFuel(StackView stack) {
+    for (Cost cost : get(ENCHANTING_FUELS).levelCosts().getAllLevels()) {
+      if (cost.itemCost().matchesKind(stack)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   public boolean isRegistered(String id) {
     return costs.containsKey(id);
   }

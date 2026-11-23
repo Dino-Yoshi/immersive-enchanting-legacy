@@ -1,10 +1,16 @@
 package com.dinoyoshi.immersiveenchanting;
 
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostDatapack;
+import com.dinoyoshi.immersiveenchanting.gui.ModGuiHandler;
+import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
+import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.ModContainer;
+import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerAboutToStartEvent;
+import net.minecraftforge.fml.common.network.NetworkRegistry;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -17,6 +23,20 @@ public final class ImmersiveEnchanting {
 
   public static final String MODID = "immersiveenchanting";
   public static final Logger LOGGER = LogManager.getLogger(MODID);
+
+  @Mod.Instance(MODID)
+  public static ImmersiveEnchanting instance;
+
+  @Mod.EventHandler
+  public void preInit(FMLPreInitializationEvent event) {
+    TableInventoryCapability.register();
+    ModPackets.register();
+  }
+
+  @Mod.EventHandler
+  public void init(FMLInitializationEvent event) {
+    NetworkRegistry.INSTANCE.registerGuiHandler(this, new ModGuiHandler());
+  }
 
   @Mod.EventHandler
   public void serverAboutToStart(FMLServerAboutToStartEvent event) {
