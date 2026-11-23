@@ -160,8 +160,7 @@ final class EnchantingScenarios {
   }
 
   /** Puts a named Ancient Book in a slot of a shelf by right-clicking it, as a player does. */
-  private static void insertBook(Harness h, BlockPos shelf, int slot, String enchantment)
-      throws Exception {
+  static void insertBook(Harness h, BlockPos shelf, int slot, String enchantment) throws Exception {
     ItemStack book = new ItemStack(ModItems.ANCIENT_BOOK);
     EnchantmentUtil.setStoredEnchantment(book, enchantmentOf(enchantment));
     h.holdOnServer(book);
@@ -176,7 +175,7 @@ final class EnchantingScenarios {
   }
 
   /** Walks next to the table and right-clicks it, and waits for the mod's screen. */
-  private static void openTable(Harness h, BlockPos table) throws Exception {
+  static void openTable(Harness h, BlockPos table) throws Exception {
     h.teleport(table.getX() + 0.5, 4, table.getZ() + 3.5, 180F, 0F);
     EnumActionResult result = h.rightClick(table, EnumFacing.UP, 0.5, 1.0, 0.5);
     h.check(result == EnumActionResult.SUCCESS, "the right-click was not handled: " + result);
@@ -187,7 +186,7 @@ final class EnchantingScenarios {
         200);
   }
 
-  private static void closeScreen(Harness h) throws Exception {
+  static void closeScreen(Harness h) throws Exception {
     h.onClient(
         () -> {
           Minecraft.getMinecraft().player.closeScreen();

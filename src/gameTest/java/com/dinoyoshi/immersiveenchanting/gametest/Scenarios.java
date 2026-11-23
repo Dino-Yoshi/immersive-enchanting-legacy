@@ -60,6 +60,7 @@ final class Scenarios {
                 new Scenario("shelf-enchant-power", Scenarios::shelfEnchantPower)));
     scenarios.addAll(TableScenarios.all());
     scenarios.addAll(EnchantingScenarios.all());
+    scenarios.addAll(NodeScenarios.all());
     return scenarios;
   }
 
