@@ -2,11 +2,14 @@ package com.dinoyoshi.immersiveenchanting.gametest;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.oredict.OreDictionary;
 
 /** Development-only entry point. Runs the scenario suite once the main menu is shown. */
 @Mod(
@@ -23,7 +26,10 @@ public final class GameTests {
   @Mod.EventHandler
   public void init(FMLInitializationEvent event) {
     Minecraft.getMinecraft().gameSettings.pauseOnLostFocus = false;
+    // Test only: a second gemLapis item, so the fuel carousel has something to cycle through.
+    OreDictionary.registerOre("gemLapis", new ItemStack(Items.EMERALD));
     MinecraftForge.EVENT_BUS.register(this);
+    MinecraftForge.EVENT_BUS.register(new SoundRecorder());
   }
 
   @SubscribeEvent

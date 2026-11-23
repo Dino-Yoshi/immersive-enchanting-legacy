@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip;
 
+import com.dinoyoshi.immersiveenchanting.config.ClientConfig;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.Cost;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.CostHolder;
@@ -14,7 +15,8 @@ import net.minecraftforge.oredict.OreDictionary;
 /**
  * Looks up the cost and fuel for the node that a tooltip shows, from the client's registry.
  *
- * <p>Each option shows its first item. Cycling through the options is not done yet.
+ * <p>Every item of every option is a step of the carousel, which moves on every item carousel speed
+ * interval.
  */
 public class CostRenderer {
 
@@ -26,41 +28,68 @@ public class CostRenderer {
    */
   public void setCostToRender(String id, int level) {
     CostRegistry registry = CostRegistry.client();
-    renderedCosts = firstItems(registry.get(id).levelCosts().getLevel(level));
+    renderedCosts = options(registry.get(id).levelCosts().getLevel(level));
     renderedFuelCosts =
-        firstItems(registry.get(CostRegistry.ENCHANTING_FUELS).levelCosts().getLevel(level));
+        options(registry.get(CostRegistry.ENCHANTING_FUELS).levelCosts().getLevel(level));
   }
 
-  /** The first option's item, or null when the cost has no options. */
+  /** The item the cost shows right now, or null when the cost has no options. */
   public RenderedCost getCurrentRenderedCost() {
-    return renderedCosts.isEmpty() ? null : renderedCosts.get(0);
+    return current(renderedCosts);
   }
 
   public RenderedCost getCurrentRenderedFuel() {
-    return renderedFuelCosts.isEmpty() ? null : renderedFuelCosts.get(0);
+    return current(renderedFuelCosts);
   }
 
-  private static List<RenderedCost> firstItems(CostHolder holder) {
+  /** Every item the cost cycles through, in order. */
+  public List<RenderedCost> renderedCostOptions() {
+    return renderedCosts;
+  }
+
+  /** Every item the fuel cycles through, in order. */
+  public List<RenderedCost> renderedFuelOptions() {
+    return renderedFuelCosts;
+  }
+
+  private static RenderedCost current(List<RenderedCost> options) {
+    int index =
+        Carousel.index(
+            options.size(),
+            Math.max(1, ClientConfig.itemCarouselSpeed),
+            System.currentTimeMillis());
+    return index < 0 ? null : options.get(index);
+  }
+
+  private static List<RenderedCost> options(CostHolder holder) {
     List<RenderedCost> entries = new ArrayList<>();
     for (Cost cost : holder.costs()) {
-      entries.add(new RenderedCost(firstStack(cost.itemCost()), cost.xpLevels()));
+      for (ItemStack stack : stacks(cost.itemCost())) {
+        entries.add(new RenderedCost(stack, cost.xpLevels()));
+      }
     }
     return entries;
   }
 
-  private static ItemStack firstStack(ItemCost itemCost) {
+  /** One stack per item of an option, or per ore dictionary entry for a tag. */
+  private static List<ItemStack> stacks(ItemCost itemCost) {
+    List<ItemStack> stacks = new ArrayList<>();
     if (itemCost.tag() != null) {
-      List<ItemStack> ores = OreDictionary.getOres(itemCost.tag(), false);
-      return ores.isEmpty() ? ItemStack.EMPTY : sized(ores.get(0), itemCost.count());
+      for (ItemStack ore : OreDictionary.getOres(itemCost.tag(), false)) {
+        stacks.add(sized(ore, itemCost.count()));
+      }
+    } else {
+      for (int i = 0; i < itemCost.items().size(); i++) {
+        Item item = Item.REGISTRY.getObject(new ResourceLocation(itemCost.items().get(i)));
+        if (item != null) {
+          stacks.add(new ItemStack(item, itemCost.count(), itemCost.metas().get(i)));
+        }
+      }
     }
-    if (itemCost.items().isEmpty()) {
-      return ItemStack.EMPTY;
+    if (stacks.isEmpty()) {
+      stacks.add(ItemStack.EMPTY);
     }
-    Item item = Item.REGISTRY.getObject(new ResourceLocation(itemCost.items().get(0)));
-    if (item == null) {
-      return ItemStack.EMPTY;
-    }
-    return new ItemStack(item, itemCost.count(), itemCost.metas().get(0));
+    return stacks;
   }
 
   private static ItemStack sized(ItemStack stack, int count) {

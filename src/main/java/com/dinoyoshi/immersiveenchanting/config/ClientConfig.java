@@ -13,5 +13,13 @@ public final class ClientConfig {
   @Config.Comment("Display which mod adds the enchantment on ancient books.")
   public static boolean showAddedByTooltip = false;
 
+  @Config.LangKey("immersiveenchanting.config.item_carousel_speed")
+  @Config.Comment("How fast items will switch in the enchanting table tooltip (in milliseconds).")
+  public static int itemCarouselSpeed = 700;
+
+  @Config.LangKey("immersiveenchanting.config.play_node_hover_sounds")
+  @Config.Comment("Play node hover sounds in the enchanting table GUI.")
+  public static boolean playNodeHoverSounds = true;
+
   private ClientConfig() {}
 }

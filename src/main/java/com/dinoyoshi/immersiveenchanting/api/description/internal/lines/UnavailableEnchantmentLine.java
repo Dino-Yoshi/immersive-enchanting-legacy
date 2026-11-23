@@ -10,13 +10,12 @@ public class UnavailableEnchantmentLine implements DescriptionLine {
 
   @Override
   public void render(int lineX, int lineY, int mouseX, int mouseY) {
-    DescriptionHelper.text(getText(), lineX, lineY);
+    DescriptionHelper.galacticText(getText(), lineX, lineY);
   }
 
   @Override
   public String getText() {
     return TextFormatting.GRAY.toString()
-        + TextFormatting.OBFUSCATED
         + I18n.format("immersiveenchanting.tooltip.desc.unavailable_enchantment");
   }
 }

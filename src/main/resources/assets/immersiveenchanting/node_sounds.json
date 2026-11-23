@@ -1,0 +1,154 @@
+{
+  "enchantments": {
+    "immersiveenchanting:replicate": {
+      "sound": "minecraft:entity.illusion_illager.mirror_move",
+      "volume": 0.5,
+      "pitch": 1.2
+    },
+    "immersiveenchanting:transmute": {
+      "sound": "minecraft:entity.firework.blast_far",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:aqua_affinity": {
+      "sound": "immersiveenchanting:entity.axolotl.attack",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:bane_of_arthropods": {
+      "sound": "minecraft:entity.silverfish.ambient",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:blast_protection": {
+      "sound": "minecraft:block.anvil.place",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:depth_strider": {
+      "sound": "immersiveenchanting:entity.fish.swim",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:efficiency": {
+      "sound": "immersiveenchanting:block.iron.break",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:feather_falling": {
+      "sound": "minecraft:block.cloth.fall",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:fire_aspect": {
+      "sound": "minecraft:item.flintandsteel.use",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:fire_protection": {
+      "sound": "minecraft:entity.player.hurt_on_fire",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:flame": {
+      "sound": "minecraft:item.flintandsteel.use",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:fortune": {
+      "sound": "immersiveenchanting:entity.allay.item_given",
+      "volume": 0.5,
+      "pitch": 1.5
+    },
+    "minecraft:frost_walker": {
+      "sound": "immersiveenchanting:block.powder_snow.step",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:infinity": {
+      "sound": "minecraft:item.bottle.fill_dragonbreath",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:knockback": {
+      "sound": "minecraft:entity.player.attack.knockback",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:looting": {
+      "sound": "minecraft:entity.experience_orb.pickup",
+      "volume": 0.5,
+      "pitch": 1.5
+    },
+    "minecraft:luck_of_the_sea": {
+      "sound": "immersiveenchanting:entity.dolphin.play",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:lure": {
+      "sound": "minecraft:entity.bobber.splash",
+      "volume": 0.3,
+      "pitch": 1.0
+    },
+    "minecraft:mending": {
+      "sound": "minecraft:block.anvil.place",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:power": {
+      "sound": "minecraft:entity.arrow.hit",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:projectile_protection": {
+      "sound": "minecraft:entity.arrow.hit",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:protection": {
+      "sound": "minecraft:entity.shulker.hurt_closed",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:punch": {
+      "sound": "minecraft:entity.player.attack.knockback",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:respiration": {
+      "sound": "immersiveenchanting:ambient.underwater.enter",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:sharpness": {
+      "sound": "immersiveenchanting:item.spear.attack",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:silk_touch": {
+      "sound": "immersiveenchanting:item.brush.brushing.sand.complete",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:smite": {
+      "sound": "minecraft:entity.zombie.infect",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:sweeping": {
+      "sound": "minecraft:entity.player.attack.sweep",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:thorns": {
+      "sound": "immersiveenchanting:block.cactus_flower.break",
+      "volume": 0.5,
+      "pitch": 1.0
+    },
+    "minecraft:unbreaking": {
+      "sound": "minecraft:item.shield.block",
+      "volume": 0.5,
+      "pitch": 1.0
+    }
+  }
+}

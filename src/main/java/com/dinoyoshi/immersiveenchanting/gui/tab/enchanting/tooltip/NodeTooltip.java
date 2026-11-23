@@ -3,6 +3,7 @@ package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import com.dinoyoshi.immersiveenchanting.gui.canvas.Canvas;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
+import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -88,6 +89,7 @@ public class NodeTooltip {
         screen.tooltipManager().unlockTooltip();
       } else {
         screen.tooltipManager().lockTooltip(node);
+        FxHelper.playTooltipLock();
       }
     }
     return button == LEFT_BUTTON || button == RIGHT_BUTTON;

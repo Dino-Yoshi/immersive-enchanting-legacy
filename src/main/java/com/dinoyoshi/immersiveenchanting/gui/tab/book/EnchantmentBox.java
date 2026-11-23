@@ -4,6 +4,7 @@ import com.dinoyoshi.immersiveenchanting.config.ServerSettings;
 import com.dinoyoshi.immersiveenchanting.gui.core.Sprite;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentTextureHelper;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.TextFormatting;
@@ -14,7 +15,6 @@ final class EnchantmentBox {
   private static final int PADDING = 4;
   private static final int LONG_NAME = 15;
   private static final float LONG_NAME_SCALE = 0.75F;
-  private static final String OBFUSCATED = "§k";
 
   private final BookTab tab;
   private final String id;
@@ -37,17 +37,17 @@ final class EnchantmentBox {
 
   private void renderText(int x, int y, boolean unlocked) {
     String name = tab.displayName(id);
-    String style =
-        !unlocked && ServerSettings.client().obfuscateLockedEnchantments()
-            ? TextFormatting.GRAY.toString() + OBFUSCATED
-            : TextFormatting.WHITE.toString();
+    boolean galactic = !unlocked && ServerSettings.client().obfuscateLockedEnchantments();
+    String style = (galactic ? TextFormatting.GRAY : TextFormatting.WHITE).toString();
+    FontRenderer font =
+        galactic
+            ? Minecraft.getMinecraft().standardGalacticFontRenderer
+            : Minecraft.getMinecraft().fontRenderer;
     float scale = name.length() > LONG_NAME ? LONG_NAME_SCALE : 1F;
     GlStateManager.pushMatrix();
     GlStateManager.scale(scale, scale, 1F);
-    Minecraft.getMinecraft()
-        .fontRenderer
-        .drawStringWithShadow(
-            style + name, (int) ((x + PADDING) / scale), (int) ((y + PADDING) / scale), 0xFFFFFF);
+    font.drawStringWithShadow(
+        style + name, (int) ((x + PADDING) / scale), (int) ((y + PADDING) / scale), 0xFFFFFF);
     GlStateManager.popMatrix();
   }
 

@@ -9,6 +9,7 @@ import com.dinoyoshi.immersiveenchanting.gui.core.Sprite;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.util.text.TextFormatting;
 
 /** The title strip of a node tooltip: the node itself, its icon and its name. */
@@ -20,6 +21,7 @@ public class TooltipTitle extends TooltipComponent {
 
   private final NodeTooltip tooltip;
   private final String titleText;
+  private final boolean galactic;
 
   public TooltipTitle(NodeTooltip tooltip) {
     super(
@@ -27,25 +29,27 @@ public class TooltipTitle extends TooltipComponent {
             ? NineSliceSprite.TOOLTIP_OBTAINED
             : NineSliceSprite.TOOLTIP_UNOBTAINED);
     this.tooltip = tooltip;
-    this.titleText =
-        styleFor(tooltip.node().getState(), ServerSettings.client().obfuscateLockedEnchantments())
-            + tooltip.node().getTitle();
+    this.titleText = TextFormatting.WHITE.toString() + tooltip.node().getTitle();
+    this.galactic =
+        usesGalacticFont(
+            tooltip.node().getState(), ServerSettings.client().obfuscateLockedEnchantments());
   }
 
   /**
-   * The formatting in front of a title. A locked title is obfuscated when the server asks for it,
-   * which the 1.12.2 font draws as shuffled characters of the same width.
+   * Whether a title is drawn in the galactic alphabet. Locked titles are, when the server asks for
+   * obfuscation, as upstream's alternate font does.
    */
-  static String styleFor(NodeState state, boolean obfuscateLocked) {
-    String style = TextFormatting.WHITE.toString();
-    if (state == NodeState.LOCKED && obfuscateLocked) {
-      style += TextFormatting.OBFUSCATED;
-    }
-    return style;
+  static boolean usesGalacticFont(NodeState state, boolean obfuscateLocked) {
+    return state == NodeState.LOCKED && obfuscateLocked;
   }
 
   public String getTitleText() {
     return titleText;
+  }
+
+  /** True when the title is drawn with the galactic alphabet. */
+  public boolean usesGalacticFont() {
+    return galactic;
   }
 
   /** Draws the box, then the node, its icon and the title beside it. */
@@ -78,8 +82,10 @@ public class TooltipTitle extends TooltipComponent {
 
     int textY = y() + Node.HEIGHT / 2 - Minecraft.getMinecraft().fontRenderer.FONT_HEIGHT / 2;
     setTextStartPos(x() + Node.WIDTH, textY);
-    Minecraft.getMinecraft()
-        .fontRenderer
-        .drawString(titleText, getTextStartX(), getTextStartY(), 0xFFFFFF, true);
+    FontRenderer font =
+        galactic
+            ? Minecraft.getMinecraft().standardGalacticFontRenderer
+            : Minecraft.getMinecraft().fontRenderer;
+    font.drawString(titleText, getTextStartX(), getTextStartY(), 0xFFFFFF, true);
   }
 }
