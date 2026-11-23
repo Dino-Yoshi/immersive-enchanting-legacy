@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting.gametest;
 
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
+import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
 import com.dinoyoshi.immersiveenchanting.util.IEnchantingTableInventory;
 import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityEnchantmentTable;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -41,7 +43,8 @@ final class TableScenarios {
             new Scenario("load-tool-slot", TableScenarios::loadToolSlot),
             new Scenario("shift-click-routing", TableScenarios::shiftClickRouting),
             new Scenario("table-persists", TableScenarios::tablePersists),
-            new Scenario("break-drops", TableScenarios::breakDrops)));
+            new Scenario("break-drops", TableScenarios::breakDrops),
+            new Scenario("table-item-renderer", TableScenarios::tableItemRenderer)));
   }
 
   /** Right-clicking a vanilla table opens the mod's screen, and the vanilla screen never opens. */
@@ -162,6 +165,28 @@ final class TableScenarios {
     return "breaking the table drops the sword, lapis and cactus and clears the table";
   }
 
+  /** The stored tool floats above the table once the book has opened on the client. */
+  private static String tableItemRenderer(Harness h) throws Exception {
+    BlockPos table = new BlockPos(60, 4, 0);
+    h.teleport(table.getX() + 0.5, 4, table.getZ() + 3.0, 180F, 15F);
+    h.placeBlock(table, Blocks.ENCHANTING_TABLE.getDefaultState());
+    h.onServer(
+        () -> {
+          TileEntity tile = Harness.world().getTileEntity(table);
+          inventory(Harness.world(), table).setStack(TOOL, new ItemStack(Items.DIAMOND_SWORD));
+          ModPackets.broadcastTableInventory(tile);
+          return null;
+        });
+    awaitSlot(h, table, TOOL, Items.DIAMOND_SWORD);
+
+    h.awaitUntil("the client book to open", false, () -> clientBookSpread(table) >= 0.95F, 400);
+    h.check(
+        clientSlotItem(table, TOOL) == Items.DIAMOND_SWORD,
+        "the client lost the sword in the tool slot");
+    h.screenshot("table-item-renderer");
+    return "the sword is in the client table as the book opens, and the frame is captured";
+  }
+
   // Setup.
 
   /** A clean inventory with a diamond sword, 10 lapis (dye 4) and 10 cactus. */
@@ -277,6 +302,13 @@ final class TableScenarios {
   private static net.minecraft.item.Item serverSlotItem(BlockPos table, int slot) {
     IEnchantingTableInventory inventory = inventory(Harness.world(), table);
     return inventory == null ? null : inventory.getStack(slot).getItem();
+  }
+
+  private static float clientBookSpread(BlockPos table) {
+    TileEntity tile = Minecraft.getMinecraft().world.getTileEntity(table);
+    return tile instanceof TileEntityEnchantmentTable
+        ? ((TileEntityEnchantmentTable) tile).bookSpread
+        : 0F;
   }
 
   private static net.minecraft.item.Item clientSlotItem(BlockPos table, int slot) {
