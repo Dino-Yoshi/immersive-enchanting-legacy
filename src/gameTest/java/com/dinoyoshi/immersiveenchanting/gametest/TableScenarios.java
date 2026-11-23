@@ -70,7 +70,9 @@ final class TableScenarios {
         "the open menu does not have the three table slots");
     h.screenshot("open-table");
     closeScreen(h);
-    return "right-click opens the mod's screen with three table slots, never the vanilla one";
+    String nodes = NodeScenarios.referenceNodes(h);
+    return "right-click opens the mod's screen with three table slots, never the vanilla one; "
+        + nodes;
   }
 
   /** Sword, lapis and cactus are placed into the tool, fuel and cost slots by clicking. */
