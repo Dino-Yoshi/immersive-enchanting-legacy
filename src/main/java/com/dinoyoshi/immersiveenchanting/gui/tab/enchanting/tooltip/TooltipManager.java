@@ -2,6 +2,8 @@ package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip;
 
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
+import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
+import com.dinoyoshi.immersiveenchanting.networking.RemoveEnchantmentPacket;
 import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 
 /** Decides which node's tooltip is shown, and whether a right click has locked it open. */
@@ -12,6 +14,9 @@ public class TooltipManager {
   private NodeTooltip activeTooltip;
   private int activeTooltipPriority;
   private boolean isTooltipRequestedThisFrame;
+  private Node heldNode;
+  private long holdStartTime;
+  public static final long HOLD_THRESHOLD_MILLIS = 1000;
 
   public TooltipManager(EnchantingTableScreen screen) {
     this.screen = screen;
@@ -81,5 +86,31 @@ public class TooltipManager {
   public void clearActiveTooltip() {
     activeTooltip = null;
     activeTooltipPriority = 0;
+  }
+
+  /** Starts the hold to remove on a node. Its level goes when the hold has lasted long enough. */
+  public void startHold(Node node) {
+    heldNode = node;
+    holdStartTime = System.currentTimeMillis();
+  }
+
+  public void resetHold() {
+    heldNode = null;
+  }
+
+  public boolean isHoldingTooltip() {
+    return heldNode != null;
+  }
+
+  /** Sends the removal once the hold has lasted {@link #HOLD_THRESHOLD_MILLIS}. */
+  public void updateHold() {
+    if (heldNode != null && getElapsedHeldTime() >= HOLD_THRESHOLD_MILLIS) {
+      ModPackets.sendToServer(new RemoveEnchantmentPacket(heldNode.branchId()));
+      resetHold();
+    }
+  }
+
+  public long getElapsedHeldTime() {
+    return System.currentTimeMillis() - holdStartTime;
   }
 }

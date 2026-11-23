@@ -28,6 +28,21 @@ class CostHelperTest {
   }
 
   @Test
+  void bookAcceptsAnEnchantmentItCannotApplyTo() {
+    assertTrue(CostHelper.itemAccepts(true, false));
+  }
+
+  @Test
+  void itemRefusesAnEnchantmentItCannotApplyTo() {
+    assertFalse(CostHelper.itemAccepts(false, false));
+  }
+
+  @Test
+  void itemAcceptsAnEnchantmentItCanApplyTo() {
+    assertTrue(CostHelper.itemAccepts(false, true));
+  }
+
+  @Test
   void plainBookAcceptsAnyLevel() {
     assertTrue(CostHelper.isNextLevel(true, 0, 4));
   }

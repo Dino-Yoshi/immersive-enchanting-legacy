@@ -40,6 +40,8 @@ public final class ModPackets {
         CostRegistryPacket.Handler.class, CostRegistryPacket.class, 3, Side.CLIENT);
     CHANNEL.registerMessage(EnchantPacket.Handler.class, EnchantPacket.class, 4, Side.SERVER);
     CHANNEL.registerMessage(ReplicatePacket.Handler.class, ReplicatePacket.class, 5, Side.SERVER);
+    CHANNEL.registerMessage(
+        RemoveEnchantmentPacket.Handler.class, RemoveEnchantmentPacket.class, 6, Side.SERVER);
   }
 
   /** Sends the enchantments the table offers, found from its bookshelves, to one player. */

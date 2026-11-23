@@ -8,23 +8,29 @@ import io.netty.buffer.ByteBuf;
  */
 public final class ServerSettings {
 
-  public static final ServerSettings DEFAULT = new ServerSettings(true, false);
+  public static final ServerSettings DEFAULT = new ServerSettings(true, false, true);
 
   private static volatile ServerSettings client = DEFAULT;
 
   private final boolean obfuscateLockedEnchantments;
   private final boolean disableAncientBookRequirement;
+  private final boolean allowEnchantmentRemoval;
 
-  ServerSettings(boolean obfuscateLockedEnchantments, boolean disableAncientBookRequirement) {
+  ServerSettings(
+      boolean obfuscateLockedEnchantments,
+      boolean disableAncientBookRequirement,
+      boolean allowEnchantmentRemoval) {
     this.obfuscateLockedEnchantments = obfuscateLockedEnchantments;
     this.disableAncientBookRequirement = disableAncientBookRequirement;
+    this.allowEnchantmentRemoval = allowEnchantmentRemoval;
   }
 
   /** The settings of this server, read from its config. */
   public static ServerSettings current() {
     return new ServerSettings(
         ServerConfig.enchantingtable.obfuscateLockedEnchantments,
-        ServerConfig.enchantingtable.disableAncientBookRequirement);
+        ServerConfig.enchantingtable.disableAncientBookRequirement,
+        ServerConfig.enchantingtable.allowEnchantmentRemoval);
   }
 
   /** The copy the client reads. Defaults until the server sends its own. */
@@ -44,13 +50,19 @@ public final class ServerSettings {
     return obfuscateLockedEnchantments;
   }
 
+  public boolean allowEnchantmentRemoval() {
+    return allowEnchantmentRemoval;
+  }
+
   public void write(ByteBuf buf) {
     buf.writeBoolean(obfuscateLockedEnchantments);
     buf.writeBoolean(disableAncientBookRequirement);
+    buf.writeBoolean(allowEnchantmentRemoval);
   }
 
   public static ServerSettings read(ByteBuf buf) {
     boolean obfuscate = buf.readBoolean();
-    return new ServerSettings(obfuscate, buf.readBoolean());
+    boolean disableAncientBook = buf.readBoolean();
+    return new ServerSettings(obfuscate, disableAncientBook, buf.readBoolean());
   }
 }

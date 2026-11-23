@@ -52,7 +52,8 @@ public final class CostHelper {
     if (!isNextLevel(plainBook, equipped, level)) {
       return false;
     }
-    if (!plainBook && !enchantment.canApply(tool)) {
+    boolean book = plainBook || tool.getItem() == Items.ENCHANTED_BOOK;
+    if (!itemAccepts(book, enchantment.canApply(tool))) {
       return false;
     }
 
@@ -97,6 +98,13 @@ public final class CostHelper {
   /** Replicate runs only when its entry is registered and enabled. */
   static boolean replicateEnabled(boolean registered, boolean enabled) {
     return registered && enabled;
+  }
+
+  /**
+   * Whether an item takes an enchantment: a book takes any, other items only those they apply to.
+   */
+  static boolean itemAccepts(boolean book, boolean canApply) {
+    return book || canApply;
   }
 
   /** Whether the level may be put on an item: the next level, or any level on a plain book. */

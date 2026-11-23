@@ -6,11 +6,16 @@ import com.dinoyoshi.immersiveenchanting.api.node.NodeIcon;
 import com.dinoyoshi.immersiveenchanting.api.node.NodeTemplate;
 import com.dinoyoshi.immersiveenchanting.api.node.SpriteIcon;
 import com.dinoyoshi.immersiveenchanting.api.node.internal.EnchantmentNodeData;
+import com.dinoyoshi.immersiveenchanting.config.ServerSettings;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.gui.canvas.Canvas;
 import com.dinoyoshi.immersiveenchanting.gui.canvas.CanvasRenderable;
 import com.dinoyoshi.immersiveenchanting.gui.core.Sprite;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentRemoval;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import javax.annotation.Nullable;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.util.ResourceLocation;
 
 /** One node on a branch: a sprite for its state and tier, an optional icon and a title. */
 public class Node extends CanvasRenderable {
@@ -111,7 +116,22 @@ public class Node extends CanvasRenderable {
 
   /** A left click on the node: the data decides what that means. */
   public void click() {
-    data.onClick();
+    data.onClick(this);
+  }
+
+  /**
+   * Whether a hold on this node removes its level: it must be the top level the item has, and the
+   * server must allow removal.
+   */
+  public boolean canRemove() {
+    Enchantment enchantment = Enchantment.REGISTRY.getObject(new ResourceLocation(branchId()));
+    int equipped =
+        enchantment == null
+            ? 0
+            : EnchantmentUtil.getEnchantmentLevel(
+                canvas().screen().getMenu().getToolSlot().getStack(), enchantment);
+    return EnchantmentRemoval.canRemove(
+        position + 1, equipped, ServerSettings.client().allowEnchantmentRemoval());
   }
 
   public NodeData<?> data() {

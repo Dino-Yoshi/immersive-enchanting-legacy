@@ -22,6 +22,7 @@ import net.minecraft.world.WorldServer;
 public final class FxHelper {
 
   private static NodeSoundMap nodeSounds;
+  private static float lastRemoveSoundStep;
 
   private FxHelper() {}
 
@@ -87,6 +88,26 @@ public final class FxHelper {
 
   public static void playTabUp() {
     playUi(SoundEvents.BLOCK_DISPENSER_DISPENSE, 0.5F, 1.2F);
+  }
+
+  /** Plays a tick each tenth of the hold to remove, with the pitch falling as the hold fills. */
+  public static void playRemoveProgress(float progress) {
+    float step = (float) Math.floor(progress * 10f);
+    if (step == lastRemoveSoundStep) {
+      return;
+    }
+    lastRemoveSoundStep = step;
+    playUi(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.8f - progress);
+  }
+
+  public static void playEnchantmentRemove(World world, BlockPos tablePos) {
+    world.playSound(
+        null,
+        tablePos,
+        SoundEvents.ENTITY_ZOMBIE_VILLAGER_CONVERTED,
+        SoundCategory.MASTER,
+        0.5F,
+        1.2F);
   }
 
   /** Plays a sound for the local player only, through the client's sound handler. */
