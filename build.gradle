@@ -1,0 +1,111 @@
+import com.gtnewhorizons.retrofuturagradle.mcp.InjectTagsTask
+
+plugins {
+    id 'java'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.3'
+    id 'com.diffplug.spotless' version '8.5.1'
+}
+
+group = project.mod_package
+version = project.mod_version
+
+base {
+    archivesName = project.mod_id
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(8)
+        // Azul covers the most platforms for Java 8 toolchains, including macOS arm64
+        vendor = JvmVendorSpec.AZUL
+    }
+}
+
+minecraft {
+    mcVersion = '1.12.2'
+    mcpMappingChannel = project.mapping_channel
+    mcpMappingVersion = project.mapping_version
+    username = 'Developer'
+    injectedTags.set([VERSION: project.version.toString()])
+}
+
+tasks.named('injectTags', InjectTagsTask).configure {
+    outputClassName.set("${project.mod_package}.Tags")
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+processResources {
+    inputs.property('version', project.version)
+    filesMatching('mcmod.info') {
+        expand(
+                modid: project.mod_id,
+                mod_name: project.mod_name,
+                mod_version: project.version)
+    }
+}
+
+// The license travels with the jar.
+jar {
+    from('LICENSE')
+}
+
+spotless {
+    java {
+        target 'src/*/java/**/*.java'
+        googleJavaFormat('1.35.0')
+    }
+}
+
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+
+// Scenario suite for the in-game behavior. Needs a display, so it is kept out of build and check.
+tasks.register('runGameTests', JavaExec) {
+    group = 'verification'
+    description = 'Runs the in-game scenarios in a dev client and fails when one fails.'
+    dependsOn tasks.named('gameTestClasses')
+    dependsOn { tasks.named('runClient').get().dependsOn }
+    // The client classpath includes the launcher jar, which only this task builds.
+    dependsOn tasks.named('packageMcLauncher')
+    ignoreExitValue = false
+    def outputDir = layout.buildDirectory.dir('game-tests')
+    def gameDir = layout.projectDirectory.dir('run/game-tests')
+    doFirst {
+        def client = tasks.named('runClient').get()
+        gameDir.asFile.mkdirs()
+        outputDir.get().asFile.mkdirs()
+        mainClass.set(client.mainClass.get())
+        classpath = client.classpath + sourceSets.gameTest.output
+        args = client.calculateArgs()
+        def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
+        jvmArgs = client.calculateJvmArgs() + props + [
+            "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
+            "-Dimmersiveenchanting.gameTestDir=${outputDir.get().asFile.absolutePath}"
+        ]
+        // -PgameTestOnly=<name,...> and -PgameTestRepeat=<n> narrow the run while chasing a failure
+        ['gameTestOnly', 'gameTestRepeat'].each { name ->
+            if (project.hasProperty(name)) {
+                jvmArgs "-Dimmersiveenchanting.${name}=${project.property(name)}"
+            }
+        }
+        workingDir = gameDir.asFile
+    }
+}
+
+test {
+    useJUnitPlatform()
+    javaLauncher.set(javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(8)
+    })
+}
