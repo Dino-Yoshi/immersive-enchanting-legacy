@@ -18,9 +18,13 @@ public final class CostHelper {
     return CostRegistry.server().pay(costId, level, view(cost), view(fuel), payer(player));
   }
 
-  /** Whether a stack is an enchanting fuel at any level. Nothing is fuel without a registry. */
-  public static boolean isEnchantingFuel(ItemStack stack) {
-    return CostRegistry.server().isEnchantingFuel(view(stack));
+  /**
+   * Whether a stack is an enchanting fuel at any level. The client asks its copy of the registry,
+   * the server its own. Nothing is fuel without a registry.
+   */
+  public static boolean isEnchantingFuel(ItemStack stack, boolean clientSide) {
+    CostRegistry registry = clientSide ? CostRegistry.client() : CostRegistry.server();
+    return registry.isEnchantingFuel(view(stack));
   }
 
   private static StackView view(final ItemStack stack) {

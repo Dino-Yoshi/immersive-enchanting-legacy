@@ -1,8 +1,11 @@
 package com.dinoyoshi.immersiveenchanting.networking;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
+import com.dinoyoshi.immersiveenchanting.config.ServerSettings;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.util.IEnchantingTableInventory;
 import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
+import java.util.List;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.management.PlayerChunkMapEntry;
 import net.minecraft.tileentity.TileEntity;
@@ -27,6 +30,23 @@ public final class ModPackets {
         TableInventoryPacket.Handler.class, TableInventoryPacket.class, 0, Side.CLIENT);
     CHANNEL.registerMessage(
         UpdateToolSlotPacket.Handler.class, UpdateToolSlotPacket.class, 1, Side.SERVER);
+    CHANNEL.registerMessage(
+        AvailableEnchantmentsPacket.Handler.class,
+        AvailableEnchantmentsPacket.class,
+        2,
+        Side.CLIENT);
+    CHANNEL.registerMessage(
+        CostRegistryPacket.Handler.class, CostRegistryPacket.class, 3, Side.CLIENT);
+  }
+
+  /** Sends the enchantments the table offers, found from its bookshelves, to one player. */
+  public static void sendAvailableEnchantments(EntityPlayerMP player, List<String> enchantments) {
+    CHANNEL.sendTo(new AvailableEnchantmentsPacket(enchantments), player);
+  }
+
+  /** Sends the server's cost registry and settings to one player, at login. */
+  public static void sendCostRegistry(EntityPlayerMP player) {
+    CHANNEL.sendTo(new CostRegistryPacket(CostRegistry.server(), ServerSettings.current()), player);
   }
 
   /** Sends the contents of a table to one player. */

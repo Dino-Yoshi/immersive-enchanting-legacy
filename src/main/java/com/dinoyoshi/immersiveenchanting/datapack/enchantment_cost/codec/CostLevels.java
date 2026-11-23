@@ -14,6 +14,10 @@ public final class CostLevels {
     this.levels = levels;
   }
 
+  Map<Integer, CostHolder> levels() {
+    return levels;
+  }
+
   public CostHolder getLevel(int level) {
     CostHolder holder = levels.get(level);
     return holder != null ? holder : CostHolder.EMPTY;

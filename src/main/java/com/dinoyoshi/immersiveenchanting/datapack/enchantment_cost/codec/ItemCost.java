@@ -41,6 +41,10 @@ public final class ItemCost {
     return tag;
   }
 
+  List<ItemRef> refs() {
+    return items;
+  }
+
   public int count() {
     return count;
   }

@@ -1,10 +1,13 @@
 package com.dinoyoshi.immersiveenchanting.util;
 
+import java.util.ArrayList;
+import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.ResourceLocation;
 
 /** Reads and writes the enchantment and replicated flag of an Ancient Book. */
 public final class EnchantmentUtil {
@@ -34,6 +37,15 @@ public final class EnchantmentUtil {
       return null;
     }
     return Enchantment.getEnchantmentByID(list.getCompoundTagAt(0).getShort("id"));
+  }
+
+  /** The registry ids of every enchantment in the game. */
+  public static List<String> registeredIds() {
+    List<String> ids = new ArrayList<>();
+    for (ResourceLocation key : Enchantment.REGISTRY.getKeys()) {
+      ids.add(key.toString());
+    }
+    return ids;
   }
 
   public static void setReplicated(ItemStack book) {
