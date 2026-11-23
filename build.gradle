@@ -99,6 +99,16 @@ tasks.register('runGameTests', JavaExec) {
         if (gameDirArg >= 0) {
             clientArgs[gameDirArg + 1] = gameDir.asFile.absolutePath
         }
+        // The frame the reference runner also uses: 940x498 at GUI scale 2, so screenshots compare
+        // pixel for pixel. 940x498 is the smallest window the reference's Minecraft allows.
+        clientArgs.addAll(['--width', '940', '--height', '498'])
+        def options = new File(gameDir.asFile, 'options.txt')
+        def optionLines = options.exists() ? options.readLines() : []
+        def pinned = optionLines.collect { it.startsWith('guiScale:') ? 'guiScale:2' : it }
+        if (!optionLines.any { it.startsWith('guiScale:') }) {
+            pinned << 'guiScale:2'
+        }
+        options.text = pinned.join('\n') + '\n'
         args = clientArgs
         def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
         jvmArgs = client.calculateJvmArgs() + props + [

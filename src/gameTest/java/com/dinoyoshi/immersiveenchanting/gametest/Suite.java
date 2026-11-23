@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraftforge.fml.common.FMLCommonHandler;
+import org.lwjgl.opengl.Display;
 
 /** Creates the test world, runs every scenario, writes the report and exits the JVM. */
 final class Suite {
@@ -31,6 +32,12 @@ final class Suite {
 
   private void drive() {
     try {
+      harness.onClient(
+          () -> {
+            Display.setResizable(false);
+            return null;
+          });
+      harness.pinWindow();
       List<Scenario> scenarios;
       if (Harness.dedicated()) {
         harness.awaitDedicatedWorld();
