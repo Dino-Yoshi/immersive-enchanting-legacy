@@ -31,3 +31,6 @@ immersiveenchanting.tooltip.desc.cost_load_error=enchantment_costs/%s.json is mi
 immersiveenchanting.tooltip.desc.fuels_load_error=enchantment_costs/immersiveenchanting/enchanting_fuels.json is missing or invalid!
 immersiveenchanting.tooltip.desc.no_fuel_data=Could not find enchanting fuel cost data for this enchantment level. Please check enchanting_fuels.json
 immersiveenchanting.tooltip.desc.no_cost_data=Could not find cost data for this enchantment level. Please check %s.json
+immersiveenchanting.filter.unlocked=Show unlocked
+immersiveenchanting.filter.locked=Show locked
+immersiveenchanting.label.total_enchantments=%d enchantment(s)

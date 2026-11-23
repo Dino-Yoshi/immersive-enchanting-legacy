@@ -226,7 +226,7 @@ final class NodeScenarios {
   // Setup.
 
   /** Builds the reference table at x and leaves the player beside it. */
-  private static BlockPos setUpReference(Harness h, int x) throws Exception {
+  static BlockPos setUpReference(Harness h, int x) throws Exception {
     BlockPos table = new BlockPos(x, 4, 0);
     BlockPos shelf = new BlockPos(x + 2, 4, 0);
     BlockPos empty = new BlockPos(x, 4, -2);
@@ -256,7 +256,7 @@ final class NodeScenarios {
   }
 
   /** Opens the table and clicks the sword from the player's inventory into the tool slot. */
-  private static EnchantingTableScreen openWithSword(Harness h, BlockPos table) throws Exception {
+  static EnchantingTableScreen openWithSword(Harness h, BlockPos table) throws Exception {
     EnchantingScenarios.openTable(h, table);
     boolean inTable = h.onClient(() -> menu() != null && menu().getToolSlot().getHasStack());
     if (!inTable) {

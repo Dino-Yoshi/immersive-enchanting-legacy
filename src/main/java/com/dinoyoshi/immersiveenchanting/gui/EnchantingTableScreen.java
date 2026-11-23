@@ -23,6 +23,7 @@ import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
@@ -53,7 +54,7 @@ public final class EnchantingTableScreen extends GuiContainer {
     this.ySize = IMAGE_SIZE;
     this.canvas = new Canvas(this);
     this.enchantingTab = new EnchantingTab(this);
-    this.bookTab = new BookTab();
+    this.bookTab = new BookTab(this);
     this.tabButton = new TabButton(this);
     this.enchantmentCostRenderer = new CostRenderer();
     this.tooltipManager = new TooltipManager(this);
@@ -104,13 +105,13 @@ public final class EnchantingTableScreen extends GuiContainer {
       drawCanvas(mouseX, mouseY);
     }
     Sprite.ENCHANTING_TABLE_GUI.draw(guiLeft, guiTop);
-    if (state == ScreenState.BOOKS) {
-      bookTab.render(mouseX, mouseY);
-    }
     tabButton.render(mouseX, mouseY);
   }
 
-  /** Draws the canvas and its nodes, moved and zoomed by the camera and clipped to the viewport. */
+  /**
+   * Draws the canvas and its nodes, moved and zoomed by the camera and clipped to the viewport. The
+   * book tab is drawn in the same clip, as upstream does, and the table's frame goes over both.
+   */
   private void drawCanvas(int mouseX, int mouseY) {
     enableViewportScissor();
     GlStateManager.pushMatrix();
@@ -122,6 +123,9 @@ public final class EnchantingTableScreen extends GuiContainer {
       enchantingTab.render(mouseX, mouseY);
     }
     GlStateManager.popMatrix();
+    if (state == ScreenState.BOOKS) {
+      bookTab.render();
+    }
     GL11.glDisable(GL11.GL_SCISSOR_TEST);
   }
 
@@ -162,8 +166,11 @@ public final class EnchantingTableScreen extends GuiContainer {
   }
 
   @Override
-  protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+  public void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
     if (tabButton.onClick(mouseX, mouseY)) {
+      return;
+    }
+    if (state == ScreenState.BOOKS && bookTab.onMouseClick(mouseX, mouseY)) {
       return;
     }
     if (state == ScreenState.ENCHANTING) {
@@ -182,7 +189,10 @@ public final class EnchantingTableScreen extends GuiContainer {
   }
 
   @Override
-  protected void mouseClickMove(int mouseX, int mouseY, int button, long timeSinceLastClick) {
+  public void mouseClickMove(int mouseX, int mouseY, int button, long timeSinceLastClick) {
+    if (state == ScreenState.BOOKS && bookTab.onMouseDrag(mouseY)) {
+      return;
+    }
     if (camera != null && camera.onMouseDrag(mouseX, mouseY)) {
       return;
     }
@@ -190,7 +200,8 @@ public final class EnchantingTableScreen extends GuiContainer {
   }
 
   @Override
-  protected void mouseReleased(int mouseX, int mouseY, int button) {
+  public void mouseReleased(int mouseX, int mouseY, int button) {
+    bookTab.onMouseRelease();
     if (camera != null) {
       camera.onMouseRelease();
     }
@@ -204,8 +215,23 @@ public final class EnchantingTableScreen extends GuiContainer {
       int mouseX = Mouse.getEventX() * width / mc.displayWidth;
       int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
       camera.onMouseScrolled(mouseX, mouseY, wheel / (double) WHEEL_NOTCH);
+    } else if (wheel != 0 && state == ScreenState.BOOKS) {
+      bookTab.onMouseScrolled(wheel / WHEEL_NOTCH);
     }
     super.handleMouseInput();
+  }
+
+  /**
+   * In the book tab the search takes every key but Escape, so typing never closes the screen or
+   * triggers the inventory key.
+   */
+  @Override
+  public void keyTyped(char typedChar, int keyCode) throws IOException {
+    if (state == ScreenState.BOOKS && keyCode != Keyboard.KEY_ESCAPE) {
+      bookTab.onKeyTyped(typedChar, keyCode);
+      return;
+    }
+    super.keyTyped(typedChar, keyCode);
   }
 
   /** Clips the drawing to the viewport. GL's origin is the bottom left, in device pixels. */
@@ -261,6 +287,10 @@ public final class EnchantingTableScreen extends GuiContainer {
 
   public EnchantingTab enchantingTab() {
     return enchantingTab;
+  }
+
+  public BookTab bookTab() {
+    return bookTab;
   }
 
   public CostRenderer enchantmentCostRenderer() {
