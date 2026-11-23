@@ -87,7 +87,13 @@ tasks.register('runGameTests', JavaExec) {
         outputDir.get().asFile.mkdirs()
         mainClass.set(client.mainClass.get())
         classpath = client.classpath + sourceSets.gameTest.output
-        args = client.calculateArgs()
+        // The game folder is the game-tests folder, so its config and saves stay out of run/.
+        def clientArgs = new ArrayList<String>(client.calculateArgs())
+        def gameDirArg = clientArgs.indexOf('--gameDir')
+        if (gameDirArg >= 0) {
+            clientArgs[gameDirArg + 1] = gameDir.asFile.absolutePath
+        }
+        args = clientArgs
         def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
         jvmArgs = client.calculateJvmArgs() + props + [
             "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
