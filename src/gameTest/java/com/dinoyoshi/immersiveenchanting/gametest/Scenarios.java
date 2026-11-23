@@ -48,14 +48,18 @@ final class Scenarios {
   private Scenarios() {}
 
   static List<Scenario> all() {
-    return Arrays.asList(
-        new Scenario("smoke", Scenarios::smoke),
-        new Scenario("ancient-book-tooltip", Scenarios::ancientBookTooltip),
-        new Scenario("cost-override", Scenarios::costOverride),
-        new Scenario("shelf-insert-remove", Scenarios::shelfInsertRemove),
-        new Scenario("shelf-break-drops", Scenarios::shelfBreakDrops),
-        new Scenario("shelf-persists", Scenarios::shelfPersists),
-        new Scenario("shelf-enchant-power", Scenarios::shelfEnchantPower));
+    List<Scenario> scenarios =
+        new ArrayList<>(
+            Arrays.asList(
+                new Scenario("smoke", Scenarios::smoke),
+                new Scenario("ancient-book-tooltip", Scenarios::ancientBookTooltip),
+                new Scenario("cost-override", Scenarios::costOverride),
+                new Scenario("shelf-insert-remove", Scenarios::shelfInsertRemove),
+                new Scenario("shelf-break-drops", Scenarios::shelfBreakDrops),
+                new Scenario("shelf-persists", Scenarios::shelfPersists),
+                new Scenario("shelf-enchant-power", Scenarios::shelfEnchantPower)));
+    scenarios.addAll(TableScenarios.all());
+    return scenarios;
   }
 
   /** Books go in and come out by the slot the player aims at, and the shelf shows them. */
