@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.creativetab;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
+import com.dinoyoshi.immersiveenchanting.block.ModBlocks;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import net.minecraft.creativetab.CreativeTabs;
@@ -22,6 +23,7 @@ public final class ModCreativeTab {
         @Override
         public void displayAllRelevantItems(NonNullList<ItemStack> items) {
           items.add(new ItemStack(Blocks.ENCHANTING_TABLE));
+          items.add(new ItemStack(ModBlocks.CHISELED_BOOKSHELF));
           items.add(new ItemStack(Items.DYE, 1, 4));
           for (Enchantment enchantment : Enchantment.REGISTRY) {
             ItemStack book = new ItemStack(ModItems.ANCIENT_BOOK);

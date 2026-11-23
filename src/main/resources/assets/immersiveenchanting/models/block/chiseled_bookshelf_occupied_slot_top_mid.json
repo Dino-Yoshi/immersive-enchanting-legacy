@@ -1,0 +1,6 @@
+{
+  "parent": "immersiveenchanting:block/template_chiseled_bookshelf_slot_top_mid",
+  "textures": {
+    "texture": "immersiveenchanting:blocks/chiseled_bookshelf_occupied"
+  }
+}
