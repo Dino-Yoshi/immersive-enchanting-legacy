@@ -23,6 +23,11 @@ final class Report {
     this.file = file;
   }
 
+  /** A line in the game log that marks a scenario or a step, so other log lines can be placed. */
+  static void note(String message) {
+    LOG.info(message);
+  }
+
   synchronized void pass(String name, String reason) {
     passed++;
     add("PASS", name, reason);

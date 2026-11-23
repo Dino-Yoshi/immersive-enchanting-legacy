@@ -212,9 +212,13 @@ final class Scenarios {
         .withProperty(BlockHorizontal.FACING, EnumFacing.SOUTH);
   }
 
-  /** Puts the player south of the shelf, looking north at it, and places the shelf. */
+  /**
+   * Puts the player south of the shelf, looking north at it, and places a new shelf. The old block
+   * goes first, so books left in the same spot by an earlier run are gone.
+   */
   static void placeShelf(Harness h, BlockPos shelf) throws Exception {
     h.teleport(shelf.getX() + 0.5, shelf.getY(), shelf.getZ() + 3.5, 180F, 20F);
+    h.placeBlock(shelf, Blocks.AIR.getDefaultState());
     h.placeBlock(shelf, shelfState());
   }
 

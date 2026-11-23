@@ -3,7 +3,10 @@ package com.dinoyoshi.immersiveenchanting.gametest;
 import java.io.File;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -47,6 +50,7 @@ final class Harness {
   static final int FRAME_WIDTH = 940;
 
   static final int FRAME_HEIGHT = 498;
+  private static final int SETTLE_TICKS = 20;
   private static final String SCREENSHOT_DIR_PROPERTY = "immersiveenchanting.gameTestDir";
   private static final String DEFAULT_SCREENSHOT_DIR = "build/game-tests";
   private static final String MODE_PROPERTY = "immersiveenchanting.gameTestMode";
@@ -172,22 +176,61 @@ final class Harness {
 
   /** Quits to the main menu and opens the same save again. The save is kept. */
   void reloadWorld() throws Exception {
-    onClient(
-        () -> {
-          Minecraft mc = Minecraft.getMinecraft();
-          mc.world.sendQuittingDisconnectingPacket();
-          mc.loadWorld(null);
-          mc.displayGuiScreen(new GuiMainMenu());
-          return null;
-        });
-    awaitUntil(
-        "the world to unload", false, () -> Minecraft.getMinecraft().world == null, LOAD_TICKS);
-    onClient(
-        () -> {
-          Minecraft.getMinecraft().launchIntegratedServer(worldName, worldName, SETTINGS);
-          return null;
-        });
-    awaitWorld();
+    try {
+      // Lets the server's pending container updates reach the client before the player is
+      // dropped, so they are not handled after it is gone.
+      awaitTicks(SETTLE_TICKS);
+      // No quitting packet: it makes the server stop itself on its own thread, and the client
+      // can then wait for a shutdown task that thread never runs. loadWorld(null) shuts the
+      // server down through its task queue while the server thread is still alive.
+      onClient(
+          () -> {
+            Minecraft mc = Minecraft.getMinecraft();
+            Report.note("reload: quitting");
+            mc.loadWorld(null);
+            Report.note("reload: unloaded");
+            mc.displayGuiScreen(new GuiMainMenu());
+            return null;
+          });
+      awaitUntil(
+          "the world to unload", false, () -> Minecraft.getMinecraft().world == null, LOAD_TICKS);
+      onClient(
+          () -> {
+            Report.note("reload: launching");
+            Minecraft.getMinecraft().launchIntegratedServer(worldName, worldName, SETTINGS);
+            return null;
+          });
+      awaitWorld();
+      Report.note("reload: loaded");
+    } catch (Exception e) {
+      dumpThreads();
+      throw e;
+    }
+  }
+
+  /** Writes every thread's stack so a stalled reload explains itself. */
+  private static void dumpThreads() {
+    File dir = new File(System.getProperty(SCREENSHOT_DIR_PROPERTY, DEFAULT_SCREENSHOT_DIR));
+    dir.mkdirs();
+    StringBuilder out = new StringBuilder();
+    for (Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet()) {
+      out.append('"')
+          .append(entry.getKey().getName())
+          .append("\" ")
+          .append(entry.getKey().getState())
+          .append('\n');
+      for (StackTraceElement frame : entry.getValue()) {
+        out.append("\tat ").append(frame).append('\n');
+      }
+      out.append('\n');
+    }
+    try {
+      Files.write(
+          new File(dir, "reload-stall-threads.txt").toPath(),
+          out.toString().getBytes(StandardCharsets.UTF_8));
+    } catch (IOException e) {
+      Report.note("could not write the reload thread dump: " + e);
+    }
   }
 
   /** Waits until the client has joined the dedicated server and has its world. */

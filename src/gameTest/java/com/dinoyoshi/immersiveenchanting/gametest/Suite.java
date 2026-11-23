@@ -65,6 +65,7 @@ final class Suite {
   }
 
   private void runScenario(Scenario scenario) {
+    Report.note("BEGIN " + scenario.name);
     try {
       report.pass(scenario.name, scenario.body.run(harness));
     } catch (ScenarioFailed e) {
@@ -72,6 +73,7 @@ final class Suite {
     } catch (Exception e) {
       report.fail(scenario.name, "error: " + e);
     }
+    Report.note("END " + scenario.name);
   }
 
   private void watch() {
