@@ -4,6 +4,7 @@ import com.dinoyoshi.immersiveenchanting.api.node.BranchBuilder;
 import com.dinoyoshi.immersiveenchanting.api.node.NodeTemplate;
 import com.dinoyoshi.immersiveenchanting.api.node.SpriteIcon;
 import com.dinoyoshi.immersiveenchanting.api.node.internal.EnchantmentNodeData;
+import com.dinoyoshi.immersiveenchanting.api.node.internal.ReplicateNodeData;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.gui.canvas.Canvas;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.init.Items;
@@ -27,7 +29,9 @@ public final class BranchFactory {
   static List<NodeBranch> buildBranches(
       ItemStack stack, CostRegistry registry, Collection<String> available, Canvas canvas) {
     List<NodeBranch> branches = new ArrayList<>();
-    if (!stack.isEmpty() && stack.getItem() != ModItems.ANCIENT_BOOK) {
+    if (stack.getItem() == ModItems.ANCIENT_BOOK) {
+      buildAncientBookBranches(branches, registry, canvas);
+    } else if (!stack.isEmpty()) {
       for (Enchantment enchantment : applicableEnchantments(stack)) {
         String id = enchantment.getRegistryName().toString();
         if (!registry.isRegistered(id) || registry.get(id).enabled()) {
@@ -41,6 +45,36 @@ public final class BranchFactory {
       branches.get(i).setAngle(angles.get(i));
     }
     return branches;
+  }
+
+  /** The branches for an Ancient Book: replicate, with transmute to follow it. */
+  private static void buildAncientBookBranches(
+      List<NodeBranch> branches, CostRegistry registry, Canvas canvas) {
+    buildReplicateBranch(branches, registry, canvas);
+  }
+
+  private static void buildReplicateBranch(
+      List<NodeBranch> branches, CostRegistry registry, Canvas canvas) {
+    boolean registered = registry.isRegistered(CostRegistry.REPLICATE);
+    boolean enabled = registered && registry.get(CostRegistry.REPLICATE).enabled();
+    if (!showsReplicateNode(registered, enabled)) {
+      return;
+    }
+    NodeTemplate node =
+        new NodeTemplate(
+            I18n.format("immersiveenchanting.tooltip.title.replicate"),
+            0,
+            NodeState.UNOBTAINED,
+            NodeTier.ADVANCED,
+            new SpriteIcon(
+                EnchantmentTextureHelper.getTexture(new ResourceLocation(CostRegistry.REPLICATE))),
+            ReplicateNodeData.create());
+    branches.add(BranchBuilder.of(canvas, CostRegistry.REPLICATE).node(node).build());
+  }
+
+  /** The replicate node is hidden only when its registered entry is disabled. */
+  static boolean showsReplicateNode(boolean registered, boolean enabled) {
+    return !registered || enabled;
   }
 
   private static NodeBranch buildEnchantingBranch(

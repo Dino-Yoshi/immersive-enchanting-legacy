@@ -451,5 +451,14 @@
       }
     ],
     "subtitle": "subtitles.item.book.page_turn"
+  },
+  "entity.villager.work_cartographer": {
+    "category": "neutral",
+    "sounds": [
+      "immersiveenchanting:ui/cartography_table/drawmap1",
+      "immersiveenchanting:ui/cartography_table/drawmap2",
+      "immersiveenchanting:ui/cartography_table/drawmap3"
+    ],
+    "subtitle": "subtitles.entity.villager.work_cartographer"
   }
 }

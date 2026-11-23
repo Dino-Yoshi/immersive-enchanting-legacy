@@ -1,6 +1,8 @@
 package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -54,6 +56,17 @@ class BranchFactoryTest {
   void topLevelNodeIsElite() {
     assertEquals(NodeTier.ELITE, BranchFactory.nodeTier(5, 5));
     assertEquals(NodeTier.BASIC, BranchFactory.nodeTier(4, 5));
+  }
+
+  @Test
+  void replicateNodeIsShownUnlessItsEntryIsDisabled() {
+    assertTrue(BranchFactory.showsReplicateNode(true, true));
+    assertFalse(BranchFactory.showsReplicateNode(true, false));
+  }
+
+  @Test
+  void replicateNodeIsShownWhenItsEntryIsMissing() {
+    assertTrue(BranchFactory.showsReplicateNode(false, false));
   }
 
   private static void assertAngles(java.util.List<Float> actual, double... expected) {
