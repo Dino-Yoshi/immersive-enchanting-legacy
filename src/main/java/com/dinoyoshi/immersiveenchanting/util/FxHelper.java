@@ -1,13 +1,25 @@
 package com.dinoyoshi.immersiveenchanting.util;
 
+import com.dinoyoshi.immersiveenchanting.config.ClientConfig;
+import com.dinoyoshi.immersiveenchanting.datapack.node_sounds.NodeSound;
+import com.dinoyoshi.immersiveenchanting.datapack.node_sounds.NodeSoundMap;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeState;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeTier;
 import com.dinoyoshi.immersiveenchanting.sound.ModSounds;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.init.SoundEvents;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.SoundCategory;
+import net.minecraft.util.SoundEvent;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
 /** Sounds and particles that the mod plays for player actions. */
 public final class FxHelper {
+
+  private static NodeSoundMap nodeSounds;
 
   private FxHelper() {}
 
@@ -23,5 +35,74 @@ public final class FxHelper {
         SoundCategory.BLOCKS,
         1.0F,
         1.0F);
+  }
+
+  /**
+   * The node's own sound, the generic one for locked or alerting nodes, and the elite resonance.
+   */
+  public static void playNodeHover(Node node) {
+    if (!ClientConfig.playNodeHoverSounds) {
+      return;
+    }
+    if (node.isState(NodeState.LOCKED) || node.isState(NodeState.ALERT)) {
+      playGenericNodeHover();
+      return;
+    }
+
+    NodeSound sound = nodeSounds().get(node.branchId());
+    SoundEvent event = sound == null ? null : soundEvent(sound.sound());
+    if (event != null) {
+      playUi(event, sound.volume(), sound.hoverPitch(node.getPosition()));
+    } else {
+      playGenericNodeHover();
+    }
+
+    if (node.getTier() == NodeTier.ELITE) {
+      playUi(ModSounds.BLOCK_AMETHYST_BLOCK_RESONATE, 1F, 2F);
+    }
+  }
+
+  private static void playGenericNodeHover() {
+    playUi(ModSounds.CHISELED_BOOKSHELF_PICKUP_ENCHANTED, 0.5F, 1F);
+  }
+
+  public static void playToolSlotChanged() {
+    playUi(SoundEvents.ITEM_ARMOR_EQUIP_GENERIC, 0.5F, 1F);
+    playUi(ModSounds.ITEM_BOOK_PAGE_TURN, 0.3F, 1.2F);
+  }
+
+  public static void playTooltipLock() {
+    playUi(SoundEvents.BLOCK_DISPENSER_FAIL, 0.5F, 2F);
+  }
+
+  public static void playGenericUISound() {
+    playUi(SoundEvents.UI_BUTTON_CLICK, 0.3F, 1F);
+  }
+
+  public static void playTabDown() {
+    playUi(SoundEvents.BLOCK_DISPENSER_DISPENSE, 0.5F, 0.8F);
+  }
+
+  public static void playTabUp() {
+    playUi(SoundEvents.BLOCK_DISPENSER_DISPENSE, 0.5F, 1.2F);
+  }
+
+  /** Plays a sound for the local player only, through the client's sound handler. */
+  private static void playUi(SoundEvent sound, float volume, float pitch) {
+    Minecraft.getMinecraft()
+        .getSoundHandler()
+        .playSound(PositionedSoundRecord.getRecord(sound, pitch, volume));
+  }
+
+  private static NodeSoundMap nodeSounds() {
+    if (nodeSounds == null) {
+      nodeSounds = NodeSoundMap.bundled();
+    }
+    return nodeSounds;
+  }
+
+  /** The registered sound with this name, or null when the game has no such sound. */
+  private static SoundEvent soundEvent(String name) {
+    return SoundEvent.REGISTRY.getObject(new ResourceLocation(name));
   }
 }

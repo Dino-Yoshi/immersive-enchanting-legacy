@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip;
 
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
+import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 
 /** Decides which node's tooltip is shown, and whether a right click has locked it open. */
 public class TooltipManager {
@@ -70,6 +71,7 @@ public class TooltipManager {
     }
     activeTooltip = new NodeTooltip(screen, node);
     activeTooltipPriority = priority;
+    FxHelper.playNodeHover(node);
   }
 
   public void resetFrameState() {

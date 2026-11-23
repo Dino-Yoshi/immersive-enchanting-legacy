@@ -3,6 +3,7 @@ package com.dinoyoshi.immersiveenchanting.gui.tab;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import com.dinoyoshi.immersiveenchanting.gui.core.ScreenState;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
+import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
@@ -43,6 +44,7 @@ public final class TabButton {
     if (!contains(mouseX, mouseY)) {
       return false;
     }
+    FxHelper.playGenericUISound();
     screen.toggleTab();
     return true;
   }

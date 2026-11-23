@@ -1,10 +1,9 @@
 package com.dinoyoshi.immersiveenchanting.gui.tab.book;
 
 import com.dinoyoshi.immersiveenchanting.gui.core.Sprite;
+import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.resources.I18n;
-import net.minecraft.init.SoundEvents;
 
 /** A checkbox that shows or hides one group of enchantments in the book tab. */
 final class FilterCheckbox {
@@ -54,9 +53,7 @@ final class FilterCheckbox {
     if (!isOver(mouseX, mouseY)) {
       return false;
     }
-    Minecraft.getMinecraft()
-        .getSoundHandler()
-        .playSound(PositionedSoundRecord.getMasterRecord(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    FxHelper.playGenericUISound();
     enabled = !enabled;
     tab.scrollbar().resetScrollIndex();
     return true;

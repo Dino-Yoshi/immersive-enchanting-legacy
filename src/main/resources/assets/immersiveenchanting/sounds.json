@@ -284,5 +284,172 @@
       "immersiveenchanting:block/beacon/power3"
     ],
     "subtitle": "subtitles.block.beacon.power_select"
+  },
+  "block.iron.break": {
+    "sounds": [
+      "immersiveenchanting:block/iron/break1",
+      "immersiveenchanting:block/iron/break2",
+      "immersiveenchanting:block/iron/break3",
+      "immersiveenchanting:block/iron/break4",
+      "immersiveenchanting:block/iron/break5",
+      "immersiveenchanting:block/iron/break6",
+      "immersiveenchanting:block/iron/break7",
+      "immersiveenchanting:block/iron/break8"
+    ],
+    "subtitle": "subtitles.block.generic.break"
+  },
+  "entity.fish.swim": {
+    "sounds": [
+      "immersiveenchanting:entity/fish/swim1",
+      "immersiveenchanting:entity/fish/swim2",
+      "immersiveenchanting:entity/fish/swim3",
+      "immersiveenchanting:entity/fish/swim4",
+      "immersiveenchanting:entity/fish/swim5",
+      "immersiveenchanting:entity/fish/swim6",
+      "immersiveenchanting:entity/fish/swim7"
+    ],
+    "subtitle": "subtitles.entity.fish.swim"
+  },
+  "entity.axolotl.attack": {
+    "sounds": [
+      {
+        "name": "immersiveenchanting:mob/axolotl/attack1",
+        "volume": 0.5
+      },
+      {
+        "name": "immersiveenchanting:mob/axolotl/attack2",
+        "volume": 0.5
+      },
+      {
+        "name": "immersiveenchanting:mob/axolotl/attack3",
+        "volume": 0.5
+      },
+      {
+        "name": "immersiveenchanting:mob/axolotl/attack4",
+        "volume": 0.5
+      }
+    ],
+    "subtitle": "subtitles.entity.axolotl.attack"
+  },
+  "entity.allay.item_given": {
+    "sounds": [
+      {
+        "name": "immersiveenchanting:mob/allay/item_given1",
+        "volume": 0.1
+      },
+      {
+        "name": "immersiveenchanting:mob/allay/item_given2",
+        "volume": 0.1
+      },
+      {
+        "name": "immersiveenchanting:mob/allay/item_given3",
+        "volume": 0.1
+      },
+      {
+        "name": "immersiveenchanting:mob/allay/item_given4",
+        "volume": 0.1
+      }
+    ],
+    "subtitle": "subtitles.entity.allay.item_given"
+  },
+  "block.powder_snow.step": {
+    "sounds": [
+      "immersiveenchanting:block/powder_snow/step1",
+      "immersiveenchanting:block/powder_snow/step2",
+      "immersiveenchanting:block/powder_snow/step3",
+      "immersiveenchanting:block/powder_snow/step4",
+      "immersiveenchanting:block/powder_snow/step5",
+      "immersiveenchanting:block/powder_snow/step6",
+      "immersiveenchanting:block/powder_snow/step7",
+      "immersiveenchanting:block/powder_snow/step8",
+      "immersiveenchanting:block/powder_snow/step9",
+      "immersiveenchanting:block/powder_snow/step10"
+    ],
+    "subtitle": "subtitles.block.generic.footsteps"
+  },
+  "entity.dolphin.play": {
+    "sounds": [
+      "immersiveenchanting:mob/dolphin/play1",
+      "immersiveenchanting:mob/dolphin/play2"
+    ],
+    "subtitle": "subtitles.entity.dolphin.play"
+  },
+  "ambient.underwater.enter": {
+    "sounds": [
+      {
+        "name": "immersiveenchanting:ambient/underwater/enter1",
+        "volume": 0.5
+      },
+      {
+        "name": "immersiveenchanting:ambient/underwater/enter2",
+        "volume": 0.5
+      },
+      {
+        "name": "immersiveenchanting:ambient/underwater/enter3",
+        "volume": 0.5
+      }
+    ]
+  },
+  "item.spear.attack": {
+    "sounds": [
+      "immersiveenchanting:item/spear/attack1",
+      "immersiveenchanting:item/spear/attack2",
+      "immersiveenchanting:item/spear/attack3"
+    ],
+    "subtitle": "subtitles.item.spear.attack"
+  },
+  "item.brush.brushing.sand.complete": {
+    "sounds": [
+      "immersiveenchanting:item/brush/brush_sand_complete1",
+      "immersiveenchanting:item/brush/brush_sand_complete2",
+      "immersiveenchanting:item/brush/brush_sand_complete3",
+      "immersiveenchanting:item/brush/brush_sand_complete4",
+      "immersiveenchanting:item/brush/brush_sand_complete5"
+    ],
+    "subtitle": "subtitles.item.brush.brushing.sand.complete"
+  },
+  "block.cactus_flower.break": {
+    "sounds": [
+      "immersiveenchanting:block/cactus_flower/break1",
+      "immersiveenchanting:block/cactus_flower/break2",
+      "immersiveenchanting:block/cactus_flower/break3",
+      "immersiveenchanting:block/cactus_flower/break4",
+      "immersiveenchanting:block/cactus_flower/break5"
+    ],
+    "subtitle": "subtitles.block.generic.break"
+  },
+  "block.amethyst_block.resonate": {
+    "sounds": [
+      {
+        "name": "immersiveenchanting:block/amethyst/resonate1"
+      },
+      {
+        "name": "immersiveenchanting:block/amethyst/resonate2"
+      },
+      {
+        "name": "immersiveenchanting:block/amethyst/resonate3"
+      },
+      {
+        "name": "immersiveenchanting:block/amethyst/resonate4"
+      }
+    ],
+    "subtitle": "subtitles.block.amethyst_block.resonate"
+  },
+  "item.book.page_turn": {
+    "sounds": [
+      {
+        "name": "immersiveenchanting:item/book/open_flip1",
+        "volume": 2.0
+      },
+      {
+        "name": "immersiveenchanting:item/book/open_flip2",
+        "volume": 2.0
+      },
+      {
+        "name": "immersiveenchanting:item/book/open_flip3",
+        "volume": 2.0
+      }
+    ],
+    "subtitle": "subtitles.item.book.page_turn"
   }
 }

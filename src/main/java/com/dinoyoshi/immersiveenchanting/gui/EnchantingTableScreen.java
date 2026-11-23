@@ -12,6 +12,7 @@ import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.BranchManager;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.CostRenderer;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.TooltipManager;
+import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -75,6 +76,9 @@ public final class EnchantingTableScreen extends GuiContainer {
     ItemStack tool = menu.getToolSlot().getStack();
     List<String> available = menu.getAvailableEnchantments();
     if (!ItemStack.areItemStacksEqual(tool, lastTool) || !available.equals(lastAvailable)) {
+      if (!tool.isEmpty() && !ItemStack.areItemStacksEqual(tool, lastTool)) {
+        FxHelper.playToolSlotChanged();
+      }
       boolean toolChanged = tool.getItem() != lastTool.getItem();
       refresh();
       if (toolChanged && camera != null) {

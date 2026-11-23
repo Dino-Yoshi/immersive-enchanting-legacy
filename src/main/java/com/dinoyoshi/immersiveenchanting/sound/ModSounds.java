@@ -26,6 +26,20 @@ public final class ModSounds {
       create("block.chiseled_bookshelf.place");
   public static final SoundEvent CHISELED_BOOKSHELF_STEP = create("block.chiseled_bookshelf.step");
   public static final SoundEvent BEACON_POWER_SELECT = create("block.beacon.power_select");
+  public static final SoundEvent AMBIENT_UNDERWATER_ENTER = create("ambient.underwater.enter");
+  public static final SoundEvent BLOCK_AMETHYST_BLOCK_RESONATE =
+      create("block.amethyst_block.resonate");
+  public static final SoundEvent BLOCK_CACTUS_FLOWER_BREAK = create("block.cactus_flower.break");
+  public static final SoundEvent BLOCK_IRON_BREAK = create("block.iron.break");
+  public static final SoundEvent BLOCK_POWDER_SNOW_STEP = create("block.powder_snow.step");
+  public static final SoundEvent ENTITY_ALLAY_ITEM_GIVEN = create("entity.allay.item_given");
+  public static final SoundEvent ENTITY_AXOLOTL_ATTACK = create("entity.axolotl.attack");
+  public static final SoundEvent ENTITY_DOLPHIN_PLAY = create("entity.dolphin.play");
+  public static final SoundEvent ENTITY_FISH_SWIM = create("entity.fish.swim");
+  public static final SoundEvent ITEM_BOOK_PAGE_TURN = create("item.book.page_turn");
+  public static final SoundEvent ITEM_BRUSH_BRUSHING_SAND_COMPLETE =
+      create("item.brush.brushing.sand.complete");
+  public static final SoundEvent ITEM_SPEAR_ATTACK = create("item.spear.attack");
 
   private ModSounds() {}
 
@@ -38,7 +52,12 @@ public final class ModSounds {
 
   private static SoundEvent[] all() {
     return new SoundEvent[] {
+      AMBIENT_UNDERWATER_ENTER,
       BEACON_POWER_SELECT,
+      BLOCK_AMETHYST_BLOCK_RESONATE,
+      BLOCK_CACTUS_FLOWER_BREAK,
+      BLOCK_IRON_BREAK,
+      BLOCK_POWDER_SNOW_STEP,
       CHISELED_BOOKSHELF_BREAK,
       CHISELED_BOOKSHELF_FALL,
       CHISELED_BOOKSHELF_HIT,
@@ -47,7 +66,14 @@ public final class ModSounds {
       CHISELED_BOOKSHELF_PICKUP,
       CHISELED_BOOKSHELF_PICKUP_ENCHANTED,
       CHISELED_BOOKSHELF_PLACE,
-      CHISELED_BOOKSHELF_STEP
+      CHISELED_BOOKSHELF_STEP,
+      ENTITY_ALLAY_ITEM_GIVEN,
+      ENTITY_AXOLOTL_ATTACK,
+      ENTITY_DOLPHIN_PLAY,
+      ENTITY_FISH_SWIM,
+      ITEM_BOOK_PAGE_TURN,
+      ITEM_BRUSH_BRUSHING_SAND_COMPLETE,
+      ITEM_SPEAR_ATTACK
     };
   }
 

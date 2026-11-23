@@ -41,6 +41,11 @@ public final class DescriptionHelper {
     Minecraft.getMinecraft().fontRenderer.drawString(text, x, y, TEXT_COLOR, true);
   }
 
+  /** Draws text in the galactic alphabet, the alternate font that upstream uses for unknowns. */
+  public static void galacticText(String text, int x, int y) {
+    Minecraft.getMinecraft().standardGalacticFontRenderer.drawString(text, x, y, TEXT_COLOR, true);
+  }
+
   /**
    * The cost lines a cost needs, in order. An empty material or fuel or zero levels leaves it out.
    */
