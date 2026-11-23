@@ -3,6 +3,9 @@ package com.dinoyoshi.immersiveenchanting.gui;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.CostHelper;
 import com.dinoyoshi.immersiveenchanting.util.EnchantingTableContainer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -21,6 +24,7 @@ public final class EnchantingTableMenu extends Container {
 
   private final BlockPos pos;
   private final EnchantingTableContainer table;
+  private List<String> availableEnchantments = new ArrayList<>();
 
   public EnchantingTableMenu(
       InventoryPlayer playerInventory, BlockPos pos, EnchantingTableContainer table) {
@@ -50,6 +54,15 @@ public final class EnchantingTableMenu extends Container {
 
   public BlockPos getBlockPos() {
     return pos;
+  }
+
+  /** The enchantment ids the table offers, as the server found them in the bookshelves. */
+  public void setAvailableEnchantments(List<String> enchantments) {
+    availableEnchantments = new ArrayList<>(enchantments);
+  }
+
+  public List<String> getAvailableEnchantments() {
+    return Collections.unmodifiableList(availableEnchantments);
   }
 
   public Slot getToolSlot() {
@@ -83,7 +96,8 @@ public final class EnchantingTableMenu extends Container {
       }
     } else {
       QuickMoveRouting.Destination destination =
-          QuickMoveRouting.destinationFor(isEnchantable(stack), CostHelper.isEnchantingFuel(stack));
+          QuickMoveRouting.destinationFor(
+              isEnchantable(stack), CostHelper.isEnchantingFuel(stack, player.world.isRemote));
       int target = destination.slot();
       if (!mergeItemStack(stack, target, target + 1, false)) {
         return ItemStack.EMPTY;

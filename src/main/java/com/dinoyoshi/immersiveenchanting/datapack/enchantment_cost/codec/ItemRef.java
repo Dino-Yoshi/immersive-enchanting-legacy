@@ -32,6 +32,14 @@ final class ItemRef {
     return new ItemRef(parts[0] + ":" + parts[1], meta);
   }
 
+  static ItemRef of(String id, int meta) {
+    return new ItemRef(id, meta);
+  }
+
+  int meta() {
+    return meta;
+  }
+
   String id() {
     return id;
   }

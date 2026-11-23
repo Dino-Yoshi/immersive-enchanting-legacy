@@ -1,0 +1,77 @@
+package com.dinoyoshi.immersiveenchanting.config;
+
+import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
+import net.minecraft.util.math.BlockPos;
+import net.minecraftforge.common.config.Config;
+import net.minecraftforge.common.config.ConfigManager;
+import net.minecraftforge.fml.client.event.ConfigChangedEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+
+@Config(
+    modid = ImmersiveEnchanting.MODID,
+    name = ImmersiveEnchanting.MODID + "/server",
+    category = "")
+@Mod.EventBusSubscriber(modid = ImmersiveEnchanting.MODID)
+public final class ServerConfig {
+
+  public static final Bookshelves bookshelves = new Bookshelves();
+  public static final EnchantingTable enchantingtable = new EnchantingTable();
+
+  private ServerConfig() {}
+
+  public static final class Bookshelves {
+
+    @Config.Comment(
+        "The number of blocks in the X-position that the enchanting table can detect chiseled bookshelves. Each 'row' can hold up to 96 books. If you have many enchantments, you may need to increase this value to provide more space.")
+    @Config.LangKey("immersiveenchanting.config.bookshelf_search_x")
+    @Config.RangeInt(min = 2, max = 8)
+    public int bookshelfSearchX = 2;
+
+    @Config.Comment(
+        "The number of blocks in the Y-position that the enchanting table can detect chiseled bookshelves. Each 'row' can hold up to 96 books. If you have many enchantments, you may need to increase this value to provide more space.")
+    @Config.LangKey("immersiveenchanting.config.bookshelf_search_y")
+    @Config.RangeInt(min = 1, max = 8)
+    public int bookshelfSearchY = 3;
+
+    @Config.Comment(
+        "The number of blocks in the Z-position that the enchanting table can detect chiseled bookshelves. Each 'row' can hold up to 96 books. If you have many enchantments, you may need to increase this value to provide more space.")
+    @Config.LangKey("immersiveenchanting.config.bookshelf_search_z")
+    @Config.RangeInt(min = 2, max = 8)
+    public int bookshelfSearchZ = 2;
+  }
+
+  public static final class EnchantingTable {
+
+    @Config.Comment("Allow enchantments to be removed in the enchanting table.")
+    @Config.LangKey("immersiveenchanting.config.allow_enchantment_removal")
+    public boolean allowEnchantmentRemoval = true;
+
+    @Config.Comment(
+        "If enabled, enchantments that have not been found will be obfuscated in the enchanting table.")
+    @Config.LangKey("immersiveenchanting.config.obfuscate_locked_enchantments")
+    public boolean obfuscateLockedEnchantments = true;
+
+    @Config.Comment(
+        "If enabled, Ancient Books are no longer required to unlock enchantments at the enchanting table. Enchantments still cost experience and materials as usual.")
+    @Config.LangKey("immersiveenchanting.config.disable_ancient_book_requirement")
+    public boolean disableAncientBookRequirement = false;
+  }
+
+  public static boolean areAncientBooksRequired() {
+    return !enchantingtable.disableAncientBookRequirement;
+  }
+
+  /** The search radius as a vector: x and z out from the table, y up from its block. */
+  public static BlockPos getBookshelfSearchRadius() {
+    return new BlockPos(
+        bookshelves.bookshelfSearchX, bookshelves.bookshelfSearchY, bookshelves.bookshelfSearchZ);
+  }
+
+  @SubscribeEvent
+  public static void onConfigChanged(ConfigChangedEvent.OnConfigChangedEvent event) {
+    if (ImmersiveEnchanting.MODID.equals(event.getModID())) {
+      ConfigManager.sync(ImmersiveEnchanting.MODID, Config.Type.INSTANCE);
+    }
+  }
+}

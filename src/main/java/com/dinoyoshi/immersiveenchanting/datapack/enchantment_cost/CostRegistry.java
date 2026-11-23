@@ -4,6 +4,8 @@ import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.Cost;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.CostData;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.CostHolder;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.CostParser;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.CostStreams;
+import io.netty.buffer.ByteBuf;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,15 +33,22 @@ public final class CostRegistry {
   private static final String FOLDER = "enchantment_costs/";
   private static final String JSON = ".json";
 
-  private static volatile CostRegistry server =
-      new CostRegistry(new HashMap<String, CostData>(), Collections.<String>emptyList());
+  private static volatile CostRegistry server = empty();
+  private static volatile CostRegistry client = empty();
 
   private final Map<String, CostData> costs;
   private final List<String> problems;
+  private final boolean unrecognised;
 
-  private CostRegistry(Map<String, CostData> costs, List<String> problems) {
+  private CostRegistry(Map<String, CostData> costs, List<String> problems, boolean unrecognised) {
     this.costs = costs;
     this.problems = problems;
+    this.unrecognised = unrecognised;
+  }
+
+  private static CostRegistry empty() {
+    return new CostRegistry(
+        new HashMap<String, CostData>(), Collections.<String>emptyList(), false);
   }
 
   public static CostRegistry server() {
@@ -48,6 +57,19 @@ public final class CostRegistry {
 
   static void setServer(CostRegistry registry) {
     server = registry;
+  }
+
+  /** The copy the client reads, sent by the server at login. Empty until then. */
+  public static CostRegistry client() {
+    return client;
+  }
+
+  public static void setClient(CostRegistry registry) {
+    client = registry;
+  }
+
+  public static void clearClient() {
+    client = empty();
   }
 
   /**
@@ -62,13 +84,16 @@ public final class CostRegistry {
       Collection<String> enchantments) {
     List<String> problems = new ArrayList<>();
     Map<String, CostData> costs = new HashMap<>();
+    boolean unrecognised = false;
     for (Map.Entry<String, String> entry : new TreeMap<>(defaults).entrySet()) {
-      parseInto(costs, problems, entry.getKey(), entry.getValue(), items, enchantments);
+      unrecognised |=
+          !parseInto(costs, problems, entry.getKey(), entry.getValue(), items, enchantments);
     }
     if (overrides != null && Files.isDirectory(overrides)) {
       Map<String, String> files = readOverrides(overrides, problems);
       for (Map.Entry<String, String> entry : files.entrySet()) {
-        parseInto(costs, problems, entry.getKey(), entry.getValue(), items, enchantments);
+        unrecognised |=
+            !parseInto(costs, problems, entry.getKey(), entry.getValue(), items, enchantments);
       }
     }
     for (String enchantment : enchantments) {
@@ -95,7 +120,7 @@ public final class CostRegistry {
               + "immersiveenchanting/transmute.json is missing. "
               + "Please add this file to config/immersiveenchanting/enchantment_costs.");
     }
-    return new CostRegistry(costs, problems);
+    return new CostRegistry(costs, problems, unrecognised);
   }
 
   /** The cost of an enchantment or special entry, or CostData.EMPTY when there is none. */
@@ -116,6 +141,45 @@ public final class CostRegistry {
 
   public boolean isRegistered(String id) {
     return costs.containsKey(id);
+  }
+
+  /** Whether some cost file names a file that is not an enchantment or a special entry. */
+  public boolean hasUnrecognised() {
+    return unrecognised;
+  }
+
+  /** The ids of the enabled enchantments, sorted. The special entries are left out. */
+  public List<String> enabledEnchantments() {
+    List<String> ids = new ArrayList<>();
+    for (Map.Entry<String, CostData> entry : new TreeMap<>(costs).entrySet()) {
+      if (!SPECIALS.contains(entry.getKey()) && entry.getValue().enabled()) {
+        ids.add(entry.getKey());
+      }
+    }
+    return ids;
+  }
+
+  /** Writes the registry in full: the unrecognised flag, then every id with its cost. */
+  public void write(ByteBuf buf) {
+    buf.writeBoolean(unrecognised);
+    Map<String, CostData> sorted = new TreeMap<>(costs);
+    buf.writeInt(sorted.size());
+    for (Map.Entry<String, CostData> entry : sorted.entrySet()) {
+      CostStreams.writeString(buf, entry.getKey());
+      CostStreams.writeCostData(buf, entry.getValue());
+    }
+  }
+
+  /** Reads a registry written by {@link #write}. Its problem list is empty. */
+  public static CostRegistry read(ByteBuf buf) {
+    boolean unrecognised = buf.readBoolean();
+    int size = buf.readInt();
+    Map<String, CostData> costs = new HashMap<>();
+    for (int i = 0; i < size; i++) {
+      String id = CostStreams.readString(buf);
+      costs.put(id, CostStreams.readCostData(buf));
+    }
+    return new CostRegistry(costs, Collections.<String>emptyList(), unrecognised);
   }
 
   /** Every problem found while loading, each naming its file. */
@@ -145,7 +209,8 @@ public final class CostRegistry {
     return true;
   }
 
-  private static void parseInto(
+  /** Returns false when the file names no enchantment or special entry. */
+  private static boolean parseInto(
       Map<String, CostData> costs,
       List<String> problems,
       String key,
@@ -156,18 +221,19 @@ public final class CostRegistry {
     int slash = key.indexOf('/');
     if (slash <= 0) {
       problems.add(file + " must sit in a namespace folder, such as minecraft/sharpness.json");
-      return;
+      return false;
     }
     String id = key.substring(0, slash) + ":" + key.substring(slash + 1);
     if (!SPECIALS.contains(id) && !enchantments.contains(id)) {
       problems.add(file + ": " + id + " is not recognised as an enchantment");
-      return;
+      return false;
     }
     try {
       costs.put(id, CostParser.parse(text, items));
     } catch (IllegalArgumentException e) {
       problems.add(file + ": " + e.getMessage());
     }
+    return true;
   }
 
   private static Map<String, String> readOverrides(Path root, List<String> problems) {

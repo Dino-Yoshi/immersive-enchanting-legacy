@@ -3,7 +3,7 @@ package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import com.dinoyoshi.immersiveenchanting.gui.core.Sprite;
 import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
-import com.dinoyoshi.immersiveenchanting.networking.UpdateToolSlotMessage;
+import com.dinoyoshi.immersiveenchanting.networking.UpdateToolSlotPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.item.ItemStack;
 
@@ -49,7 +49,7 @@ public final class CentralSlot {
       return false;
     }
     boolean take = Minecraft.getMinecraft().player.inventory.getItemStack().isEmpty();
-    ModPackets.sendToServer(new UpdateToolSlotMessage(take));
+    ModPackets.sendToServer(new UpdateToolSlotPacket(take));
     return true;
   }
 

@@ -1,8 +1,11 @@
 package com.dinoyoshi.immersiveenchanting.networking;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
+import com.dinoyoshi.immersiveenchanting.config.ServerSettings;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.util.IEnchantingTableInventory;
 import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
+import java.util.List;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.management.PlayerChunkMapEntry;
 import net.minecraft.tileentity.TileEntity;
@@ -24,16 +27,33 @@ public final class ModPackets {
   /** Registers the messages. Call once, during pre-init. */
   public static void register() {
     CHANNEL.registerMessage(
-        TableInventoryMessage.Handler.class, TableInventoryMessage.class, 0, Side.CLIENT);
+        TableInventoryPacket.Handler.class, TableInventoryPacket.class, 0, Side.CLIENT);
     CHANNEL.registerMessage(
-        UpdateToolSlotMessage.Handler.class, UpdateToolSlotMessage.class, 1, Side.SERVER);
+        UpdateToolSlotPacket.Handler.class, UpdateToolSlotPacket.class, 1, Side.SERVER);
+    CHANNEL.registerMessage(
+        AvailableEnchantmentsPacket.Handler.class,
+        AvailableEnchantmentsPacket.class,
+        2,
+        Side.CLIENT);
+    CHANNEL.registerMessage(
+        CostRegistryPacket.Handler.class, CostRegistryPacket.class, 3, Side.CLIENT);
+  }
+
+  /** Sends the enchantments the table offers, found from its bookshelves, to one player. */
+  public static void sendAvailableEnchantments(EntityPlayerMP player, List<String> enchantments) {
+    CHANNEL.sendTo(new AvailableEnchantmentsPacket(enchantments), player);
+  }
+
+  /** Sends the server's cost registry and settings to one player, at login. */
+  public static void sendCostRegistry(EntityPlayerMP player) {
+    CHANNEL.sendTo(new CostRegistryPacket(CostRegistry.server(), ServerSettings.current()), player);
   }
 
   /** Sends the contents of a table to one player. */
   public static void sendTableInventory(TileEntity tile, EntityPlayerMP player) {
     IEnchantingTableInventory inventory = TableInventoryCapability.get(tile);
     if (inventory != null) {
-      CHANNEL.sendTo(new TableInventoryMessage(tile.getPos(), inventory.serializeNBT()), player);
+      CHANNEL.sendTo(new TableInventoryPacket(tile.getPos(), inventory.serializeNBT()), player);
     }
   }
 
@@ -55,7 +75,7 @@ public final class ModPackets {
   }
 
   /** Sends a message to the server from the client. */
-  public static void sendToServer(UpdateToolSlotMessage message) {
+  public static void sendToServer(UpdateToolSlotPacket message) {
     CHANNEL.sendToServer(message);
   }
 }

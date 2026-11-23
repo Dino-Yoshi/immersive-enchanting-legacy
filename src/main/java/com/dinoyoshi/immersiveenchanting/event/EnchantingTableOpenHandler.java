@@ -2,7 +2,10 @@ package com.dinoyoshi.immersiveenchanting.event;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.gui.ModGuiHandler;
+import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
+import com.dinoyoshi.immersiveenchanting.util.BookshelfChecker;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
@@ -43,6 +46,10 @@ public final class EnchantingTableOpenHandler {
           pos.getX(),
           pos.getY(),
           pos.getZ());
+      if (player instanceof EntityPlayerMP) {
+        ModPackets.sendAvailableEnchantments(
+            (EntityPlayerMP) player, BookshelfChecker.enchantmentsNear(pos, world));
+      }
     }
   }
 }

@@ -14,14 +14,14 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /** Server to client: the full contents of one table. */
-public final class TableInventoryMessage implements IMessage {
+public final class TableInventoryPacket implements IMessage {
 
   private BlockPos pos;
   private NBTTagCompound stacks;
 
-  public TableInventoryMessage() {}
+  public TableInventoryPacket() {}
 
-  TableInventoryMessage(BlockPos pos, NBTTagCompound stacks) {
+  TableInventoryPacket(BlockPos pos, NBTTagCompound stacks) {
     this.pos = pos;
     this.stacks = stacks;
   }
@@ -51,10 +51,10 @@ public final class TableInventoryMessage implements IMessage {
   }
 
   /** Applies the contents on the client thread. */
-  public static final class Handler implements IMessageHandler<TableInventoryMessage, IMessage> {
+  public static final class Handler implements IMessageHandler<TableInventoryPacket, IMessage> {
 
     @Override
-    public IMessage onMessage(TableInventoryMessage message, MessageContext ctx) {
+    public IMessage onMessage(TableInventoryPacket message, MessageContext ctx) {
       Minecraft.getMinecraft().addScheduledTask(message::apply);
       return null;
     }
