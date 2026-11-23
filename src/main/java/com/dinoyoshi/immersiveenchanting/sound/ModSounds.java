@@ -40,6 +40,8 @@ public final class ModSounds {
   public static final SoundEvent ITEM_BRUSH_BRUSHING_SAND_COMPLETE =
       create("item.brush.brushing.sand.complete");
   public static final SoundEvent ITEM_SPEAR_ATTACK = create("item.spear.attack");
+  public static final SoundEvent VILLAGER_WORK_CARTOGRAPHER =
+      create("entity.villager.work_cartographer");
 
   private ModSounds() {}
 
@@ -73,7 +75,8 @@ public final class ModSounds {
       ENTITY_FISH_SWIM,
       ITEM_BOOK_PAGE_TURN,
       ITEM_BRUSH_BRUSHING_SAND_COMPLETE,
-      ITEM_SPEAR_ATTACK
+      ITEM_SPEAR_ATTACK,
+      VILLAGER_WORK_CARTOGRAPHER
     };
   }
 

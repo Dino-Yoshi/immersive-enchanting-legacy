@@ -4,6 +4,7 @@ import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.Payer;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.StackView;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
+import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
@@ -64,6 +65,38 @@ public final class CostHelper {
     markChanged(cost);
     markChanged(fuel);
     return true;
+  }
+
+  /**
+   * Whether the table may replicate its Ancient Book, and pays for it if so: level 1 of the
+   * replicate entry, with its fuel. Only an Ancient Book can be replicated.
+   */
+  public static boolean canReplicate(EnchantingTableMenu menu, EntityPlayer player) {
+    CostRegistry registry = CostRegistry.server();
+    boolean registered = registry.isRegistered(CostRegistry.REPLICATE);
+    boolean enabled = registered && registry.get(CostRegistry.REPLICATE).enabled();
+    if (!replicateEnabled(registered, enabled)
+        || !registry.isRegistered(CostRegistry.ENCHANTING_FUELS)) {
+      return false;
+    }
+    if (menu.getToolSlot().getStack().getItem() != ModItems.ANCIENT_BOOK) {
+      return false;
+    }
+
+    Slot cost = menu.getCostSlot();
+    Slot fuel = menu.getFuelSlot();
+    if (!tryConsumeValidCostAndFuel(
+        CostRegistry.REPLICATE, 1, cost.getStack(), fuel.getStack(), player)) {
+      return false;
+    }
+    markChanged(cost);
+    markChanged(fuel);
+    return true;
+  }
+
+  /** Replicate runs only when its entry is registered and enabled. */
+  static boolean replicateEnabled(boolean registered, boolean enabled) {
+    return registered && enabled;
   }
 
   /** Whether the level may be put on an item: the next level, or any level on a plain book. */

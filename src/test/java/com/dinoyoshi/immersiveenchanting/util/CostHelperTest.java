@@ -31,4 +31,19 @@ class CostHelperTest {
   void plainBookAcceptsAnyLevel() {
     assertTrue(CostHelper.isNextLevel(true, 0, 4));
   }
+
+  @Test
+  void replicateRunsWhenItsEntryIsRegisteredAndEnabled() {
+    assertTrue(CostHelper.replicateEnabled(true, true));
+  }
+
+  @Test
+  void replicateIsRefusedWhenItsEntryIsDisabled() {
+    assertFalse(CostHelper.replicateEnabled(true, false));
+  }
+
+  @Test
+  void replicateIsRefusedWhenItsEntryIsMissing() {
+    assertFalse(CostHelper.replicateEnabled(false, true));
+  }
 }

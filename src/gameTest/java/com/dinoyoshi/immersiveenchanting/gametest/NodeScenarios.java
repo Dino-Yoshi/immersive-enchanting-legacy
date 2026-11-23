@@ -411,7 +411,7 @@ final class NodeScenarios {
    * Moves the mouse over a branch's first node, draws the screen as a hover does, and reads the
    * tooltip in the same client task. Frames drawn later use the real mouse, which clears it.
    */
-  private static Snapshot hover(Harness h, String branch) throws Exception {
+  static Snapshot hover(Harness h, String branch) throws Exception {
     return h.onClient(
         () -> {
           EnchantingTableScreen screen = screen();
@@ -439,7 +439,7 @@ final class NodeScenarios {
   }
 
   /** What the tooltip showed right after a hover, and the sounds it started. */
-  private static final class Snapshot {
+  static final class Snapshot {
     final int mouseX;
     final int mouseY;
     String tooltipBranch;
@@ -458,8 +458,7 @@ final class NodeScenarios {
   }
 
   /** Draws the hovered screen and saves the frame in the same client task. */
-  private static void screenshotWithHover(Harness h, String name, int mouseX, int mouseY)
-      throws Exception {
+  static void screenshotWithHover(Harness h, String name, int mouseX, int mouseY) throws Exception {
     h.awaitTicks(SETTLE_TICKS);
     File dir = new File(System.getProperty(SCREENSHOT_DIR_PROPERTY, DEFAULT_SCREENSHOT_DIR));
     h.onClient(

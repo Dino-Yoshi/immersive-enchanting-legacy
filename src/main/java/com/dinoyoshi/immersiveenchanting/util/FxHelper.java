@@ -10,11 +10,13 @@ import com.dinoyoshi.immersiveenchanting.sound.ModSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.init.SoundEvents;
+import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.util.SoundEvent;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 
 /** Sounds and particles that the mod plays for player actions. */
 public final class FxHelper {
@@ -104,5 +106,31 @@ public final class FxHelper {
   /** The registered sound with this name, or null when the game has no such sound. */
   private static SoundEvent soundEvent(String name) {
     return SoundEvent.REGISTRY.getObject(new ResourceLocation(name));
+  }
+
+  /**
+   * The replicate effects at the table: three sounds 1.12.2 lacks, the vanilla illager mirror move,
+   * and end rod particles.
+   */
+  public static void playReplicate(WorldServer world, BlockPos tablePos) {
+    world.playSound(
+        null, tablePos, ModSounds.ENTITY_ALLAY_ITEM_GIVEN, SoundCategory.MASTER, 0.7F, 1.2F);
+    world.playSound(
+        null, tablePos, ModSounds.VILLAGER_WORK_CARTOGRAPHER, SoundCategory.MASTER, 0.8F, 1.5F);
+    world.playSound(
+        null, tablePos, ModSounds.ITEM_BOOK_PAGE_TURN, SoundCategory.MASTER, 0.5F, 1.5F);
+    world.playSound(
+        null, tablePos, SoundEvents.ENTITY_ILLAGER_MIRROR_MOVE, SoundCategory.MASTER, 0.4F, 1.2F);
+
+    world.spawnParticle(
+        EnumParticleTypes.END_ROD,
+        tablePos.getX() + 0.5,
+        tablePos.getY() + 1,
+        tablePos.getZ() + 0.5,
+        30,
+        0.1,
+        0.1,
+        0.1,
+        0.1);
   }
 }

@@ -68,6 +68,12 @@ public final class DescriptionHelper {
    * client's registry has no usable cost for the node.
    */
   public static void insertCostLines(NodeTooltip tooltip, DescriptionLayout description) {
+    insertCostLines(tooltip, description, 0);
+  }
+
+  /** Inserts the cost lines from lineStart down, or a red error in their place. */
+  public static void insertCostLines(
+      NodeTooltip tooltip, DescriptionLayout description, int lineStart) {
     String branch = tooltip.node().branchId();
     CostRegistry registry = CostRegistry.client();
     if (!registry.isRegistered(branch)) {
@@ -75,7 +81,7 @@ public final class DescriptionHelper {
           I18n.format("immersiveenchanting.tooltip.desc.cost_load_error", fileOf(branch)),
           DEFAULT_LINE_WIDTH,
           description,
-          0);
+          lineStart);
       return;
     }
     if (!registry.isRegistered(CostRegistry.ENCHANTING_FUELS)) {
@@ -83,7 +89,7 @@ public final class DescriptionHelper {
           I18n.format("immersiveenchanting.tooltip.desc.fuels_load_error"),
           DEFAULT_LINE_WIDTH,
           description,
-          0);
+          lineStart);
       return;
     }
     if (tooltip.screen().enchantmentCostRenderer().getCurrentRenderedCost() == null) {
@@ -91,7 +97,7 @@ public final class DescriptionHelper {
           I18n.format("immersiveenchanting.tooltip.desc.no_cost_data", fileOf(branch)),
           DEFAULT_LINE_WIDTH,
           description,
-          0);
+          lineStart);
       return;
     }
     if (tooltip.screen().enchantmentCostRenderer().getCurrentRenderedFuel() == null) {
@@ -99,7 +105,7 @@ public final class DescriptionHelper {
           I18n.format("immersiveenchanting.tooltip.desc.no_fuel_data"),
           DEFAULT_LINE_WIDTH,
           description,
-          0);
+          lineStart);
       return;
     }
 
@@ -108,7 +114,7 @@ public final class DescriptionHelper {
     boolean fuels =
         !tooltip.screen().enchantmentCostRenderer().getCurrentRenderedFuel().stack().isEmpty();
     int xpLevels = tooltip.screen().enchantmentCostRenderer().getCurrentRenderedCost().xpLevels();
-    int row = 0;
+    int row = lineStart;
     for (CostLine line : costLines(materials, fuels, xpLevels)) {
       switch (line) {
         case MATERIALS:
@@ -131,9 +137,19 @@ public final class DescriptionHelper {
    */
   public static int lineWrap(
       String text, int lineSize, DescriptionLayout description, int lineStart) {
+    return lineWrap(text, TextFormatting.RED, lineSize, description, lineStart);
+  }
+
+  /** As {@link #lineWrap(String, int, DescriptionLayout, int)}, in the given colour. */
+  public static int lineWrap(
+      String text,
+      TextFormatting colour,
+      int lineSize,
+      DescriptionLayout description,
+      int lineStart) {
     List<String> chunks = wrap(text, lineSize);
     for (int i = 0; i < chunks.size(); i++) {
-      final String chunk = TextFormatting.RED + chunks.get(i);
+      final String chunk = colour + chunks.get(i);
       description.insertLine(
           lineStart + i,
           new DescriptionLine() {
