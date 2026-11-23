@@ -64,6 +64,45 @@ spotless {
     }
 }
 
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+
+// Scenario suite for the in-game behavior. Needs a display, so it is kept out of build and check.
+tasks.register('runGameTests', JavaExec) {
+    group = 'verification'
+    description = 'Runs the in-game scenarios in a dev client and fails when one fails.'
+    dependsOn tasks.named('gameTestClasses')
+    dependsOn { tasks.named('runClient').get().dependsOn }
+    // The client classpath includes the launcher jar, which only this task builds.
+    dependsOn tasks.named('packageMcLauncher')
+    ignoreExitValue = false
+    def outputDir = layout.buildDirectory.dir('game-tests')
+    def gameDir = layout.projectDirectory.dir('run/game-tests')
+    doFirst {
+        def client = tasks.named('runClient').get()
+        gameDir.asFile.mkdirs()
+        outputDir.get().asFile.mkdirs()
+        mainClass.set(client.mainClass.get())
+        classpath = client.classpath + sourceSets.gameTest.output
+        args = client.calculateArgs()
+        def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
+        jvmArgs = client.calculateJvmArgs() + props + [
+            "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
+            "-Dimmersiveenchanting.gameTestDir=${outputDir.get().asFile.absolutePath}"
+        ]
+        // -PgameTestOnly=<name,...> and -PgameTestRepeat=<n> narrow the run while chasing a failure
+        ['gameTestOnly', 'gameTestRepeat'].each { name ->
+            if (project.hasProperty(name)) {
+                jvmArgs "-Dimmersiveenchanting.${name}=${project.property(name)}"
+            }
+        }
+        workingDir = gameDir.asFile
+    }
+}
+
 test {
     useJUnitPlatform()
     javaLauncher.set(javaToolchains.launcherFor {
