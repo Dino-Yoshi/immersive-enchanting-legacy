@@ -109,6 +109,11 @@ public class Node extends CanvasRenderable {
     return parentBranch;
   }
 
+  /** A left click on the node: the data decides what that means. */
+  public void click() {
+    data.onClick();
+  }
+
   public NodeData<?> data() {
     return data;
   }

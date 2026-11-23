@@ -2,6 +2,8 @@ package com.dinoyoshi.immersiveenchanting.api.node.internal;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.api.node.NodeData;
+import com.dinoyoshi.immersiveenchanting.networking.EnchantPacket;
+import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
 import net.minecraft.util.ResourceLocation;
 
 /** The value of an enchantment node: the enchantment id and the level it stands for. */
@@ -18,8 +20,12 @@ public final class EnchantmentNodeData {
     this.level = level;
   }
 
+  /** A click asks the server to enchant the item; the server decides whether it is allowed. */
   public static NodeData<EnchantmentNodeData> create(String enchantmentId, int level) {
-    return new NodeData<>(TYPE, new EnchantmentNodeData(enchantmentId, level));
+    return new NodeData<>(
+        TYPE,
+        new EnchantmentNodeData(enchantmentId, level),
+        data -> ModPackets.sendToServer(new EnchantPacket(data.enchantmentId(), data.level())));
   }
 
   public String enchantmentId() {

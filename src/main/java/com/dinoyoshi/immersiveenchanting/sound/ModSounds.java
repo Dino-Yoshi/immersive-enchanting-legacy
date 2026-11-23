@@ -25,6 +25,7 @@ public final class ModSounds {
   public static final SoundEvent CHISELED_BOOKSHELF_PLACE =
       create("block.chiseled_bookshelf.place");
   public static final SoundEvent CHISELED_BOOKSHELF_STEP = create("block.chiseled_bookshelf.step");
+  public static final SoundEvent BEACON_POWER_SELECT = create("block.beacon.power_select");
 
   private ModSounds() {}
 
@@ -37,6 +38,7 @@ public final class ModSounds {
 
   private static SoundEvent[] all() {
     return new SoundEvent[] {
+      BEACON_POWER_SELECT,
       CHISELED_BOOKSHELF_BREAK,
       CHISELED_BOOKSHELF_FALL,
       CHISELED_BOOKSHELF_HIT,
