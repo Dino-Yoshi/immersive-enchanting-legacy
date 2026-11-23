@@ -1,0 +1,72 @@
+import com.gtnewhorizons.retrofuturagradle.mcp.InjectTagsTask
+
+plugins {
+    id 'java'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.3'
+    id 'com.diffplug.spotless' version '8.5.1'
+}
+
+group = project.mod_package
+version = project.mod_version
+
+base {
+    archivesName = project.mod_id
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(8)
+        // Azul covers the most platforms for Java 8 toolchains, including macOS arm64
+        vendor = JvmVendorSpec.AZUL
+    }
+}
+
+minecraft {
+    mcVersion = '1.12.2'
+    mcpMappingChannel = project.mapping_channel
+    mcpMappingVersion = project.mapping_version
+    username = 'Developer'
+    injectedTags.set([VERSION: project.version.toString()])
+}
+
+tasks.named('injectTags', InjectTagsTask).configure {
+    outputClassName.set("${project.mod_package}.Tags")
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+processResources {
+    inputs.property('version', project.version)
+    filesMatching('mcmod.info') {
+        expand(
+                modid: project.mod_id,
+                mod_name: project.mod_name,
+                mod_version: project.version)
+    }
+}
+
+// The license travels with the jar.
+jar {
+    from('LICENSE')
+}
+
+spotless {
+    java {
+        target 'src/*/java/**/*.java'
+        googleJavaFormat('1.35.0')
+    }
+}
+
+test {
+    useJUnitPlatform()
+    javaLauncher.set(javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(8)
+    })
+}
