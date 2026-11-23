@@ -154,4 +154,35 @@ public final class FxHelper {
         0.1,
         0.1);
   }
+
+  /**
+   * The transmute effects at the table: four sounds, and enchanting table particles. Upstream's
+   * second burst of glow particles has no 1.12.2 equivalent, so it is left out for now.
+   */
+  public static void playTransmute(WorldServer world, BlockPos tablePos) {
+    world.playSound(
+        null, tablePos, SoundEvents.BLOCK_ENDERCHEST_OPEN, SoundCategory.MASTER, 0.4F, 1.0F);
+    world.playSound(
+        null, tablePos, SoundEvents.ENTITY_FIREWORK_LARGE_BLAST, SoundCategory.MASTER, 0.8F, 0.8F);
+    world.playSound(
+        null, tablePos, SoundEvents.EVOCATION_ILLAGER_CAST_SPELL, SoundCategory.MASTER, 0.8F, 1.0F);
+    world.playSound(
+        null,
+        tablePos,
+        SoundEvents.EVOCATION_ILLAGER_PREPARE_SUMMON,
+        SoundCategory.MASTER,
+        0.1F,
+        1.2F);
+
+    world.spawnParticle(
+        EnumParticleTypes.ENCHANTMENT_TABLE,
+        tablePos.getX() + 0.5,
+        tablePos.getY() + 1,
+        tablePos.getZ() + 0.5,
+        70,
+        0.2,
+        0.2,
+        0.2,
+        0.1);
+  }
 }

@@ -5,6 +5,7 @@ import com.dinoyoshi.immersiveenchanting.api.node.NodeTemplate;
 import com.dinoyoshi.immersiveenchanting.api.node.SpriteIcon;
 import com.dinoyoshi.immersiveenchanting.api.node.internal.EnchantmentNodeData;
 import com.dinoyoshi.immersiveenchanting.api.node.internal.ReplicateNodeData;
+import com.dinoyoshi.immersiveenchanting.api.node.internal.TransmuteNodeData;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.gui.canvas.Canvas;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
@@ -31,7 +32,7 @@ public final class BranchFactory {
       ItemStack stack, CostRegistry registry, Collection<String> available, Canvas canvas) {
     List<NodeBranch> branches = new ArrayList<>();
     if (stack.getItem() == ModItems.ANCIENT_BOOK) {
-      buildAncientBookBranches(branches, registry, canvas);
+      buildAncientBookBranches(branches, registry, stack, available, canvas);
     } else if (!stack.isEmpty()) {
       for (Enchantment enchantment : applicableEnchantments(stack)) {
         String id = enchantment.getRegistryName().toString();
@@ -48,10 +49,57 @@ public final class BranchFactory {
     return branches;
   }
 
-  /** The branches for an Ancient Book: replicate, with transmute to follow it. */
+  /** The branches for an Ancient Book: transmute, then replicate. */
   private static void buildAncientBookBranches(
-      List<NodeBranch> branches, CostRegistry registry, Canvas canvas) {
+      List<NodeBranch> branches,
+      CostRegistry registry,
+      ItemStack stack,
+      Collection<String> available,
+      Canvas canvas) {
+    buildTransmuteBranch(branches, registry, stack, available, canvas);
     buildReplicateBranch(branches, registry, canvas);
+  }
+
+  private static void buildTransmuteBranch(
+      List<NodeBranch> branches,
+      CostRegistry registry,
+      ItemStack stack,
+      Collection<String> available,
+      Canvas canvas) {
+    boolean registered = registry.isRegistered(CostRegistry.TRANSMUTE);
+    boolean enabled = registered && registry.get(CostRegistry.TRANSMUTE).enabled();
+    if (!showsTransmuteNode(registered, enabled)) {
+      return;
+    }
+    Enchantment enchantment = EnchantmentUtil.getStoredEnchantment(stack);
+    boolean onShelves =
+        enchantment != null && available.contains(enchantment.getRegistryName().toString());
+    NodeTemplate node =
+        new NodeTemplate(
+            I18n.format("immersiveenchanting.tooltip.title.transmute"),
+            0,
+            transmuteState(onShelves, EnchantmentUtil.isReplicated(stack)),
+            NodeTier.ADVANCED,
+            new SpriteIcon(
+                EnchantmentTextureHelper.getTexture(new ResourceLocation(CostRegistry.TRANSMUTE))),
+            TransmuteNodeData.create());
+    branches.add(BranchBuilder.of(canvas, CostRegistry.TRANSMUTE).node(node).build());
+  }
+
+  /**
+   * Unobtained when the book's enchantment is on the shelves, otherwise locked. A replicated book
+   * alerts whatever the shelves hold.
+   */
+  static NodeState transmuteState(boolean onShelves, boolean replicated) {
+    if (replicated) {
+      return NodeState.ALERT;
+    }
+    return onShelves ? NodeState.UNOBTAINED : NodeState.LOCKED;
+  }
+
+  /** The transmute node is hidden only when its registered entry is disabled. */
+  static boolean showsTransmuteNode(boolean registered, boolean enabled) {
+    return !registered || enabled;
   }
 
   private static void buildReplicateBranch(

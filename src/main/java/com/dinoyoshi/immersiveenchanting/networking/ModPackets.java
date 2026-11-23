@@ -42,6 +42,7 @@ public final class ModPackets {
     CHANNEL.registerMessage(ReplicatePacket.Handler.class, ReplicatePacket.class, 5, Side.SERVER);
     CHANNEL.registerMessage(
         RemoveEnchantmentPacket.Handler.class, RemoveEnchantmentPacket.class, 6, Side.SERVER);
+    CHANNEL.registerMessage(TransmutePacket.Handler.class, TransmutePacket.class, 7, Side.SERVER);
   }
 
   /** Sends the enchantments the table offers, found from its bookshelves, to one player. */

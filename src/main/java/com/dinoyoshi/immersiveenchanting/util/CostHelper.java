@@ -69,6 +69,43 @@ public final class CostHelper {
   }
 
   /**
+   * Whether the table may transmute its Ancient Book, and pays for it if so: level 1 of the
+   * transmute entry, with its fuel. The book's enchantment must be on the shelves, and a replicated
+   * book is refused. Only an Ancient Book can be transmuted.
+   */
+  public static boolean canTransmute(EnchantingTableMenu menu, String oldId, EntityPlayer player) {
+    CostRegistry registry = CostRegistry.server();
+    boolean registered = registry.isRegistered(CostRegistry.TRANSMUTE);
+    boolean enabled = registered && registry.get(CostRegistry.TRANSMUTE).enabled();
+    if (!transmuteEnabled(registered, enabled)
+        || !registry.isRegistered(CostRegistry.ENCHANTING_FUELS)) {
+      return false;
+    }
+    ItemStack book = menu.getToolSlot().getStack();
+    if (book.getItem() != ModItems.ANCIENT_BOOK || EnchantmentUtil.isReplicated(book)) {
+      return false;
+    }
+    if (!BookshelfChecker.enchantmentsNear(menu.getBlockPos(), player.world).contains(oldId)) {
+      return false;
+    }
+
+    Slot cost = menu.getCostSlot();
+    Slot fuel = menu.getFuelSlot();
+    if (!tryConsumeValidCostAndFuel(
+        CostRegistry.TRANSMUTE, 1, cost.getStack(), fuel.getStack(), player)) {
+      return false;
+    }
+    markChanged(cost);
+    markChanged(fuel);
+    return true;
+  }
+
+  /** Transmute runs only when its entry is registered and enabled. */
+  static boolean transmuteEnabled(boolean registered, boolean enabled) {
+    return registered && enabled;
+  }
+
+  /**
    * Whether the table may replicate its Ancient Book, and pays for it if so: level 1 of the
    * replicate entry, with its fuel. Only an Ancient Book can be replicated.
    */
