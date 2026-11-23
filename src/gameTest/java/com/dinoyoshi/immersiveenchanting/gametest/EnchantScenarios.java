@@ -237,7 +237,7 @@ final class EnchantScenarios {
     return table;
   }
 
-  private static void give(Harness h, String id, Item item, int meta, int count) throws Exception {
+  static void give(Harness h, String id, Item item, int meta, int count) throws Exception {
     String player = h.clientPlayerName();
     int before = h.onClient(() -> countOnClient(item, meta));
     h.runServerCommand("give " + player + " " + id + " " + count + " " + meta);
@@ -248,13 +248,13 @@ final class EnchantScenarios {
         200);
   }
 
-  private static void loadLapis(Harness h) throws Exception {
+  static void loadLapis(Harness h) throws Exception {
     load(h, Items.DYE, 4, EnchantScenarios::fuel);
   }
 
   /** Clicks a stack from the player's inventory, then clicks the table slot to put it there. */
-  private static void load(
-      Harness h, Item item, int meta, Function<EnchantingTableMenu, Slot> target) throws Exception {
+  static void load(Harness h, Item item, int meta, Function<EnchantingTableMenu, Slot> target)
+      throws Exception {
     h.onClient(
         () -> {
           Container container = Minecraft.getMinecraft().player.openContainer;
@@ -321,7 +321,7 @@ final class EnchantScenarios {
    * Drags the canvas into view when the node is off screen, hovers the node, then clicks its centre
    * through the screen, as a mouse does.
    */
-  private static void clickNode(Harness h, String branch, int position) throws Exception {
+  static void clickNode(Harness h, String branch, int position) throws Exception {
     h.onClient(
         () -> {
           EnchantingTableScreen screen = screen();
@@ -370,7 +370,7 @@ final class EnchantScenarios {
 
   // Observation.
 
-  private static void awaitClientNode(Harness h, String branch, int position) throws Exception {
+  static void awaitClientNode(Harness h, String branch, int position) throws Exception {
     h.awaitUntil(
         "the " + branch + " node at level " + position,
         false,
@@ -460,15 +460,15 @@ final class EnchantScenarios {
     return (EnchantingTableMenu) h.serverPlayer().openContainer;
   }
 
-  private static Slot tool(EnchantingTableMenu menu) {
+  static Slot tool(EnchantingTableMenu menu) {
     return menu.getToolSlot();
   }
 
-  private static Slot fuel(EnchantingTableMenu menu) {
+  static Slot fuel(EnchantingTableMenu menu) {
     return menu.getFuelSlot();
   }
 
-  private static Slot cost(EnchantingTableMenu menu) {
+  static Slot cost(EnchantingTableMenu menu) {
     return menu.getCostSlot();
   }
 }

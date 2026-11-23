@@ -63,6 +63,7 @@ final class Scenarios {
     scenarios.addAll(EnchantScenarios.all());
     scenarios.addAll(NodeScenarios.all());
     scenarios.addAll(BookTabScenarios.all());
+    scenarios.addAll(ReplicateScenarios.all());
     return scenarios;
   }
 
