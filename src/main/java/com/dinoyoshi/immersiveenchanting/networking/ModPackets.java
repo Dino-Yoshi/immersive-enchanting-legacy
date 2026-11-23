@@ -24,16 +24,16 @@ public final class ModPackets {
   /** Registers the messages. Call once, during pre-init. */
   public static void register() {
     CHANNEL.registerMessage(
-        TableInventoryMessage.Handler.class, TableInventoryMessage.class, 0, Side.CLIENT);
+        TableInventoryPacket.Handler.class, TableInventoryPacket.class, 0, Side.CLIENT);
     CHANNEL.registerMessage(
-        UpdateToolSlotMessage.Handler.class, UpdateToolSlotMessage.class, 1, Side.SERVER);
+        UpdateToolSlotPacket.Handler.class, UpdateToolSlotPacket.class, 1, Side.SERVER);
   }
 
   /** Sends the contents of a table to one player. */
   public static void sendTableInventory(TileEntity tile, EntityPlayerMP player) {
     IEnchantingTableInventory inventory = TableInventoryCapability.get(tile);
     if (inventory != null) {
-      CHANNEL.sendTo(new TableInventoryMessage(tile.getPos(), inventory.serializeNBT()), player);
+      CHANNEL.sendTo(new TableInventoryPacket(tile.getPos(), inventory.serializeNBT()), player);
     }
   }
 
@@ -55,7 +55,7 @@ public final class ModPackets {
   }
 
   /** Sends a message to the server from the client. */
-  public static void sendToServer(UpdateToolSlotMessage message) {
+  public static void sendToServer(UpdateToolSlotPacket message) {
     CHANNEL.sendToServer(message);
   }
 }

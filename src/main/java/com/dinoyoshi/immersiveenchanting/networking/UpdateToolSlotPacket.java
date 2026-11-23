@@ -8,13 +8,13 @@ import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
 
 /** Client to server: the central slot was clicked, to take the tool out or put it in. */
-public final class UpdateToolSlotMessage implements IMessage {
+public final class UpdateToolSlotPacket implements IMessage {
 
   private boolean take;
 
-  public UpdateToolSlotMessage() {}
+  public UpdateToolSlotPacket() {}
 
-  public UpdateToolSlotMessage(boolean take) {
+  public UpdateToolSlotPacket(boolean take) {
     this.take = take;
   }
 
@@ -29,10 +29,10 @@ public final class UpdateToolSlotMessage implements IMessage {
   }
 
   /** Runs the click on the server thread, for the menu the player has open. */
-  public static final class Handler implements IMessageHandler<UpdateToolSlotMessage, IMessage> {
+  public static final class Handler implements IMessageHandler<UpdateToolSlotPacket, IMessage> {
 
     @Override
-    public IMessage onMessage(UpdateToolSlotMessage message, MessageContext ctx) {
+    public IMessage onMessage(UpdateToolSlotPacket message, MessageContext ctx) {
       EntityPlayerMP player = ctx.getServerHandler().player;
       player
           .getServerWorld()
