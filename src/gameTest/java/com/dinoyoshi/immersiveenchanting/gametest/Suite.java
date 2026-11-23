@@ -74,7 +74,8 @@ final class Suite {
       return;
     }
     report.write();
-    FMLCommonHandler.instance().exitJava(code, false);
+    // A hard exit skips the client's shutdown hook, which can wait forever on the stopped server.
+    FMLCommonHandler.instance().exitJava(code, true);
   }
 
   /** Scenarios whose name contains one of the comma-separated filters, or all without a filter. */

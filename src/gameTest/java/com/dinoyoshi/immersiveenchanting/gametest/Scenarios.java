@@ -2,6 +2,10 @@ package com.dinoyoshi.immersiveenchanting.gametest;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.config.ClientConfig;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.Cost;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.CostHolder;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.ItemCost;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.util.ArrayList;
@@ -29,7 +33,8 @@ final class Scenarios {
   static List<Scenario> all() {
     return Arrays.asList(
         new Scenario("smoke", Scenarios::smoke),
-        new Scenario("ancient-book-tooltip", Scenarios::ancientBookTooltip));
+        new Scenario("ancient-book-tooltip", Scenarios::ancientBookTooltip),
+        new Scenario("cost-override", Scenarios::costOverride));
   }
 
   /** The world loads, the player is in survival, and the mod is present. */
@@ -169,5 +174,33 @@ final class Scenarios {
 
   private static String stripped(String line) {
     return TextFormatting.getTextWithoutFormattingCodes(line);
+  }
+
+  /** The config override replaces knockback level 1, and the other defaults stay as shipped. */
+  private static String costOverride(Harness h) throws Exception {
+    List<String> problems = h.onServer(() -> CostRegistry.server().problems());
+    h.check(problems.isEmpty(), "cost files have problems: " + problems);
+    String knockback = h.onServer(() -> describeLevelOne("minecraft:knockback"));
+    h.check(
+        knockback.equals("minecraft:clay_ball x3"),
+        "knockback level 1 costs " + knockback + ", not the override");
+    String sharpness = h.onServer(() -> describeLevelOne("minecraft:sharpness"));
+    h.check(sharpness.equals("minecraft:cactus x1"), "sharpness level 1 costs " + sharpness);
+    return "knockback level 1 is the config override and sharpness level 1 is the default";
+  }
+
+  private static String describeLevelOne(String enchantment) {
+    CostHolder holder = CostRegistry.server().get(enchantment).levelCosts().getLevel(1);
+    StringBuilder text = new StringBuilder();
+    for (Cost cost : holder.costs()) {
+      ItemCost itemCost = cost.itemCost();
+      for (String item : itemCost.items()) {
+        if (text.length() > 0) {
+          text.append(", ");
+        }
+        text.append(item).append(" x").append(itemCost.count());
+      }
+    }
+    return text.toString();
   }
 }

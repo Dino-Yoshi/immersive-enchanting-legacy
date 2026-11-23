@@ -85,9 +85,21 @@ tasks.register('runGameTests', JavaExec) {
         def client = tasks.named('runClient').get()
         gameDir.asFile.mkdirs()
         outputDir.get().asFile.mkdirs()
+        // A cost override in the config folder, in place before boot, for the cost-override scenario.
+        def overrideSource = layout.projectDirectory.file('src/gameTest/resources/overrides/minecraft/knockback.json').asFile
+        def overrideTarget = new File(gameDir.asFile, 'config/immersiveenchanting/enchantment_costs/minecraft/knockback.json')
+        overrideTarget.parentFile.mkdirs()
+        java.nio.file.Files.copy(overrideSource.toPath(), overrideTarget.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         mainClass.set(client.mainClass.get())
         classpath = client.classpath + sourceSets.gameTest.output
-        args = client.calculateArgs()
+        // The game folder is the game-tests folder, so its config and saves stay out of run/.
+        def clientArgs = new ArrayList<String>(client.calculateArgs())
+        def gameDirArg = clientArgs.indexOf('--gameDir')
+        if (gameDirArg >= 0) {
+            clientArgs[gameDirArg + 1] = gameDir.asFile.absolutePath
+        }
+        args = clientArgs
         def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
         jvmArgs = client.calculateJvmArgs() + props + [
             "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",

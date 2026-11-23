@@ -1,0 +1,9 @@
+{
+  "levels": {
+    "1": [{"item_cost": {"item": "minecraft:string", "count": 8}}],
+    "2": [{"item_cost": {"item": "minecraft:spider_eye", "count": 8}}],
+    "3": [{"item_cost": {"item": "minecraft:sugar", "count": 8}}],
+    "4": [{"item_cost": {"item": "minecraft:fermented_spider_eye", "count": 8}}],
+    "5": [{"item_cost": {"item": "minecraft:web", "count": 8}}]
+  }
+}
