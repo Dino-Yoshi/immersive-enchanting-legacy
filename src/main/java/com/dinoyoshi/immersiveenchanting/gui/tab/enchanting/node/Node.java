@@ -59,15 +59,14 @@ public class Node extends CanvasRenderable {
     if (canvas().screen().tooltipManager().isActiveTooltipFor(this)) {
       return;
     }
-    int brightness = canvas().getCurrentBrightness();
-    blit(state.getSpriteForTier(tier), brightness);
+    blit(state.getSpriteForTier(tier));
 
     if (data.value() instanceof EnchantmentNodeData && !isRegistered()) {
-      blit(Sprite.ERROR_NODE, brightness);
+      blit(Sprite.ERROR_NODE);
     }
 
     if (icon instanceof SpriteIcon) {
-      blit(((SpriteIcon) icon).id(), ICON_SIZE, ICON_SIZE, ICON_OFFSET, ICON_OFFSET, brightness);
+      blit(((SpriteIcon) icon).id(), ICON_SIZE, ICON_SIZE, ICON_OFFSET, ICON_OFFSET);
     } else if (icon instanceof ItemIcon) {
       item(((ItemIcon) icon).stack(), ICON_OFFSET, ICON_OFFSET);
     }

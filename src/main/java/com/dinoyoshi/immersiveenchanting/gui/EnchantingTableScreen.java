@@ -150,9 +150,11 @@ public final class EnchantingTableScreen extends GuiContainer {
 
   /** Draws the open tooltip, and drops it when no node asked for it this frame. */
   private void updateTooltips(int mouseX, int mouseY) {
-    // Lifted above the canvas, so its depth does not hide the tooltip.
+    // Lifted above the canvas, so its depth does not hide the tooltip. The container's slots leave
+    // item lighting on, which would shade the tooltip, so it is off here as vanilla's tooltips do.
     GlStateManager.pushMatrix();
     GlStateManager.translate(0F, 0F, TOOLTIP_Z);
+    RenderHelper.disableStandardItemLighting();
     enchantingTab.renderTooltip(mouseX, mouseY);
     List<Node> rendered = enchantingTab.branchManager().getAllNodes();
     if (tooltipManager.hasActiveTooltip()

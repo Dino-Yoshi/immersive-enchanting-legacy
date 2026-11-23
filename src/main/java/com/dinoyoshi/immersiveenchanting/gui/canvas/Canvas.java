@@ -4,7 +4,6 @@ import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import com.dinoyoshi.immersiveenchanting.gui.core.ScreenState;
 import com.dinoyoshi.immersiveenchanting.gui.core.Sprite;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.BranchManager;
-import net.minecraft.item.ItemStack;
 
 /** The tiled background behind the nodes. It dims while a tooltip is open. */
 public class Canvas {
@@ -40,8 +39,7 @@ public class Canvas {
       brightness = FULL_BRIGHTNESS;
     }
 
-    ItemStack tool = screen.getMenu().getToolSlot().getStack();
-    Sprite tile = tool.isEmpty() ? Sprite.ALT_BACKGROUND_TILE : Sprite.BACKGROUND_TILE;
+    Sprite tile = Sprite.BACKGROUND_TILE;
     float viewportLeft = screen().camera().VIEWPORT_X;
     float viewportTop = screen().camera().VIEWPORT_Y;
     float viewportRight = viewportLeft + screen().camera().VIEWPORT_WIDTH;
