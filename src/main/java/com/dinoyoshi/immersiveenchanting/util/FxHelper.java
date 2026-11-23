@@ -7,8 +7,6 @@ import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeState;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeTier;
 import com.dinoyoshi.immersiveenchanting.sound.ModSounds;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.init.SoundEvents;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.ResourceLocation;
@@ -112,9 +110,7 @@ public final class FxHelper {
 
   /** Plays a sound for the local player only, through the client's sound handler. */
   private static void playUi(SoundEvent sound, float volume, float pitch) {
-    Minecraft.getMinecraft()
-        .getSoundHandler()
-        .playSound(PositionedSoundRecord.getRecord(sound, pitch, volume));
+    ClientSounds.play(sound, volume, pitch);
   }
 
   private static NodeSoundMap nodeSounds() {

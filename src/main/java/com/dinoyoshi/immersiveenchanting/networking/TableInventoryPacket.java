@@ -1,13 +1,9 @@
 package com.dinoyoshi.immersiveenchanting.networking;
 
-import com.dinoyoshi.immersiveenchanting.util.IEnchantingTableInventory;
-import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
@@ -39,15 +35,7 @@ public final class TableInventoryPacket implements IMessage {
   }
 
   private void apply() {
-    World world = Minecraft.getMinecraft().world;
-    if (world == null) {
-      return;
-    }
-    TileEntity tile = world.getTileEntity(pos);
-    IEnchantingTableInventory inventory = TableInventoryCapability.get(tile);
-    if (inventory != null) {
-      inventory.deserializeNBT(stacks);
-    }
+    ClientPackets.setTable(pos, stacks);
   }
 
   /** Applies the contents on the client thread. */

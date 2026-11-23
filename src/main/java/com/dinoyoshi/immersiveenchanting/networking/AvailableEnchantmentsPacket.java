@@ -1,13 +1,9 @@
 package com.dinoyoshi.immersiveenchanting.networking;
 
-import com.dinoyoshi.immersiveenchanting.config.ServerSettings;
-import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
-import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
@@ -46,15 +42,7 @@ public final class AvailableEnchantmentsPacket implements IMessage {
    * the enabled enchantments of the client's registry instead.
    */
   private void apply() {
-    EntityPlayer player = Minecraft.getMinecraft().player;
-    if (player == null || !(player.openContainer instanceof EnchantingTableMenu)) {
-      return;
-    }
-    List<String> offered =
-        ServerSettings.client().areAncientBooksRequired()
-            ? enchantments
-            : CostRegistry.client().enabledEnchantments();
-    ((EnchantingTableMenu) player.openContainer).setAvailableEnchantments(offered);
+    ClientPackets.setOffers(enchantments);
   }
 
   /** Applies the list on the client thread. */
