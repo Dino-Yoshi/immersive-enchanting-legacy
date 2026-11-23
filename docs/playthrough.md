@@ -1,0 +1,60 @@
+# Survival playthrough checklist
+
+A hand check of the whole mod on a **dedicated server**, in survival, before a release. Tick each box as you go. Anything that doesn't match goes in an issue with the step number.
+
+## Setup
+
+- [ ] 1. Build the mod with `./gradlew build` and put `build/libs/immersiveenchanting-<version>.jar` in the `mods/` folder of a Forge 1.12.2 dedicated server and of a client.
+- [ ] 2. Start the server once, stop it, and check that `config/immersiveenchanting/server.cfg` exists with the defaults: search radius 2/3/2, `allowEnchantmentRemoval=true`, `obfuscateLockedEnchantments=true`, `disableAncientBookRequirement=false`.
+- [ ] 3. Join the server in survival. You get no warning in chat. If `[ImmersiveEnchanting]` warnings appear, a cost file is missing or invalid.
+- [ ] 4. Op yourself from the server console for the `/give` steps.
+
+## Getting books and filling shelves
+
+- [ ] 5. Craft a chiseled bookshelf: planks on the top and bottom rows, wooden slabs in the middle row.
+- [ ] 6. Get Ancient Books:
+  - `/give @p immersiveenchanting:ancient_book 1 0 {StoredEnchantments:[{id:16s,lvl:1s}]}` (Sharpness)
+  - `/give @p immersiveenchanting:ancient_book 1 0 {StoredEnchantments:[{id:34s,lvl:1s}]}` (Unbreaking)
+  - `/give @p immersiveenchanting:ancient_book 1 0 {StoredEnchantments:[{id:32s,lvl:1s}]}` (Efficiency)
+
+  Each book's tooltip names its enchantment.
+- [ ] 7. Place an enchanting table, and a chiseled bookshelf two blocks from it. Right-click the shelf's slots to insert the Sharpness and Unbreaking books. Each book shows in the slot you clicked, with the insert sound.
+- [ ] 8. Right-click a filled slot with an empty hand: the book comes back to your inventory. Put it back.
+- [ ] 9. Break a shelf with books: the shelf and every book drop. Rebuild it with the books in it.
+- [ ] 10. Place a second, empty chiseled bookshelf near the table. It unlocks nothing.
+
+## Enchanting
+
+- [ ] 11. Open the table and put a diamond sword in the centre slot. Eight branches appear. Sharpness and Unbreaking show their icons and names. The other six are locked, with obfuscated names.
+- [ ] 12. Hover the Sharpness I node. The tooltip lists 1 Cactus as the material and 1 Lapis Lazuli as the fuel.
+- [ ] 13. Right-click the node: the tooltip locks open, with a click. Right-click again to release it.
+- [ ] 14. Drag the canvas and scroll to zoom. The view moves and zooms within limits.
+- [ ] 15. Put 10 lapis in the fuel slot and a cactus in the material slot, then click Sharpness I. The sword gets Sharpness I, the lapis and cactus each drop by one, and the table plays its sound. The Sharpness II node appears.
+- [ ] 16. Click a locked node: nothing happens.
+- [ ] 17. With an empty material slot, click the next node: nothing is used up.
+- [ ] 18. Take Sharpness to its top level (V). The last level plays the beacon sound.
+- [ ] 19. Put a plain book in the centre slot and click Sharpness I: it becomes an enchanted book storing Sharpness I. Put that enchanted book back and add Unbreaking I: both are stored.
+- [ ] 20. Open the book tab with the tab button. Sharpness and Unbreaking are listed as unlocked and the others as locked; the total matches. Type `sharp` in the search bar: only Sharpness stays, and typing `e` doesn't close the screen. Untick the locked filter: only unlocked entries stay.
+
+## Removing
+
+- [ ] 21. On the sword, hover the top Sharpness node: the tooltip shows "Equipped." and "Hold to remove".
+- [ ] 22. Hold the left mouse button on it: "Removing..." and a progress display show, with rising ticks. After one second, one level goes, for free.
+- [ ] 23. Remove the last enchantment from an enchanted book: it turns back into a plain book.
+- [ ] 24. Stop the server, set `allowEnchantmentRemoval=false`, start it and rejoin. "Hold to remove" no longer shows and holding does nothing. Set it back to true.
+
+## Replicating and transmuting
+
+- [ ] 25. Put the Sharpness Ancient Book in the centre slot. A transmute node and a replicate node show.
+- [ ] 26. Replicate: with 10 levels, a book and quill in the material slot and a lapis, click the replicate node. The original and a replicated copy drop at the table, and the table closes. The copy's tooltip says it is replicated.
+- [ ] 27. Put the replicated copy in the centre slot: the transmute node warns that replicated books can't be transmuted, and clicking it does nothing.
+- [ ] 28. Transmute: put the original Sharpness book in the centre slot with 10 levels and a lapis, and click the transmute node. One book drops, storing a different enchantment that isn't on the shelves. The action bar names it, the table closes, and you hear the transmute sounds.
+- [ ] 29. Put an Ancient Book whose enchantment isn't on the shelves (Efficiency) in the centre slot: the transmute node is locked.
+
+## Server settings and multiplayer
+
+- [ ] 30. Stop the server and add an override at `config/immersiveenchanting/enchantment_costs/minecraft/sharpness.json` with level 1 costing 2 flint. Rejoin with a client that has no such file. The Sharpness I tooltip shows 2 Flint, and enchanting takes 2 flint.
+- [ ] 31. Set `obfuscateLockedEnchantments=false` on the server and rejoin: locked names are readable, though the client's own config is unchanged. Set it back.
+- [ ] 32. Set `disableAncientBookRequirement=true` on the server and rejoin: every enabled enchantment is unlocked without books. Set it back.
+- [ ] 33. With a second player nearby, put a sword in the table: the other player sees it floating above the book. They also see it after walking away and coming back.
+- [ ] 34. Restart the server: the table still holds its items and the shelves still hold their books.
