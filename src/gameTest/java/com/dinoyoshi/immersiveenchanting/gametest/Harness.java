@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import java.io.File;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -8,10 +9,18 @@ import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.EnumHand;
 import net.minecraft.util.ScreenShotHelper;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameType;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
@@ -30,8 +39,12 @@ final class Harness {
   private static final String SCREENSHOT_DIR_PROPERTY = "immersiveenchanting.gameTestDir";
   private static final String DEFAULT_SCREENSHOT_DIR = "build/game-tests";
 
+  private static final WorldSettings SETTINGS =
+      new WorldSettings(1L, GameType.SURVIVAL, false, false, WorldType.FLAT);
+
   private final AtomicInteger ticks = new AtomicInteger();
   private volatile UUID playerId;
+  private volatile String worldName;
 
   /** Called from the client END tick. */
   void onClientTick() {
@@ -100,15 +113,34 @@ final class Harness {
   // World setup.
 
   void launchWorld(String name) throws Exception {
+    worldName = name;
     onClient(
         () -> {
           Minecraft mc = Minecraft.getMinecraft();
           deleteRecursively(new File(mc.gameDir, "saves/" + name));
-          WorldSettings settings =
-              new WorldSettings(1L, GameType.SURVIVAL, false, false, WorldType.FLAT);
-          mc.launchIntegratedServer(name, name, settings);
+          mc.launchIntegratedServer(name, name, SETTINGS);
           return null;
         });
+  }
+
+  /** Quits to the main menu and opens the same save again. The save is kept. */
+  void reloadWorld() throws Exception {
+    onClient(
+        () -> {
+          Minecraft mc = Minecraft.getMinecraft();
+          mc.world.sendQuittingDisconnectingPacket();
+          mc.loadWorld(null);
+          mc.displayGuiScreen(new GuiMainMenu());
+          return null;
+        });
+    awaitUntil(
+        "the world to unload", false, () -> Minecraft.getMinecraft().world == null, LOAD_TICKS);
+    onClient(
+        () -> {
+          Minecraft.getMinecraft().launchIntegratedServer(worldName, worldName, SETTINGS);
+          return null;
+        });
+    awaitWorld();
   }
 
   void awaitWorld() throws Exception {
@@ -137,6 +169,62 @@ final class Harness {
         () -> {
           Minecraft.getMinecraft().gameSettings.renderDistanceChunks = 2;
           return null;
+        });
+  }
+
+  // Player and blocks, placed and used the way a survival player does.
+
+  /** Moves the player with the console's tp command and waits until the client has the spot. */
+  void teleport(double x, double y, double z, float yaw, float pitch) throws Exception {
+    String name = clientPlayerName();
+    runServerCommand(
+        String.format(Locale.ROOT, "tp %s %.2f %.2f %.2f %.1f %.1f", name, x, y, z, yaw, pitch));
+    awaitUntil(
+        "the player to arrive",
+        false,
+        () -> Minecraft.getMinecraft().player.getDistanceSq(x, y, z) < 0.25,
+        200);
+  }
+
+  /** Sets a block on the server and waits until the client shows the same state. */
+  void placeBlock(BlockPos pos, IBlockState state) throws Exception {
+    onServer(
+        () -> {
+          world().setBlockState(pos, state);
+          return null;
+        });
+    awaitUntil(
+        "the block to reach the client",
+        false,
+        () -> state.equals(Minecraft.getMinecraft().world.getBlockState(pos)),
+        200);
+  }
+
+  /** Puts the stack in the server player's main hand and waits until the client has it. */
+  void holdOnServer(ItemStack stack) throws Exception {
+    onServer(
+        () -> {
+          serverPlayer().setHeldItem(EnumHand.MAIN_HAND, stack.copy());
+          return null;
+        });
+    awaitUntil(
+        "the held item to reach the client",
+        false,
+        () ->
+            ItemStack.areItemStacksEqual(
+                Minecraft.getMinecraft().player.getHeldItemMainhand(), stack),
+        200);
+  }
+
+  /** Right-clicks a block face with the main hand, at a point relative to the block. */
+  EnumActionResult rightClick(BlockPos pos, EnumFacing face, double hitX, double hitY, double hitZ)
+      throws Exception {
+    return onClient(
+        () -> {
+          Minecraft mc = Minecraft.getMinecraft();
+          Vec3d hit = new Vec3d(pos.getX() + hitX, pos.getY() + hitY, pos.getZ() + hitZ);
+          return mc.playerController.processRightClickBlock(
+              mc.player, mc.world, pos, face, hit, EnumHand.MAIN_HAND);
         });
   }
 
@@ -178,7 +266,7 @@ final class Harness {
 
   // Helpers.
 
-  private static WorldServer world() {
+  static WorldServer world() {
     return Minecraft.getMinecraft().getIntegratedServer().getWorld(0);
   }
 

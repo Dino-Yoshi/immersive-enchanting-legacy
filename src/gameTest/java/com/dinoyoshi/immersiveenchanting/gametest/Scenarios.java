@@ -1,6 +1,9 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
+import com.dinoyoshi.immersiveenchanting.block.ChiseledBookshelfBlock;
+import com.dinoyoshi.immersiveenchanting.block.ModBlocks;
+import com.dinoyoshi.immersiveenchanting.block.entity.ChiseledBookshelfBlockEntity;
 import com.dinoyoshi.immersiveenchanting.config.ClientConfig;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.Cost;
@@ -11,13 +14,27 @@ import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import net.minecraft.block.BlockHorizontal;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.util.ITooltipFlag;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Enchantments;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.NonNullList;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.GameType;
+import net.minecraft.world.World;
+import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.fml.common.Loader;
 
 /** The scenario list. */
@@ -34,7 +51,260 @@ final class Scenarios {
     return Arrays.asList(
         new Scenario("smoke", Scenarios::smoke),
         new Scenario("ancient-book-tooltip", Scenarios::ancientBookTooltip),
-        new Scenario("cost-override", Scenarios::costOverride));
+        new Scenario("cost-override", Scenarios::costOverride),
+        new Scenario("shelf-insert-remove", Scenarios::shelfInsertRemove),
+        new Scenario("shelf-break-drops", Scenarios::shelfBreakDrops),
+        new Scenario("shelf-persists", Scenarios::shelfPersists),
+        new Scenario("shelf-enchant-power", Scenarios::shelfEnchantPower));
+  }
+
+  /** Books go in and come out by the slot the player aims at, and the shelf shows them. */
+  private static String shelfInsertRemove(Harness h) throws Exception {
+    BlockPos shelf = new BlockPos(0, 4, -10);
+    placeShelf(h, shelf);
+
+    h.holdOnServer(new ItemStack(ModItems.ANCIENT_BOOK, 2));
+    h.check(useSlot(h, shelf, 0) == EnumActionResult.SUCCESS, "the shelf refused an Ancient Book");
+    awaitHeldCount(h, 1);
+    checkContents(h, shelf, "A.....");
+
+    h.holdOnServer(new ItemStack(Items.BOOK, 2));
+    h.check(useSlot(h, shelf, 4) == EnumActionResult.SUCCESS, "the shelf refused a book");
+    awaitHeldCount(h, 1);
+    checkContents(h, shelf, "A...B.");
+    h.screenshot("shelf-inserted");
+
+    h.holdOnServer(ItemStack.EMPTY);
+    h.check(useSlot(h, shelf, 0) == EnumActionResult.SUCCESS, "the shelf kept its book");
+    h.awaitUntil(
+        "the empty hand to get the Ancient Book",
+        true,
+        () -> isAncientBook(h.serverPlayer().getHeldItemMainhand()),
+        200);
+    h.check(
+        heldOnServer(h).getCount() == 1,
+        "the empty hand did not get one Ancient Book, got " + heldOnServer(h));
+    checkContents(h, shelf, "....B.");
+    h.awaitUntil(
+        "the Ancient Book to reach the client",
+        false,
+        () ->
+            Minecraft.getMinecraft().player.getHeldItemMainhand().getItem()
+                == ModItems.ANCIENT_BOOK,
+        200);
+    h.check(!clientSlotOccupied(h, shelf, 0), "slot 0 still looks full on the client");
+    h.check(clientSlotOccupied(h, shelf, 4), "slot 4 does not look full on the client");
+    h.screenshot("shelf-filled");
+    return "books go in and come out by the slot aimed at, on server and client";
+  }
+
+  /** Breaking a shelf drops both of its books and no shelf item. */
+  private static String shelfBreakDrops(Harness h) throws Exception {
+    BlockPos shelf = new BlockPos(0, 4, -20);
+    placeShelf(h, shelf);
+    h.holdOnServer(new ItemStack(ModItems.ANCIENT_BOOK, 1));
+    h.check(useSlot(h, shelf, 0) == EnumActionResult.SUCCESS, "the shelf refused an Ancient Book");
+    awaitHeldCount(h, 0);
+    h.holdOnServer(new ItemStack(Items.BOOK, 1));
+    h.check(useSlot(h, shelf, 1) == EnumActionResult.SUCCESS, "the shelf refused a book");
+    awaitHeldCount(h, 0);
+    checkContents(h, shelf, "AB....");
+
+    boolean broken = h.onServer(() -> h.serverPlayer().interactionManager.tryHarvestBlock(shelf));
+    h.check(broken, "the survival player could not break the shelf");
+    h.check(
+        h.onServer(() -> Harness.world().getBlockState(shelf).getBlock() == Blocks.AIR),
+        "the shelf is still there after it was broken");
+
+    List<ItemStack> dropped = h.onServer(() -> droppedAround(shelf));
+    h.check(containsItem(dropped, ModItems.ANCIENT_BOOK), "no Ancient Book dropped: " + dropped);
+    h.check(containsItem(dropped, Items.BOOK), "no book dropped: " + dropped);
+    h.check(
+        !containsItem(dropped, ModItems.CHISELED_BOOKSHELF),
+        "the shelf dropped itself without silk touch: " + dropped);
+    h.check(dropped.size() == 2, "unexpected drops: " + dropped);
+    h.onServer(
+        () -> {
+          for (EntityItem item :
+              Harness.world()
+                  .getEntitiesWithinAABB(EntityItem.class, new AxisAlignedBB(shelf).grow(3))) {
+            item.setDead();
+          }
+          return null;
+        });
+
+    BlockPos silkShelf = shelf.east(3);
+    placeShelf(h, silkShelf);
+    h.holdOnServer(new ItemStack(Items.BOOK, 1));
+    h.check(useSlot(h, silkShelf, 0) == EnumActionResult.SUCCESS, "the shelf refused a book");
+    awaitHeldCount(h, 0);
+    ItemStack silkAxe = new ItemStack(Items.DIAMOND_AXE);
+    silkAxe.addEnchantment(Enchantments.SILK_TOUCH, 1);
+    h.holdOnServer(silkAxe);
+    h.check(
+        h.onServer(() -> h.serverPlayer().interactionManager.tryHarvestBlock(silkShelf)),
+        "the survival player could not break the shelf with silk touch");
+    List<ItemStack> silkDrops = h.onServer(() -> droppedAround(silkShelf));
+    h.check(
+        containsItem(silkDrops, ModItems.CHISELED_BOOKSHELF),
+        "the shelf did not drop itself with silk touch: " + silkDrops);
+    h.check(containsItem(silkDrops, Items.BOOK), "the book did not drop: " + silkDrops);
+    h.check(silkDrops.size() == 2, "unexpected silk touch drops: " + silkDrops);
+    return "both books drop and the shelf does not, and silk touch drops the shelf too";
+  }
+
+  /** Books stay in their slots after the world is saved, quit and opened again. */
+  private static String shelfPersists(Harness h) throws Exception {
+    BlockPos shelf = new BlockPos(0, 4, -30);
+    placeShelf(h, shelf);
+    h.holdOnServer(new ItemStack(ModItems.ANCIENT_BOOK, 1));
+    h.check(useSlot(h, shelf, 2) == EnumActionResult.SUCCESS, "the shelf refused an Ancient Book");
+    awaitHeldCount(h, 0);
+    h.holdOnServer(new ItemStack(Items.BOOK, 1));
+    h.check(useSlot(h, shelf, 5) == EnumActionResult.SUCCESS, "the shelf refused a book");
+    awaitHeldCount(h, 0);
+    checkContents(h, shelf, "..A..B");
+
+    h.reloadWorld();
+    checkContents(h, shelf, "..A..B");
+    return "books are still in slots 2 and 5 after a reload, on server and client";
+  }
+
+  /** An empty shelf gives no enchant power to a table, a shelf with a book gives one. */
+  private static String shelfEnchantPower(Harness h) throws Exception {
+    BlockPos table = new BlockPos(0, 4, -40);
+    BlockPos shelf = new BlockPos(0, 4, -38);
+    h.teleport(0.5, 4, -35.5, 180F, 0F);
+    h.placeBlock(table, Blocks.ENCHANTING_TABLE.getDefaultState());
+    h.placeBlock(shelf, shelfState());
+    h.check(enchantPower(h, shelf) == 0F, "an empty shelf gives enchant power");
+
+    h.holdOnServer(new ItemStack(ModItems.ANCIENT_BOOK, 1));
+    h.check(useSlot(h, shelf, 0) == EnumActionResult.SUCCESS, "the shelf refused an Ancient Book");
+    h.awaitUntil(
+        "the shelf to give enchant power on the server",
+        true,
+        () -> ForgeHooks.getEnchantPower(Harness.world(), shelf) == 1F,
+        200);
+    h.awaitUntil(
+        "the book to reach the client",
+        false,
+        () -> ForgeHooks.getEnchantPower(Minecraft.getMinecraft().world, shelf) == 1F,
+        200);
+    return "enchant power is 0 when empty and 1 with a book, on server and client";
+  }
+
+  private static IBlockState shelfState() {
+    return ModBlocks.CHISELED_BOOKSHELF
+        .getDefaultState()
+        .withProperty(BlockHorizontal.FACING, EnumFacing.SOUTH);
+  }
+
+  /** Puts the player south of the shelf, looking north at it, and places the shelf. */
+  private static void placeShelf(Harness h, BlockPos shelf) throws Exception {
+    h.teleport(shelf.getX() + 0.5, shelf.getY(), shelf.getZ() + 3.5, 180F, 20F);
+    h.placeBlock(shelf, shelfState());
+  }
+
+  /** Right-clicks a slot of a shelf facing south, aiming at the middle of the slot's cell. */
+  private static EnumActionResult useSlot(Harness h, BlockPos shelf, int slot) throws Exception {
+    double hitX = (slot % 3 + 0.5) / 3.0;
+    double hitY = slot < 3 ? 0.75 : 0.25;
+    return h.rightClick(shelf, EnumFacing.SOUTH, hitX, hitY, 1.0);
+  }
+
+  private static ItemStack heldOnServer(Harness h) throws Exception {
+    return h.onServer(() -> h.serverPlayer().getHeldItemMainhand().copy());
+  }
+
+  private static float enchantPower(Harness h, BlockPos pos) throws Exception {
+    return h.onServer(() -> ForgeHooks.getEnchantPower(Harness.world(), pos));
+  }
+
+  private static boolean clientSlotOccupied(Harness h, BlockPos shelf, int slot) throws Exception {
+    return h.onClient(
+        () -> {
+          WorldClient world = Minecraft.getMinecraft().world;
+          Boolean occupied =
+              world
+                  .getBlockState(shelf)
+                  .getActualState(world, shelf)
+                  .getValue(ChiseledBookshelfBlock.slotOccupied(slot));
+          return occupied;
+        });
+  }
+
+  /** Waits until the server has applied the last click, so the held stack is final. */
+  private static void awaitHeldCount(Harness h, int count) throws Exception {
+    h.awaitUntil(
+        "the hand to hold " + count,
+        true,
+        () -> h.serverPlayer().getHeldItemMainhand().getCount() == count,
+        200);
+  }
+
+  private static boolean isAncientBook(ItemStack stack) {
+    return stack.getItem() == ModItems.ANCIENT_BOOK;
+  }
+
+  /** Waits until the server shows the expected slots, then until the client does too. */
+  private static void checkContents(Harness h, BlockPos shelf, String expected) throws Exception {
+    h.awaitUntil(
+        "the server to show " + expected,
+        true,
+        () -> expected.equals(contents(Harness.world(), shelf)),
+        200);
+    h.awaitUntil(
+        "the client to show " + expected,
+        false,
+        () -> expected.equals(contents(Minecraft.getMinecraft().world, shelf)),
+        200);
+  }
+
+  /** One symbol per slot: '.' empty, 'A' Ancient Book, 'B' book, '?' anything else. */
+  private static String contents(World world, BlockPos shelf) {
+    TileEntity tile = world.getTileEntity(shelf);
+    StringBuilder symbols = new StringBuilder();
+    for (int slot = 0; slot < ChiseledBookshelfBlockEntity.SLOTS; slot++) {
+      ItemStack stack =
+          tile instanceof ChiseledBookshelfBlockEntity
+              ? ((ChiseledBookshelfBlockEntity) tile).getStack(slot)
+              : ItemStack.EMPTY;
+      symbols.append(symbol(stack));
+    }
+    return symbols.toString();
+  }
+
+  private static char symbol(ItemStack stack) {
+    if (stack.isEmpty()) {
+      return '.';
+    }
+    if (stack.getItem() == ModItems.ANCIENT_BOOK) {
+      return 'A';
+    }
+    if (stack.getItem() == Items.BOOK) {
+      return 'B';
+    }
+    return '?';
+  }
+
+  private static List<ItemStack> droppedAround(BlockPos shelf) {
+    List<ItemStack> stacks = new ArrayList<>();
+    for (EntityItem item :
+        Harness.world()
+            .getEntitiesWithinAABB(EntityItem.class, new AxisAlignedBB(shelf).grow(2.0))) {
+      stacks.add(item.getItem().copy());
+    }
+    return stacks;
+  }
+
+  private static boolean containsItem(List<ItemStack> stacks, net.minecraft.item.Item item) {
+    for (ItemStack stack : stacks) {
+      if (stack.getItem() == item) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** The world loads, the player is in survival, and the mod is present. */
