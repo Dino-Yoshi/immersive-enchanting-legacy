@@ -206,6 +206,7 @@ public final class EnchantingTableScreen extends GuiContainer {
   @Override
   public void mouseReleased(int mouseX, int mouseY, int button) {
     bookTab.onMouseRelease();
+    tooltipManager.resetHold();
     if (camera != null) {
       camera.onMouseRelease();
     }

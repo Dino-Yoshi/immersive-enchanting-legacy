@@ -48,7 +48,8 @@ final class EnchantScenarios {
         new Scenario("enchant-sharpness-2", EnchantScenarios::sharpnessTwo),
         new Scenario("enchant-unaffordable", EnchantScenarios::unaffordable),
         new Scenario("enchant-plain-book", EnchantScenarios::plainBook),
-        new Scenario("enchant-creative", EnchantScenarios::creative));
+        new Scenario("enchant-creative", EnchantScenarios::creative),
+        new Scenario("enchant-enchanted-book", EnchantScenarios::enchantedBook));
   }
 
   /** Sharpness I costs one cactus and one lapis, and the experience stays at level 10. */
@@ -184,6 +185,50 @@ final class EnchantScenarios {
     return "a plain book becomes an enchanted book with Sharpness I, for 1 cactus and 1 lapis";
   }
 
+  /**
+   * An enchanted book storing Sharpness I shows its other branches and Sharpness II as the next
+   * node, and takes Sharpness II for 1 flint and 2 lapis, staying an enchanted book.
+   */
+  private static String enchantedBook(Harness h) throws Exception {
+    BlockPos table = setUp(h, 580);
+    RemovalScenarios.giveEnchanted(
+        h,
+        "minecraft:enchanted_book",
+        "{StoredEnchantments:[{id:16s,lvl:1s}]}",
+        Items.ENCHANTED_BOOK,
+        Enchantments.SHARPNESS,
+        1);
+    give(h, "minecraft:flint", Items.FLINT, 0, 1);
+    EnchantingScenarios.openTable(h, table);
+    load(h, Items.ENCHANTED_BOOK, 0, EnchantScenarios::tool);
+    loadLapis(h);
+    load(h, Items.FLINT, 0, EnchantScenarios::cost);
+    awaitClientNode(h, SHARPNESS, 2);
+    h.check(h.onClient(() -> hasBranch(UNBREAKING)), "the book has no unbreaking branch");
+    String next = h.onClient(() -> findNode(screen(), SHARPNESS, 2).getState().name());
+    h.check("UNOBTAINED".equals(next), "sharpness II is " + next + ", not the next node");
+
+    clickNode(h, SHARPNESS, 2);
+    awaitServerEnchant(h, Enchantments.SHARPNESS, 2);
+    h.check(
+        h.onServer(() -> serverMenu(h).getToolSlot().getStack().getItem() == Items.ENCHANTED_BOOK),
+        "the tool stopped being an enchanted book");
+    h.check(costCount(h) == 0, "flint is " + costCount(h) + ", not 0");
+    h.check(fuelCount(h) == 8, "lapis is " + fuelCount(h) + ", not 8");
+    h.check(experience(h) == XP_LEVELS, "experience is " + experience(h) + ", not 10");
+    EnchantingScenarios.closeScreen(h);
+    return "an enchanted book storing Sharpness I takes Sharpness II for 1 flint and 2 lapis";
+  }
+
+  private static boolean hasBranch(String branch) {
+    for (Node node : screen().enchantingTab().branchManager().getAllNodes()) {
+      if (node.branchId().equals(branch)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Creative players enchant for free: nothing is consumed and the experience stays. */
   private static String creative(Harness h) throws Exception {
     BlockPos table = setUp(h, 340);
@@ -212,7 +257,7 @@ final class EnchantScenarios {
   // Setup.
 
   /** Places the table and two shelves as the reference does, then gives lapis and cactus and XP. */
-  private static BlockPos setUp(Harness h, int x) throws Exception {
+  static BlockPos setUp(Harness h, int x) throws Exception {
     BlockPos table = new BlockPos(x, 4, 0);
     BlockPos shelf = new BlockPos(x + 2, 4, 0);
     BlockPos empty = new BlockPos(x, 4, -2);
@@ -343,7 +388,7 @@ final class EnchantScenarios {
   /**
    * Drags the canvas so the node's centre is in the middle of the viewport, if it is not in view.
    */
-  private static void panToNode(EnchantingTableScreen screen, Node node) {
+  static void panToNode(EnchantingTableScreen screen, Node node) {
     CanvasCamera camera = screen.camera();
     Canvas.Vector at =
         screen
@@ -359,7 +404,7 @@ final class EnchantScenarios {
     camera.onMouseRelease();
   }
 
-  private static Node findNode(EnchantingTableScreen screen, String branch, int position) {
+  static Node findNode(EnchantingTableScreen screen, String branch, int position) {
     for (Node node : screen.enchantingTab().branchManager().getAllNodes()) {
       if (node.branchId().equals(branch) && node.getPosition() == position - 1) {
         return node;
@@ -370,7 +415,31 @@ final class EnchantScenarios {
 
   // Observation.
 
+  /** Waits until the table offers both reference enchantments, then lets the branches settle. */
+  static void awaitOffer(Harness h) throws Exception {
+    h.awaitUntil(
+        "the table to offer sharpness and unbreaking",
+        false,
+        () -> {
+          EnchantingTableMenu menu = clientMenu();
+          if (menu == null) {
+            return false;
+          }
+          List<String> offered = menu.getAvailableEnchantments();
+          return offered.size() == 2 && offered.contains(SHARPNESS) && offered.contains(UNBREAKING);
+        },
+        200);
+    h.awaitTicks(SETTLE_TICKS);
+  }
+
+  /** Waits for the reference offer, then for the node. */
   static void awaitClientNode(Harness h, String branch, int position) throws Exception {
+    awaitOffer(h);
+    awaitNode(h, branch, position);
+  }
+
+  /** Waits for a node that does not depend on the shelves, such as replicate. */
+  static void awaitNode(Harness h, String branch, int position) throws Exception {
     h.awaitUntil(
         "the " + branch + " node at level " + position,
         false,
@@ -405,8 +474,7 @@ final class EnchantScenarios {
     h.awaitTicks(SETTLE_TICKS);
   }
 
-  private static void awaitServerEnchant(Harness h, Enchantment enchantment, int level)
-      throws Exception {
+  static void awaitServerEnchant(Harness h, Enchantment enchantment, int level) throws Exception {
     h.awaitUntil(
         "the sword to have " + enchantment.getRegistryName() + " " + level,
         true,
@@ -423,15 +491,15 @@ final class EnchantScenarios {
                 serverMenu(h).getToolSlot().getStack(), enchantment));
   }
 
-  private static int fuelCount(Harness h) throws Exception {
+  static int fuelCount(Harness h) throws Exception {
     return h.onServer(() -> serverMenu(h).getFuelSlot().getStack().getCount());
   }
 
-  private static int costCount(Harness h) throws Exception {
+  static int costCount(Harness h) throws Exception {
     return h.onServer(() -> serverMenu(h).getCostSlot().getStack().getCount());
   }
 
-  private static int experience(Harness h) throws Exception {
+  static int experience(Harness h) throws Exception {
     return h.onServer(() -> h.serverPlayer().experienceLevel);
   }
 
@@ -445,18 +513,18 @@ final class EnchantScenarios {
     return total;
   }
 
-  private static EnchantingTableScreen screen() {
+  static EnchantingTableScreen screen() {
     return Minecraft.getMinecraft().currentScreen instanceof EnchantingTableScreen
         ? (EnchantingTableScreen) Minecraft.getMinecraft().currentScreen
         : null;
   }
 
-  private static EnchantingTableMenu clientMenu() {
+  static EnchantingTableMenu clientMenu() {
     Container container = Minecraft.getMinecraft().player.openContainer;
     return container instanceof EnchantingTableMenu ? (EnchantingTableMenu) container : null;
   }
 
-  private static EnchantingTableMenu serverMenu(Harness h) {
+  static EnchantingTableMenu serverMenu(Harness h) {
     return (EnchantingTableMenu) h.serverPlayer().openContainer;
   }
 

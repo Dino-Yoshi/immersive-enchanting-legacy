@@ -45,10 +45,25 @@ final class Harness {
   private final AtomicInteger ticks = new AtomicInteger();
   private volatile UUID playerId;
   private volatile String worldName;
+  private volatile int[] pointer;
 
   /** Called from the client END tick. */
   void onClientTick() {
     ticks.incrementAndGet();
+  }
+
+  /** Holds the pointer at a screen position for every frame, as a player's held mouse does. */
+  void pointAt(int x, int y) {
+    pointer = new int[] {x, y};
+  }
+
+  void releasePointer() {
+    pointer = null;
+  }
+
+  /** The held pointer position, or null when the real mouse is used. */
+  int[] pointer() {
+    return pointer;
   }
 
   void check(boolean ok, String message) {

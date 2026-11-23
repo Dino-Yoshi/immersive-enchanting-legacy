@@ -16,6 +16,8 @@ public final class ReplicateNodeData {
 
   public static NodeData<ReplicateNodeData> create() {
     return new NodeData<>(
-        TYPE, new ReplicateNodeData(), data -> ModPackets.sendToServer(new ReplicatePacket()));
+        TYPE,
+        new ReplicateNodeData(),
+        (data, node) -> ModPackets.sendToServer(new ReplicatePacket()));
   }
 }

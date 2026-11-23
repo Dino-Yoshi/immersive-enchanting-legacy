@@ -67,8 +67,12 @@ public class NodeTooltip {
 
     if (isOver(mouseX, mouseY, left, top, hoverWidth, hoverHeight)) {
       screen.tooltipManager().requestTooltip(node, 0);
+      if (screen.tooltipManager().isHoldingTooltip()) {
+        screen.tooltipManager().updateHold();
+      }
     } else {
       screen.tooltipManager().unlockTooltip();
+      screen.tooltipManager().resetHold();
     }
   }
 

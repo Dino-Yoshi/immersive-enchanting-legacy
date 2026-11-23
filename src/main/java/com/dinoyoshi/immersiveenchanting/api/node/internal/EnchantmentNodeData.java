@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting.api.node.internal;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.api.node.NodeData;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeState;
 import com.dinoyoshi.immersiveenchanting.networking.EnchantPacket;
 import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
 import net.minecraft.util.ResourceLocation;
@@ -20,12 +21,21 @@ public final class EnchantmentNodeData {
     this.level = level;
   }
 
-  /** A click asks the server to enchant the item; the server decides whether it is allowed. */
+  /**
+   * A click on an obtained node that can be removed starts the hold to remove. Any other click asks
+   * the server to enchant the item; the server decides whether it is allowed.
+   */
   public static NodeData<EnchantmentNodeData> create(String enchantmentId, int level) {
     return new NodeData<>(
         TYPE,
         new EnchantmentNodeData(enchantmentId, level),
-        data -> ModPackets.sendToServer(new EnchantPacket(data.enchantmentId(), data.level())));
+        (data, node) -> {
+          if (node.isState(NodeState.OBTAINED) && node.canRemove()) {
+            node.canvas().screen().tooltipManager().startHold(node);
+          } else {
+            ModPackets.sendToServer(new EnchantPacket(data.enchantmentId(), data.level()));
+          }
+        });
   }
 
   public String enchantmentId() {

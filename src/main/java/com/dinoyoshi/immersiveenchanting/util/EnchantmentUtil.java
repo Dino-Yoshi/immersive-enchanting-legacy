@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.util;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
@@ -68,15 +69,48 @@ public final class EnchantmentUtil {
     return EnchantmentHelper.getEnchantmentLevel(enchantment, stack);
   }
 
-  /** Puts the enchantment at the level on the stack, replacing any level it already has. */
-  public static void addEnchantment(ItemStack stack, Enchantment enchantment, int level) {
-    if (stack.getItem() == Items.ENCHANTED_BOOK) {
-      ItemEnchantedBook.addEnchantment(stack, new EnchantmentData(enchantment, level));
+  /**
+   * The enchantments on the stack with their levels: an enchanted book's stored ones, or the
+   * item's.
+   */
+  public static Map<Enchantment, Integer> getEnchantments(ItemStack stack) {
+    if (stack.getItem() != Items.ENCHANTED_BOOK) {
+      return EnchantmentHelper.getEnchantments(stack);
+    }
+    Map<Enchantment, Integer> enchantments = new LinkedHashMap<>();
+    NBTTagList stored = ItemEnchantedBook.getEnchantments(stack);
+    for (int i = 0; i < stored.tagCount(); i++) {
+      NBTTagCompound entry = stored.getCompoundTagAt(i);
+      Enchantment enchantment = Enchantment.getEnchantmentByID(entry.getShort("id"));
+      if (enchantment != null) {
+        enchantments.put(enchantment, (int) entry.getShort("lvl"));
+      }
+    }
+    return enchantments;
+  }
+
+  /**
+   * Replaces every enchantment on the stack with the given ones, in the same place they are read.
+   */
+  public static void setEnchantments(ItemStack stack, Map<Enchantment, Integer> enchantments) {
+    if (stack.getItem() != Items.ENCHANTED_BOOK) {
+      EnchantmentHelper.setEnchantments(enchantments, stack);
       return;
     }
-    Map<Enchantment, Integer> enchantments = EnchantmentHelper.getEnchantments(stack);
+    if (stack.hasTagCompound()) {
+      stack.getTagCompound().removeTag(STORED_ENCHANTMENTS);
+    }
+    for (Map.Entry<Enchantment, Integer> entry : enchantments.entrySet()) {
+      ItemEnchantedBook.addEnchantment(
+          stack, new EnchantmentData(entry.getKey(), entry.getValue()));
+    }
+  }
+
+  /** Puts the enchantment at the level on the stack, replacing any level it already has. */
+  public static void addEnchantment(ItemStack stack, Enchantment enchantment, int level) {
+    Map<Enchantment, Integer> enchantments = getEnchantments(stack);
     enchantments.put(enchantment, level);
-    EnchantmentHelper.setEnchantments(enchantments, stack);
+    setEnchantments(stack, enchantments);
   }
 
   /**

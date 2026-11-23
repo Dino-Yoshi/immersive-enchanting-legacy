@@ -9,6 +9,7 @@ import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.gui.canvas.Canvas;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentTextureHelper;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -88,7 +89,7 @@ public final class BranchFactory {
         registry.isRegistered(id)
             ? registry.get(id).levelCosts().maxLevel()
             : enchantment.getMaxLevel();
-    int equipped = EnchantmentHelper.getEnchantmentLevel(enchantment, stack);
+    int equipped = EnchantmentUtil.getEnchantmentLevel(stack, enchantment);
     boolean isAvailable = available.contains(id);
 
     List<NodeTemplate> nodes = new ArrayList<>();
@@ -108,7 +109,7 @@ public final class BranchFactory {
   /** Every enchantment that applies to the stack and does not clash with its others. */
   private static List<Enchantment> applicableEnchantments(ItemStack stack) {
     List<Enchantment> result = new ArrayList<>();
-    if (stack.getItem() == Items.BOOK) {
+    if (stack.getItem() == Items.BOOK || stack.getItem() == Items.ENCHANTED_BOOK) {
       for (Enchantment enchantment : inRegistryOrder()) {
         result.add(enchantment);
       }
