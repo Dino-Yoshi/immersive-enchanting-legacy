@@ -49,7 +49,8 @@ final class EnchantScenarios {
         new Scenario("enchant-unaffordable", EnchantScenarios::unaffordable),
         new Scenario("enchant-plain-book", EnchantScenarios::plainBook),
         new Scenario("enchant-creative", EnchantScenarios::creative),
-        new Scenario("enchant-enchanted-book", EnchantScenarios::enchantedBook));
+        new Scenario("enchant-enchanted-book", EnchantScenarios::enchantedBook),
+        new Scenario("enchant-top-level", EnchantScenarios::topLevel));
   }
 
   /** Sharpness I costs one cactus and one lapis, and the experience stays at level 10. */
@@ -144,6 +145,65 @@ final class EnchantScenarios {
     h.check(experience(h) == XP_LEVELS, "experience is " + experience(h) + ", not 10");
     EnchantingScenarios.closeScreen(h);
     return "Sharpness II took 1 flint and 2 lapis, and skipping to IV was refused";
+  }
+
+  /**
+   * Sharpness climbs from I to V on its default costs. Each level plays the table's sound, and only
+   * the last one plays the beacon sound.
+   */
+  private static String topLevel(Harness h) throws Exception {
+    BlockPos table = setUp(h, 2200);
+    give(h, "minecraft:diamond_sword", Items.DIAMOND_SWORD, 0, 1);
+    give(h, "minecraft:dye", Items.DYE, 4, 54);
+    EnchantingScenarios.openTable(h, table);
+    load(h, Items.DIAMOND_SWORD, 0, EnchantScenarios::tool);
+    loadLapis(h);
+
+    Item[] costs = {CACTUS, Items.FLINT, Items.PRISMARINE_SHARD, Items.QUARTZ, Items.DIAMOND};
+    String[] ids = {
+      "minecraft:cactus",
+      "minecraft:flint",
+      "minecraft:prismarine_shard",
+      "minecraft:quartz",
+      "minecraft:diamond"
+    };
+    for (int level = 1; level <= 5; level++) {
+      Item item = costs[level - 1];
+      if (h.onServer(() -> !serverMenu(h).getCostSlot().getStack().isEmpty())) {
+        clearToPlayer(h, EnchantScenarios::cost);
+      }
+      if (item != CACTUS) {
+        give(h, ids[level - 1], item, 0, 1);
+      }
+      load(h, item, 0, EnchantScenarios::cost);
+      if (level == 1) {
+        awaitClientNode(h, SHARPNESS, 1);
+      } else {
+        awaitClientEnchant(h, Enchantments.SHARPNESS, level - 1);
+      }
+      SoundRecorder.clear();
+      clickNode(h, SHARPNESS, level);
+      awaitServerEnchant(h, Enchantments.SHARPNESS, level);
+      h.awaitTicks(10);
+
+      boolean beacon = false;
+      boolean tableSound = false;
+      for (SoundRecorder.Played played : SoundRecorder.heard()) {
+        beacon |= played.name.equals("immersiveenchanting:block.beacon.power_select");
+        tableSound |= played.name.equals("minecraft:block.enchantment_table.use");
+      }
+      if (level < 5) {
+        h.check(tableSound && !beacon, "level " + level + " played the wrong sound");
+      } else {
+        h.check(beacon && !tableSound, "the top level did not play only the beacon sound");
+      }
+    }
+    h.check(
+        enchantLevel(h, Enchantments.SHARPNESS) == 5,
+        "sharpness is " + enchantLevel(h, Enchantments.SHARPNESS) + ", not V");
+    EnchantingScenarios.closeScreen(h);
+    return "Sharpness I to V on the default costs, the table sound for each level and the beacon"
+        + " sound only for V";
   }
 
   /** With no cactus in the cost slot, Sharpness I is refused and nothing is consumed. */

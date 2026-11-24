@@ -1,7 +1,10 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.PositionedSound;
 import net.minecraftforge.client.event.sound.PlaySoundEvent;
@@ -14,15 +17,27 @@ final class SoundRecorder {
   private static final String MODID = "immersiveenchanting";
   private static final List<Played> HEARD = new ArrayList<>();
 
+  /** Vanilla sounds the mod plays at the table, which the playthrough scenarios check. */
+  private static final Set<String> VANILLA =
+      new HashSet<>(
+          Arrays.asList(
+              "minecraft:block.enchantment_table.use",
+              "minecraft:block.enderchest.open",
+              "minecraft:entity.firework.large_blast",
+              "minecraft:entity.evocation_illager.cast_spell",
+              "minecraft:entity.evocation_illager.prepare_summon"));
+
   /**
-   * Records the mod's sounds with the volume and pitch they are asked for. The event fires before
-   * the game resolves the sound file, so the record's own fields are read.
+   * Records the mod's sounds and the vanilla ones it plays at the table, with the volume and pitch
+   * they are asked for. The event fires before the game resolves the sound file, so the record's
+   * own fields are read.
    */
   @SubscribeEvent
   public void onPlaySound(PlaySoundEvent event) {
     ISound sound = event.getSound();
     String name = sound.getSoundLocation().toString();
-    if (!name.startsWith(MODID + ":") || !(sound instanceof PositionedSound)) {
+    if (!(name.startsWith(MODID + ":") || VANILLA.contains(name))
+        || !(sound instanceof PositionedSound)) {
       return;
     }
     PositionedSound record = (PositionedSound) sound;

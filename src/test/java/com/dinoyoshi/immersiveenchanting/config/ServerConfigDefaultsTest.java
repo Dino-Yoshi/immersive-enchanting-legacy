@@ -1,0 +1,34 @@
+package com.dinoyoshi.immersiveenchanting.config;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class ServerConfigDefaultsTest {
+
+  @Test
+  void searchesTwoThreeTwoBlocksAroundTheTable() {
+    ServerConfig.Bookshelves bookshelves = new ServerConfig.Bookshelves();
+
+    assertEquals(2, bookshelves.bookshelfSearchX);
+    assertEquals(3, bookshelves.bookshelfSearchY);
+    assertEquals(2, bookshelves.bookshelfSearchZ);
+  }
+
+  @Test
+  void allowsRemovalAndObfuscatesLockedEnchantmentsByDefault() {
+    ServerConfig.EnchantingTable table = new ServerConfig.EnchantingTable();
+
+    assertTrue(table.allowEnchantmentRemoval);
+    assertTrue(table.obfuscateLockedEnchantments);
+  }
+
+  @Test
+  void requiresAncientBooksByDefault() {
+    ServerConfig.EnchantingTable table = new ServerConfig.EnchantingTable();
+
+    assertFalse(table.disableAncientBookRequirement);
+  }
+}

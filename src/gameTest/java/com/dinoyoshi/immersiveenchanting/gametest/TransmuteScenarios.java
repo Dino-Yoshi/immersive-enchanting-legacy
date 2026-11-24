@@ -72,6 +72,7 @@ final class TransmuteScenarios {
         "the transmute description is " + shown.lines);
     NodeScenarios.screenshotWithHover(h, "transmute-node", shown.mouseX, shown.mouseY);
 
+    SoundRecorder.clear();
     EnchantScenarios.clickNode(h, TRANSMUTE, 1);
     awaitScreenClosed(h);
     h.awaitUntil(
@@ -79,6 +80,7 @@ final class TransmuteScenarios {
         true,
         () -> droppedEntities(table).size() == 1,
         SETTLE_TICKS * 5);
+    checkTransmuteSounds(h);
 
     List<ItemStack> dropped = h.onServer(() -> droppedStacks(table));
     h.check(dropped.size() == 1, "there are " + dropped.size() + " dropped stacks, not 1");
@@ -110,7 +112,47 @@ final class TransmuteScenarios {
     h.check(tableStack(h, table, TOOL_SLOT).isEmpty(), "the tool slot still holds an item");
     return "transmute drops one book storing "
         + id
-        + ", takes 10 levels and a lapis, shows the action bar and closes the table";
+        + ", takes 10 levels and a lapis, shows the action bar, plays its four sounds and closes"
+        + " the table";
+  }
+
+  /** The four transmute sounds at the volumes and pitches the table asks for. */
+  private static void checkTransmuteSounds(Harness h) throws Exception {
+    String[] names = {
+      "minecraft:block.enderchest.open",
+      "minecraft:entity.firework.large_blast",
+      "minecraft:entity.evocation_illager.cast_spell",
+      "minecraft:entity.evocation_illager.prepare_summon"
+    };
+    float[] volumes = {0.4F, 0.8F, 0.8F, 0.1F};
+    float[] pitches = {1.0F, 0.8F, 1.0F, 1.2F};
+    h.awaitUntil(
+        "the transmute sounds to play",
+        false,
+        () -> {
+          int heard = 0;
+          for (SoundRecorder.Played played : SoundRecorder.heard()) {
+            for (String name : names) {
+              if (played.name.equals(name)) {
+                heard++;
+              }
+            }
+          }
+          return heard >= names.length;
+        },
+        SETTLE_TICKS * 5);
+    for (int i = 0; i < names.length; i++) {
+      SoundRecorder.Played found = null;
+      for (SoundRecorder.Played played : SoundRecorder.heard()) {
+        if (played.name.equals(names[i])) {
+          found = played;
+        }
+      }
+      h.check(found != null, "the transmute did not play " + names[i]);
+      h.check(
+          found.volume == volumes[i] && found.pitch == pitches[i],
+          names[i] + " played at volume " + found.volume + " and pitch " + found.pitch);
+    }
   }
 
   /** A replicated book is in ALERT: the node says so and a direct packet changes nothing. */
