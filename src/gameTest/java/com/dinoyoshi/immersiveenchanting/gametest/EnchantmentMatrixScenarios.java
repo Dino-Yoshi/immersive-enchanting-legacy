@@ -10,6 +10,8 @@ import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.ItemCos
 import com.dinoyoshi.immersiveenchanting.datapack.node_sounds.NodeSound;
 import com.dinoyoshi.immersiveenchanting.datapack.node_sounds.NodeSoundMap;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
+import com.dinoyoshi.immersiveenchanting.networking.EnchantPacket;
+import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.io.File;
 import java.io.IOException;
@@ -119,6 +121,16 @@ final class EnchantmentMatrixScenarios {
       final int index = i;
       scenarios.add(new Scenario("enchant-all-" + GROUPS.get(i).name, h -> enchantGroup(h, index)));
     }
+    List<Map.Entry<String, Item>> tools = new ArrayList<>(TOOLS.entrySet());
+    int per = (tools.size() + 2) / 3;
+    for (int part = 0; part < 3; part++) {
+      final int index = part;
+      final List<Map.Entry<String, Item>> slice =
+          tools.subList(part * per, Math.min(tools.size(), (part + 1) * per));
+      scenarios.add(
+          new Scenario("enchant-other-tools-" + (part + 1), h -> enchantOthers(h, index, slice)));
+    }
+    scenarios.add(new Scenario("enchant-book-direct", EnchantmentMatrixScenarios::bookDirect));
     return scenarios;
   }
 
@@ -389,39 +401,103 @@ final class EnchantmentMatrixScenarios {
 
   // Buying every level.
 
+  /** One enchantment on one tool, at one table. Owners buy every level, the rest only level I. */
+  private static final class Plan {
+    final String toolId;
+    final Item tool;
+    final String id;
+    final int x;
+    final boolean owner;
+
+    Plan(String toolId, Item tool, String id, int x, boolean owner) {
+      this.toolId = toolId;
+      this.tool = tool;
+      this.id = id;
+      this.x = x;
+      this.owner = owner;
+    }
+  }
+
+  /** The index of the first group whose tool takes the enchantment, or -1. */
+  private static int ownerGroup(Enchantment enchantment) {
+    for (int i = 0; i < GROUPS.size(); i++) {
+      if (enchantment.canApply(new ItemStack(GROUPS.get(i).item))) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
   /**
    * Every enabled enchantment this group's tool is the first to take: hovers its node, then buys
    * each level and checks the item, what was consumed and the sound.
    */
   private static String enchantGroup(Harness h, int groupIndex) throws Exception {
     final Group group = GROUPS.get(groupIndex);
-    List<String> owned = new ArrayList<>();
+    List<Plan> plans = new ArrayList<>();
     for (String id : h.onClient(() -> CostRegistry.client().enabledEnchantments())) {
       Enchantment enchantment = Enchantment.REGISTRY.getObject(new ResourceLocation(id));
-      boolean earlier = false;
-      for (int i = 0; i < groupIndex; i++) {
-        earlier |= enchantment.canApply(new ItemStack(GROUPS.get(i).item));
-      }
-      if (!earlier && enchantment.canApply(new ItemStack(group.item))) {
-        owned.add(id);
+      if (ownerGroup(enchantment) == groupIndex) {
+        plans.add(
+            new Plan(
+                group.itemId, group.item, id, 3000 + 500 * groupIndex + 20 * plans.size(), true));
       }
     }
-    h.check(!owned.isEmpty(), "the " + group.name + " group buys no enchantment");
+    h.check(!plans.isEmpty(), "the " + group.name + " group buys no enchantment");
+    return run(h, plans, "on a " + group.name);
+  }
 
+  /**
+   * Every enabled enchantment each of these tools takes, except the ones the tool's group already
+   * bought in full: level I is bought, and the offered branches are checked.
+   */
+  private static String enchantOthers(Harness h, int part, List<Map.Entry<String, Item>> tools)
+      throws Exception {
+    List<Plan> plans = new ArrayList<>();
+    for (Map.Entry<String, Item> tool : tools) {
+      for (String id : h.onClient(() -> CostRegistry.client().enabledEnchantments())) {
+        Enchantment enchantment = Enchantment.REGISTRY.getObject(new ResourceLocation(id));
+        if (!enchantment.canApply(new ItemStack(tool.getValue()))) {
+          continue;
+        }
+        int owner = ownerGroup(enchantment);
+        boolean owned = owner >= 0 && GROUPS.get(owner).itemId.equals(tool.getKey());
+        if (!owned) {
+          plans.add(
+              new Plan(
+                  tool.getKey(),
+                  tool.getValue(),
+                  id,
+                  6000 + 1000 * part + 20 * plans.size(),
+                  false));
+        }
+      }
+    }
+    h.check(!plans.isEmpty(), "these tools buy no extra enchantment");
+    return run(h, plans, "on " + tools.size() + " other tools");
+  }
+
+  /** Runs the plans with the shipped costs and the ancient-book requirement off. */
+  private static String run(Harness h, List<Plan> plans, String where) throws Exception {
     h.onServer(
         () -> {
           ServerConfig.enchantingtable.disableAncientBookRequirement = true;
           return null;
         });
+    CostRegistry savedClient = CostRegistry.client();
+    CostRegistry savedServer = CostRegistry.server();
     List<String> failures = new ArrayList<>();
+    CostRegistry shipped = shippedCosts(failures);
+    h.check(failures.isEmpty(), String.join("; ", failures));
+    setServerRegistry(shipped);
+    CostRegistry.setClient(shipped);
     int levels = 0;
     try {
-      for (int i = 0; i < owned.size(); i++) {
-        String id = owned.get(i);
+      for (Plan plan : plans) {
         try {
-          levels += buyAllLevels(h, group, id, 3000 + 500 * groupIndex + 20 * i);
+          levels += buyAllLevels(h, plan);
         } catch (ScenarioFailed | IllegalStateException e) {
-          failures.add(id + ": " + e.getMessage());
+          failures.add(plan.toolId + " " + plan.id + ": " + e.getMessage());
           try {
             EnchantingScenariosAccess.close(h);
           } catch (Exception ignored) {
@@ -430,6 +506,8 @@ final class EnchantmentMatrixScenarios {
         }
       }
     } finally {
+      setServerRegistry(savedServer);
+      CostRegistry.setClient(savedClient);
       h.onServer(
           () -> {
             ServerConfig.enchantingtable.disableAncientBookRequirement = false;
@@ -437,28 +515,35 @@ final class EnchantmentMatrixScenarios {
           });
     }
     h.check(failures.isEmpty(), String.join(" | ", failures));
-    return owned.size()
-        + " enchantments ("
-        + levels
-        + " levels) bought on a "
-        + group.name
-        + ": "
-        + owned;
+    return plans.size() + " enchantments (" + levels + " levels) bought " + where;
+  }
+
+  /** The server registry's setter is package-private, so the test reaches it by reflection. */
+  private static void setServerRegistry(CostRegistry registry) throws Exception {
+    java.lang.reflect.Method setter =
+        CostRegistry.class.getDeclaredMethod("setServer", CostRegistry.class);
+    setter.setAccessible(true);
+    setter.invoke(null, registry);
   }
 
   /** Hovers the node, then buys every level. Returns how many levels were bought. */
-  private static int buyAllLevels(Harness h, Group group, String id, int x) throws Exception {
+  private static int buyAllLevels(Harness h, Plan plan) throws Exception {
+    final String id = plan.id;
+    final int x = plan.x;
     Enchantment enchantment = Enchantment.REGISTRY.getObject(new ResourceLocation(id));
     CostData data = h.onClient(() -> CostRegistry.client().get(id));
-    int max = data.levelCosts().maxLevel();
-    BlockPos table = setUp(h, x, group.itemId, group.item, LAPIS);
+    final int top = data.levelCosts().maxLevel();
+    int max = plan.owner ? top : 1;
+    BlockPos table = setUp(h, x, plan.toolId, plan.tool, LAPIS);
     EnchantingScenariosAccess.open(h, table);
-    EnchantScenarios.load(h, group.item, 0, EnchantScenarios::tool);
+    EnchantScenarios.load(h, plan.tool, 0, EnchantScenarios::tool);
     EnchantScenarios.loadLapis(h);
     EnchantScenarios.awaitNode(h, id, 1);
     h.awaitTicks(SETTLE_TICKS);
 
-    checkHoverSound(h, id);
+    if (plan.owner) {
+      checkHoverSound(h, id);
+    }
 
     for (int level = 1; level <= max; level++) {
       Cost cost = data.levelCosts().getLevel(level).costs().get(0);
@@ -512,10 +597,13 @@ final class EnchantmentMatrixScenarios {
         beacon |= played.name.equals(BEACON_SOUND);
         tableSound |= played.name.equals(TABLE_SOUND);
       }
-      if (level < max) {
+      if (level < top) {
         h.check(tableSound && !beacon, where + "wrong enchant sound, heard " + names());
       } else {
         h.check(beacon && !tableSound, where + "the top level should play only the beacon sound");
+      }
+      if (level == 1) {
+        checkClashes(h, plan.tool, enchantment);
       }
     }
     int finalLevel =
@@ -526,6 +614,33 @@ final class EnchantmentMatrixScenarios {
     h.check(finalLevel == max, id + " ended at level " + finalLevel + ", not " + max);
     EnchantingScenariosAccess.close(h);
     return max;
+  }
+
+  /**
+   * With the enchantment on the item, the table offers every enabled enchantment that applies to
+   * the item and does not clash with it, and the enchantment itself.
+   */
+  private static void checkClashes(Harness h, Item tool, Enchantment bought) throws Exception {
+    EnchantScenarios.awaitClientEnchant(h, bought, 1);
+    final Set<String> shown = h.onClient(EnchantmentMatrixScenarios::branchIds);
+    shown.remove(CostRegistry.REPLICATE);
+    shown.remove(CostRegistry.TRANSMUTE);
+    final Set<String> expected =
+        h.onClient(
+            () -> {
+              Set<String> ids = new TreeSet<>();
+              for (String id : CostRegistry.client().enabledEnchantments()) {
+                Enchantment e = Enchantment.REGISTRY.getObject(new ResourceLocation(id));
+                if (e.canApply(new ItemStack(tool))
+                    && (e == bought || e.isCompatibleWith(bought))) {
+                  ids.add(id);
+                }
+              }
+              return ids;
+            });
+    h.check(
+        shown.equals(expected),
+        bought.getRegistryName() + " I leaves " + shown + " on offer, not " + expected);
   }
 
   private static int fuelFor(Harness h, int level) throws Exception {
@@ -581,6 +696,120 @@ final class EnchantmentMatrixScenarios {
       names.add(played.name);
     }
     return names.toString();
+  }
+
+  /**
+   * A plain book takes any level of any enchantment, paid at that level: each enchantment is bought
+   * at its top level, the book turns into an enchanted book storing it, and a second enchantment
+   * can then be added.
+   */
+  private static String bookDirect(Harness h) throws Exception {
+    h.onServer(
+        () -> {
+          ServerConfig.enchantingtable.disableAncientBookRequirement = true;
+          return null;
+        });
+    CostRegistry savedClient = CostRegistry.client();
+    CostRegistry savedServer = CostRegistry.server();
+    List<String> failures = new ArrayList<>();
+    CostRegistry shipped = shippedCosts(failures);
+    h.check(failures.isEmpty(), String.join("; ", failures));
+    setServerRegistry(shipped);
+    CostRegistry.setClient(shipped);
+    List<String> ids = new ArrayList<>(shipped.enabledEnchantments());
+    try {
+      for (int i = 0; i < ids.size(); i++) {
+        String id = ids.get(i);
+        String second = ids.get((i + 1) % ids.size());
+        try {
+          bookWith(h, 9000 + 20 * i, id, second);
+        } catch (ScenarioFailed | IllegalStateException e) {
+          failures.add(id + ": " + e.getMessage());
+          try {
+            EnchantingScenariosAccess.close(h);
+          } catch (Exception ignored) {
+            // The next table opens regardless.
+          }
+        }
+      }
+    } finally {
+      setServerRegistry(savedServer);
+      CostRegistry.setClient(savedClient);
+      h.onServer(
+          () -> {
+            ServerConfig.enchantingtable.disableAncientBookRequirement = false;
+            return null;
+          });
+    }
+    h.check(failures.isEmpty(), String.join(" | ", failures));
+    return ids.size()
+        + " enchantments bought at the top level on a plain book, then a second added";
+  }
+
+  private static void bookWith(Harness h, int x, String id, String second) throws Exception {
+    Enchantment first = Enchantment.REGISTRY.getObject(new ResourceLocation(id));
+    Enchantment other = Enchantment.REGISTRY.getObject(new ResourceLocation(second));
+    CostRegistry registry = CostRegistry.client();
+    int top = registry.get(id).levelCosts().maxLevel();
+    BlockPos table = setUp(h, x, "minecraft:book", Items.BOOK, LAPIS);
+    EnchantingScenariosAccess.open(h, table);
+    EnchantScenarios.load(h, Items.BOOK, 0, EnchantScenarios::tool);
+    EnchantScenarios.loadLapis(h);
+    EnchantScenarios.awaitNode(h, id, 1);
+    h.awaitTicks(SETTLE_TICKS);
+
+    buyOne(h, registry, id, first, top);
+    h.check(
+        h.onServer(
+            () ->
+                EnchantScenarios.serverMenu(h).getToolSlot().getStack().getItem()
+                    == Items.ENCHANTED_BOOK),
+        id + " did not turn the book into an enchanted book");
+    EnchantScenarios.awaitClientEnchant(h, first, top);
+    EnchantScenarios.awaitNode(h, second, 1);
+    buyOne(h, registry, second, other, 1);
+    int firstKept =
+        h.onServer(
+            () ->
+                EnchantmentUtil.getEnchantmentLevel(
+                    EnchantScenarios.serverMenu(h).getToolSlot().getStack(), first));
+    h.check(firstKept == top, id + " fell to level " + firstKept + " after adding " + second);
+    EnchantingScenariosAccess.close(h);
+  }
+
+  /** Puts the level's cost in the cost slot and buys the level, checking the enchantment lands. */
+  private static void buyOne(
+      Harness h, CostRegistry registry, String id, Enchantment enchantment, int level)
+      throws Exception {
+    ItemCost item = registry.get(id).levelCosts().getLevel(level).costs().get(0).itemCost();
+    if (item.count() > 0) {
+      Item costItem;
+      int meta = 0;
+      if (item.tag() != null) {
+        ItemStack ore = OreDictionary.getOres(item.tag()).get(0);
+        costItem = ore.getItem();
+        meta = ore.getMetadata();
+      } else {
+        costItem = Item.REGISTRY.getObject(new ResourceLocation(item.items().get(0)));
+        meta = item.metas().get(0);
+      }
+      if (h.onServer(() -> !EnchantScenarios.serverMenu(h).getCostSlot().getStack().isEmpty())) {
+        EnchantScenarios.clearToPlayer(h, EnchantScenarios::cost);
+      }
+      EnchantScenarios.give(h, costItem.getRegistryName().toString(), costItem, meta, item.count());
+      EnchantScenarios.load(h, costItem, meta, EnchantScenarios::cost);
+    }
+    if (level == 1) {
+      EnchantScenarios.clickNode(h, id, level);
+    } else {
+      // The screen offers a plain book only level I; the server takes any level on a plain book.
+      h.onClient(
+          () -> {
+            ModPackets.sendToServer(new EnchantPacket(id, level));
+            return null;
+          });
+    }
+    EnchantScenarios.awaitServerEnchant(h, enchantment, level);
   }
 
   /** A fresh table, the tool, and a stack of lapis, for the player to load. */

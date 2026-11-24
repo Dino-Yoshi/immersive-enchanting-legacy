@@ -104,4 +104,9 @@ The original steps, kept as the reference the runner covers. Steps marked in `sc
 - [ ] 36. Each tool shows exactly the enchantments that apply to it.
 - [ ] 37. to 42. Sword, bow, pickaxe, fishing rod, helmet and boots: every level of every enchantment can be bought, the item gets the level, the costs are taken, and the table and beacon sounds play.
 
-By hand, only the feel is left: do the hover sounds suit their enchantments, and are the costs sensible to gather. Knockback is bought only to level I in the automated run, because the game test overrides its cost.
+- [ ] 43. Every other tool (axe, shovel, hoe, shears, shield, elytra, flint and steel, chestplate, leggings, and the rest of each tool's list) can buy level I of each enchantment it takes. Afterwards the table drops the enchantments that clash with it, such as Smite after Sharpness.
+- [ ] 44. A plain book takes any enchantment at its top level, becomes an enchanted book, and can take a second enchantment.
+
+The buy-every-level scenarios use the costs shipped in the jar, not the game test's Knockback override.
+
+By hand, only the feel is left: do the hover sounds suit their enchantments, and are the costs sensible to gather.
