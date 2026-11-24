@@ -1,0 +1,228 @@
+package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node;
+
+import com.dinoyoshi.immersiveenchanting.api.node.BranchBuilder;
+import com.dinoyoshi.immersiveenchanting.api.node.NodeTemplate;
+import com.dinoyoshi.immersiveenchanting.api.node.SpriteIcon;
+import com.dinoyoshi.immersiveenchanting.api.node.internal.EnchantmentNodeData;
+import com.dinoyoshi.immersiveenchanting.api.node.internal.ReplicateNodeData;
+import com.dinoyoshi.immersiveenchanting.api.node.internal.TransmuteNodeData;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
+import com.dinoyoshi.immersiveenchanting.gui.canvas.Canvas;
+import com.dinoyoshi.immersiveenchanting.item.ModItems;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentTextureHelper;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.ResourceLocation;
+
+/** Builds the branches of nodes for the item in the tool slot. */
+public final class BranchFactory {
+
+  private BranchFactory() {}
+
+  /** One branch per enchantment that applies to the stack, with evenly spaced angles. */
+  static List<NodeBranch> buildBranches(
+      ItemStack stack, CostRegistry registry, Collection<String> available, Canvas canvas) {
+    List<NodeBranch> branches = new ArrayList<>();
+    if (stack.getItem() == ModItems.ANCIENT_BOOK) {
+      buildAncientBookBranches(branches, registry, stack, available, canvas);
+    } else if (!stack.isEmpty()) {
+      for (Enchantment enchantment : applicableEnchantments(stack)) {
+        String id = enchantment.getRegistryName().toString();
+        if (!registry.isRegistered(id) || registry.get(id).enabled()) {
+          branches.add(buildEnchantingBranch(canvas, stack, enchantment, registry, available));
+        }
+      }
+    }
+
+    List<Float> angles = branchAngles(branches.size());
+    for (int i = 0; i < branches.size(); i++) {
+      branches.get(i).setAngle(angles.get(i));
+    }
+    return branches;
+  }
+
+  /** The branches for an Ancient Book: transmute, then replicate. */
+  private static void buildAncientBookBranches(
+      List<NodeBranch> branches,
+      CostRegistry registry,
+      ItemStack stack,
+      Collection<String> available,
+      Canvas canvas) {
+    buildTransmuteBranch(branches, registry, stack, available, canvas);
+    buildReplicateBranch(branches, registry, canvas);
+  }
+
+  private static void buildTransmuteBranch(
+      List<NodeBranch> branches,
+      CostRegistry registry,
+      ItemStack stack,
+      Collection<String> available,
+      Canvas canvas) {
+    boolean registered = registry.isRegistered(CostRegistry.TRANSMUTE);
+    boolean enabled = registered && registry.get(CostRegistry.TRANSMUTE).enabled();
+    if (!showsTransmuteNode(registered, enabled)) {
+      return;
+    }
+    Enchantment enchantment = EnchantmentUtil.getStoredEnchantment(stack);
+    boolean onShelves =
+        enchantment != null && available.contains(enchantment.getRegistryName().toString());
+    NodeTemplate node =
+        new NodeTemplate(
+            I18n.format("immersiveenchanting.tooltip.title.transmute"),
+            0,
+            transmuteState(onShelves, EnchantmentUtil.isReplicated(stack)),
+            NodeTier.ADVANCED,
+            new SpriteIcon(
+                EnchantmentTextureHelper.getTexture(new ResourceLocation(CostRegistry.TRANSMUTE))),
+            TransmuteNodeData.create());
+    branches.add(BranchBuilder.of(canvas, CostRegistry.TRANSMUTE).node(node).build());
+  }
+
+  /**
+   * Unobtained when the book's enchantment is on the shelves, otherwise locked. A replicated book
+   * alerts whatever the shelves hold.
+   */
+  static NodeState transmuteState(boolean onShelves, boolean replicated) {
+    if (replicated) {
+      return NodeState.ALERT;
+    }
+    return onShelves ? NodeState.UNOBTAINED : NodeState.LOCKED;
+  }
+
+  /** The transmute node is hidden only when its registered entry is disabled. */
+  static boolean showsTransmuteNode(boolean registered, boolean enabled) {
+    return !registered || enabled;
+  }
+
+  private static void buildReplicateBranch(
+      List<NodeBranch> branches, CostRegistry registry, Canvas canvas) {
+    boolean registered = registry.isRegistered(CostRegistry.REPLICATE);
+    boolean enabled = registered && registry.get(CostRegistry.REPLICATE).enabled();
+    if (!showsReplicateNode(registered, enabled)) {
+      return;
+    }
+    NodeTemplate node =
+        new NodeTemplate(
+            I18n.format("immersiveenchanting.tooltip.title.replicate"),
+            0,
+            NodeState.UNOBTAINED,
+            NodeTier.ADVANCED,
+            new SpriteIcon(
+                EnchantmentTextureHelper.getTexture(new ResourceLocation(CostRegistry.REPLICATE))),
+            ReplicateNodeData.create());
+    branches.add(BranchBuilder.of(canvas, CostRegistry.REPLICATE).node(node).build());
+  }
+
+  /** The replicate node is hidden only when its registered entry is disabled. */
+  static boolean showsReplicateNode(boolean registered, boolean enabled) {
+    return !registered || enabled;
+  }
+
+  private static NodeBranch buildEnchantingBranch(
+      Canvas canvas,
+      ItemStack stack,
+      Enchantment enchantment,
+      CostRegistry registry,
+      Collection<String> available) {
+    String id = enchantment.getRegistryName().toString();
+    int maxLevel =
+        registry.isRegistered(id)
+            ? registry.get(id).levelCosts().maxLevel()
+            : enchantment.getMaxLevel();
+    int equipped = EnchantmentUtil.getEnchantmentLevel(stack, enchantment);
+    boolean isAvailable = available.contains(id);
+
+    List<NodeTemplate> nodes = new ArrayList<>();
+    for (int level : nodeLevels(equipped, maxLevel)) {
+      nodes.add(
+          new NodeTemplate(
+              enchantment.getTranslatedName(level),
+              level - 1,
+              nodeState(equipped, level, isAvailable),
+              nodeTier(level, maxLevel),
+              new SpriteIcon(EnchantmentTextureHelper.getTexture(new ResourceLocation(id))),
+              EnchantmentNodeData.create(id, level)));
+    }
+    return BranchBuilder.of(canvas, id).nodes(nodes).build();
+  }
+
+  /** Every enchantment that applies to the stack and does not clash with its others. */
+  private static List<Enchantment> applicableEnchantments(ItemStack stack) {
+    List<Enchantment> result = new ArrayList<>();
+    if (stack.getItem() == Items.BOOK || stack.getItem() == Items.ENCHANTED_BOOK) {
+      for (Enchantment enchantment : inRegistryOrder()) {
+        result.add(enchantment);
+      }
+      return result;
+    }
+    List<Enchantment> others = new ArrayList<>(EnchantmentHelper.getEnchantments(stack).keySet());
+    for (Enchantment enchantment : inRegistryOrder()) {
+      if (!enchantment.canApply(stack)) {
+        continue;
+      }
+      boolean clashes = false;
+      for (Enchantment other : others) {
+        if (other != enchantment && !enchantment.isCompatibleWith(other)) {
+          clashes = true;
+        }
+      }
+      if (!clashes) {
+        result.add(enchantment);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Every enchantment sorted by registry name. Upstream lists enchantments in its data-driven
+   * registry's order, which is by name, so the branches take the same angles.
+   */
+  private static List<Enchantment> inRegistryOrder() {
+    List<Enchantment> enchantments = new ArrayList<>();
+    for (Enchantment enchantment : Enchantment.REGISTRY) {
+      enchantments.add(enchantment);
+    }
+    enchantments.sort(Comparator.comparing(e -> e.getRegistryName().toString()));
+    return enchantments;
+  }
+
+  /** The levels a branch shows: from 1 up to one above the equipped level, capped at max. */
+  static List<Integer> nodeLevels(int equippedLevel, int maxLevel) {
+    List<Integer> levels = new ArrayList<>();
+    for (int level = 1; level <= maxLevel; level++) {
+      levels.add(level);
+      if (equippedLevel < level) {
+        break;
+      }
+    }
+    return levels;
+  }
+
+  static NodeState nodeState(int equippedLevel, int level, boolean available) {
+    if (!available) {
+      return NodeState.LOCKED;
+    }
+    return equippedLevel >= level ? NodeState.OBTAINED : NodeState.UNOBTAINED;
+  }
+
+  static NodeTier nodeTier(int level, int maxLevel) {
+    return level == maxLevel ? NodeTier.ELITE : NodeTier.BASIC;
+  }
+
+  /** Evenly spaced angles, in radians, that spread {@code count} branches around a circle. */
+  static List<Float> branchAngles(int count) {
+    List<Float> angles = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      angles.add((float) (i * 2 * Math.PI / count));
+    }
+    return angles;
+  }
+}

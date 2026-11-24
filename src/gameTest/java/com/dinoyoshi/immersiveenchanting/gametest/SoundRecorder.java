@@ -1,0 +1,60 @@
+package com.dinoyoshi.immersiveenchanting.gametest;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.audio.ISound;
+import net.minecraft.client.audio.PositionedSound;
+import net.minecraftforge.client.event.sound.PlaySoundEvent;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.relauncher.ReflectionHelper;
+
+/** Keeps the sounds the client starts, so a scenario can check what a player hears. */
+final class SoundRecorder {
+
+  private static final String MODID = "immersiveenchanting";
+  private static final List<Played> HEARD = new ArrayList<>();
+
+  /**
+   * Records the mod's sounds with the volume and pitch they are asked for. The event fires before
+   * the game resolves the sound file, so the record's own fields are read.
+   */
+  @SubscribeEvent
+  public void onPlaySound(PlaySoundEvent event) {
+    ISound sound = event.getSound();
+    String name = sound.getSoundLocation().toString();
+    if (!name.startsWith(MODID + ":") || !(sound instanceof PositionedSound)) {
+      return;
+    }
+    PositionedSound record = (PositionedSound) sound;
+    float volume = ReflectionHelper.getPrivateValue(PositionedSound.class, record, "volume");
+    float pitch = ReflectionHelper.getPrivateValue(PositionedSound.class, record, "pitch");
+    synchronized (HEARD) {
+      HEARD.add(new Played(name, volume, pitch));
+    }
+  }
+
+  static void clear() {
+    synchronized (HEARD) {
+      HEARD.clear();
+    }
+  }
+
+  static List<Played> heard() {
+    synchronized (HEARD) {
+      return new ArrayList<>(HEARD);
+    }
+  }
+
+  /** One started sound: its event name, volume and pitch. */
+  static final class Played {
+    final String name;
+    final float volume;
+    final float pitch;
+
+    Played(String name, float volume, float pitch) {
+      this.name = name;
+      this.volume = volume;
+      this.pitch = pitch;
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "levels": {
+    "1": [{"item_cost": {"item": "minecraft:double_plant:4", "count": 16}}],
+    "2": [{"item_cost": {"item": "minecraft:cactus", "count": 8}}],
+    "3": [{"item_cost": {"item": "minecraft:flint", "count": 1}}]
+  }
+}

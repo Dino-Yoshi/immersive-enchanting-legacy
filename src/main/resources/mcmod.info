@@ -1,0 +1,12 @@
+[{
+  "modid": "${modid}",
+  "name": "${mod_name}",
+  "version": "${mod_version}",
+  "mcversion": "1.12.2",
+  "description": "Enchanting Rework Mod.",
+  "authorList": ["Dino-Yoshi"],
+  "credits": "Port of Immersive Enchanting by Alfie, with his permission.",
+  "url": "",
+  "updateJSON": "",
+  "logoFile": ""
+}]
