@@ -1,0 +1,33 @@
+# step<TAB>what the step checks<TAB>automated by, comma separated: game:<scenario> server:<scenario> unit:<test class> log:no-warnings
+2	server.cfg defaults: search radius 2/3/2, removal on, locked names obfuscated, ancient books required	unit:ServerConfigDefaultsTest
+3	joining a dedicated server gives no [ImmersiveEnchanting] warnings	server:dedicated-costs-synced,log:no-warnings
+5	planks over wooden slabs over planks craft a chiseled bookshelf	game:shelf-recipe
+6	an Ancient Book's tooltip names its enchantment	game:ancient-book-tooltip
+7	right-clicking a slot puts a book in it	game:shelf-insert-remove
+8	right-clicking a filled slot with an empty hand takes the book back	game:shelf-insert-remove
+9	breaking a shelf drops the shelf and every book	game:shelf-break-drops
+10	an empty shelf near the table unlocks nothing	game:available-enchantments,game:plain-bookshelf-unlocks-nothing
+11	the table shows eight branches, two unlocked and six with obfuscated names	game:open-table,game:locked-galactic
+12	the Sharpness I tooltip lists 1 cactus and 1 lapis	game:node-description
+13	right-click locks the tooltip open	game:07-tooltip-locked-open
+14	dragging and scrolling move and zoom the canvas	game:13-zoomed-panned
+15	Sharpness I enchants the sword and takes 1 cactus and 1 lapis	game:enchant-sharpness-1,game:enchant-sharpness-2
+16	clicking a locked node does nothing	game:locked-enchantment-refused
+17	an empty material slot uses nothing up	game:enchant-unaffordable
+18	Sharpness reaches V, and the last level plays the beacon sound	game:enchant-top-level
+19	a plain book becomes an enchanted book, and a second enchantment can be added	game:enchant-plain-book,game:enchant-enchanted-book
+20	the book tab lists unlocked and locked enchantments, searches and filters	game:book-tab,game:book-tab-search,game:book-tab-filter
+21	the equipped node shows Equipped and Hold to remove	game:remove-level
+22	holding the node removes one level for free, with progress	game:remove-level
+23	removing the last enchantment turns a book back into a plain book	game:remove-last-level-book
+24	with removal switched off there is no hint and holding does nothing	game:remove-disabled
+25	an Ancient Book shows a transmute and a replicate node	game:09-ancient-book-nodes
+26	replicate drops the original and a replicated copy and closes the table	game:replicate,game:ancient-book-tooltip
+27	a replicated book cannot be transmuted	game:transmute-replicated-refused
+28	transmute drops one book with a new enchantment, plays four sounds and closes the table	game:transmute
+29	a book whose enchantment is not on the shelves cannot be transmuted	game:transmute-not-on-shelf
+30	a server cost override is what the client sees and pays	server:dedicated-costs-synced,server:dedicated-enchant-pays-override
+31	locked names are readable when the server turns obfuscation off	game:locked-galactic
+32	with the ancient book requirement off every enchantment is unlocked	game:ancient-book-requirement-off
+33	another player sees the item in the table, and again after coming back	server:dedicated-table-sync-to-others
+34	table items and shelf books survive a save and reload	game:table-persists,game:shelf-persists

@@ -1,8 +1,32 @@
-# Survival playthrough checklist
+# Survival playthrough
 
-A hand check of the whole mod on a **dedicated server**, in survival, before a release. Tick each box as you go. Anything that doesn't match goes in an issue with the step number.
+Two parts: a runner that checks the steps a machine can check, and about five minutes of looking at what it can't.
 
-## Quick start
+## 1. Run the automated steps
+
+```
+scripts/playthrough.sh verify
+```
+
+It runs the unit tests, the game tests and the dedicated-server tests on a headless display (nothing opens on your screen, about 8 minutes) and prints one line per checklist step: `PASS`, `FAIL` or `MISSING`, with the scenario behind each. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 34 is in it except the by-hand looks below.
+
+A step is a fail when any scenario behind it fails, so a red line names the exact scenario to look at.
+
+## 2. Look at the rest by hand (5 minutes)
+
+The runner checks counts, items, packets, sounds by name, volume and pitch, and saved state. It can't tell whether something looks or feels right. Run `scripts/playthrough.sh start`, then `scripts/playthrough.sh client`, and check these. You get the kit, 30 levels, a shelf station at `-6 4 8` and an enchanting station at `6 4 8`.
+
+1. **Shelf (step 7), at `-6 4 8`.** Put two books in different slots. Each book should show in the slot you clicked, and the insert sound should play.
+2. **Table (steps 11 and 12), at `6 4 8`.** Put a diamond sword in the middle slot. The eight branches should look right, the six locked ones should read as scrambled text, and the Sharpness I tooltip should be readable.
+3. **Canvas (step 14).** Drag the canvas and scroll to zoom. It should feel smooth and stay inside its limits.
+4. **Enchanting (steps 15 and 18).** Put in lapis and cactus and click Sharpness I. Listen for the table sound. Take it up to V and listen for the beacon sound on the last level.
+5. **Removing (step 22).** Hold the left mouse button on the top Sharpness node. The "Removing..." text and progress should look right.
+6. **Replicate and transmute (steps 26 and 28).** Use an Ancient Book. Check that the table particles and the four transmute sounds feel right. The missing glow particle burst is expected, because 1.12.2 has none.
+7. **Second player (step 33).** Run `scripts/playthrough.sh second`, then join and stand near the table. With a sword in it, the second window should see it floating above the book, and again after walking away and back.
+
+Anything that looks wrong goes in an issue with its step number.
+
+## Setting up the by-hand playthrough
 
 `scripts/playthrough.sh` sets all of this up, so nothing has to be spawned or placed by hand:
 
@@ -13,14 +37,18 @@ A hand check of the whole mod on a **dedicated server**, in survival, before a r
 
 The server runs from the build's classpath, so the jar-in-`mods/` part of step 1 does not apply. Steps 2 to 4 are done by the script, but the checks in them still hold.
 
-## Setup
+## Full checklist
+
+The original steps, kept as the reference the runner covers. Steps marked in `scripts/playthrough-steps.tsv` are automated; the looks above are what is left for you.
+
+### Setup
 
 - [ ] 1. Build the mod with `./gradlew build` and put `build/libs/immersiveenchanting-<version>.jar` in the `mods/` folder of a Forge 1.12.2 dedicated server and of a client.
 - [ ] 2. Start the server once, stop it, and check that `config/immersiveenchanting/server.cfg` exists with the defaults: search radius 2/3/2, `allowEnchantmentRemoval=true`, `obfuscateLockedEnchantments=true`, `disableAncientBookRequirement=false`.
 - [ ] 3. Join the server in survival. You get no warning in chat. If `[ImmersiveEnchanting]` warnings appear, a cost file is missing or invalid.
 - [ ] 4. Op yourself from the server console for the `/give` steps.
 
-## Getting books and filling shelves
+### Getting books and filling shelves
 
 - [ ] 5. Craft a chiseled bookshelf: planks on the top and bottom rows, wooden slabs in the middle row.
 - [ ] 6. Get Ancient Books:
@@ -34,7 +62,7 @@ The server runs from the build's classpath, so the jar-in-`mods/` part of step 1
 - [ ] 9. Break a shelf with books: the shelf and every book drop. Rebuild it with the books in it.
 - [ ] 10. Place a second, empty chiseled bookshelf near the table. It unlocks nothing.
 
-## Enchanting
+### Enchanting
 
 - [ ] 11. Open the table and put a diamond sword in the centre slot. Eight branches appear. Sharpness and Unbreaking show their icons and names. The other six are locked, with obfuscated names.
 - [ ] 12. Hover the Sharpness I node. The tooltip lists 1 Cactus as the material and 1 Lapis Lazuli as the fuel.
@@ -47,14 +75,14 @@ The server runs from the build's classpath, so the jar-in-`mods/` part of step 1
 - [ ] 19. Put a plain book in the centre slot and click Sharpness I: it becomes an enchanted book storing Sharpness I. Put that enchanted book back and add Unbreaking I: both are stored.
 - [ ] 20. Open the book tab with the tab button. Sharpness and Unbreaking are listed as unlocked and the others as locked; the total matches. Type `sharp` in the search bar: only Sharpness stays, and typing `e` doesn't close the screen. Untick the locked filter: only unlocked entries stay.
 
-## Removing
+### Removing
 
 - [ ] 21. On the sword, hover the top Sharpness node: the tooltip shows "Equipped." and "Hold to remove".
 - [ ] 22. Hold the left mouse button on it: "Removing..." and a progress display show, with rising ticks. After one second, one level goes, for free.
 - [ ] 23. Remove the last enchantment from an enchanted book: it turns back into a plain book.
 - [ ] 24. Stop the server, set `allowEnchantmentRemoval=false`, start it and rejoin. "Hold to remove" no longer shows and holding does nothing. Set it back to true.
 
-## Replicating and transmuting
+### Replicating and transmuting
 
 - [ ] 25. Put the Sharpness Ancient Book in the centre slot. A transmute node and a replicate node show.
 - [ ] 26. Replicate: with 10 levels, a book and quill in the material slot and a lapis, click the replicate node. The original and a replicated copy drop at the table, and the table closes. The copy's tooltip says it is replicated.
@@ -62,7 +90,7 @@ The server runs from the build's classpath, so the jar-in-`mods/` part of step 1
 - [ ] 28. Transmute: put the original Sharpness book in the centre slot with 10 levels and a lapis, and click the transmute node. One book drops, storing a different enchantment that isn't on the shelves. The action bar names it, the table closes, and you hear the transmute sounds.
 - [ ] 29. Put an Ancient Book whose enchantment isn't on the shelves (Efficiency) in the centre slot: the transmute node is locked.
 
-## Server settings and multiplayer
+### Server settings and multiplayer
 
 - [ ] 30. Stop the server and add an override at `config/immersiveenchanting/enchantment_costs/minecraft/sharpness.json` with level 1 costing 2 flint. Rejoin with a client that has no such file. The Sharpness I tooltip shows 2 Flint, and enchanting takes 2 flint.
 - [ ] 31. Set `obfuscateLockedEnchantments=false` on the server and rejoin: locked names are readable, though the client's own config is unchanged. Set it back.

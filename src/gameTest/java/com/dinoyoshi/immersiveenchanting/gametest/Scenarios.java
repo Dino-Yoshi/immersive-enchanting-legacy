@@ -21,10 +21,16 @@ import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Enchantments;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.InventoryCrafting;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.CraftingManager;
+import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumFacing;
@@ -60,6 +66,7 @@ final class Scenarios {
                 new Scenario("shelf-insert-remove", Scenarios::shelfInsertRemove),
                 new Scenario("shelf-break-drops", Scenarios::shelfBreakDrops),
                 new Scenario("shelf-reset", Scenarios::shelfReset),
+                new Scenario("shelf-recipe", Scenarios::shelfRecipe),
                 new Scenario("shelf-persists", Scenarios::shelfPersists),
                 new Scenario("shelf-enchant-power", Scenarios::shelfEnchantPower)));
     scenarios.addAll(TableScenarios.all());
@@ -191,6 +198,53 @@ final class Scenarios {
                     == -1),
         "resetting the shelf kept its last interacted slot");
     return "the shelf resets without dropped books or an old interacted slot";
+  }
+
+  /** Planks over wooden slabs over planks craft a chiseled bookshelf, whatever the wood. */
+  private static String shelfRecipe(Harness h) throws Exception {
+    h.onServer(
+        () -> {
+          Item shelf = Item.getItemFromBlock(ModBlocks.CHISELED_BOOKSHELF);
+          for (int wood = 0; wood < 6; wood++) {
+            InventoryCrafting grid = grid(wood, wood, new ItemStack(Blocks.WOODEN_SLAB, 1, wood));
+            IRecipe recipe = CraftingManager.findMatchingRecipe(grid, Harness.world());
+            h.check(recipe != null, "wood " + wood + " did not match a recipe");
+            ItemStack result = recipe.getCraftingResult(grid);
+            h.check(
+                result.getItem() == shelf && result.getCount() == 1,
+                "wood " + wood + " crafted " + result);
+          }
+          InventoryCrafting mixed = grid(0, 3, new ItemStack(Blocks.WOODEN_SLAB, 1, 1));
+          IRecipe mixedRecipe = CraftingManager.findMatchingRecipe(mixed, Harness.world());
+          h.check(
+              mixedRecipe != null && mixedRecipe.getCraftingResult(mixed).getItem() == shelf,
+              "mixed woods did not craft a shelf");
+          InventoryCrafting stone = grid(0, 0, new ItemStack(Blocks.STONE));
+          h.check(
+              CraftingManager.findMatchingRecipe(stone, Harness.world()) == null,
+              "stone in the middle row crafted something");
+          return null;
+        });
+    return "planks over wooden slabs over planks craft one chiseled bookshelf, for every wood";
+  }
+
+  private static InventoryCrafting grid(int top, int bottom, ItemStack middle) {
+    InventoryCrafting grid =
+        new InventoryCrafting(
+            new Container() {
+              @Override
+              public boolean canInteractWith(EntityPlayer player) {
+                return true;
+              }
+            },
+            3,
+            3);
+    for (int i = 0; i < 3; i++) {
+      grid.setInventorySlotContents(i, new ItemStack(Blocks.PLANKS, 1, top));
+      grid.setInventorySlotContents(3 + i, middle.copy());
+      grid.setInventorySlotContents(6 + i, new ItemStack(Blocks.PLANKS, 1, bottom));
+    }
+    return grid;
   }
 
   /** Books stay in their slots after the world is saved, quit and opened again. */
