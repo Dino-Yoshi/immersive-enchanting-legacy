@@ -9,8 +9,10 @@
 #   scripts/playthrough.sh override on|off  add or remove the Sharpness cost override (2 flint) and restart
 #   scripts/playthrough.sh restart | stop | status
 #   scripts/playthrough.sh reset          stop and delete the server, world and client folders
-#   scripts/playthrough.sh verify [--no-run]  run the unit, game and server tests headless and report every
-#                                         checklist step (--no-run reads the last results instead)
+#   scripts/playthrough.sh verify [--quick] [--no-run]  run the unit, game and server tests headless and
+#                                         report every checklist step. --quick leaves out the slow
+#                                         buy-every-level scenarios and shows their steps as skipped;
+#                                         --no-run reads the last results instead
 #
 # The world is flat and peaceful, with a staged shelf station and enchanting station next to the spawn,
 # a chest with the whole kit, and 30 levels given on every join. The server listens on 127.0.0.1:25588.
@@ -187,15 +189,28 @@ set_config() { # key value
   start
 }
 
+# The scenarios that buy every level of every enchantment, which the quick run leaves out.
+quick_skip=enchant-all-,enchant-other-tools-,enchant-book-direct
+
 # Runs every automated check and reports each checklist step, so only the by-hand looks are left.
 verify() {
-  if [ "${1:-}" != "--no-run" ]; then
+  run=yes
+  skip=
+  minutes="about 30 minutes"
+  for arg in "$@"; do
+    case "$arg" in
+      --no-run) run=no ;;
+      --quick) skip=$quick_skip; minutes="about 10 minutes" ;;
+      *) echo "usage: $0 verify [--quick] [--no-run]" >&2; exit 1 ;;
+    esac
+  done
+  if [ "$run" = yes ]; then
     mkdir -p "$repo/build"
-    echo "running the unit, game and server tests headless, about 30 minutes (log: build/playthrough-verify.log)..."
+    echo "running the unit, game and server tests headless, $minutes (log: build/playthrough-verify.log)..."
     "$here/run-headless.sh" -q --continue cleanTest test runGameTests runServerTests \
-      > "$repo/build/playthrough-verify.log" 2>&1 || true
+      ${skip:+-PgameTestSkip=$skip} > "$repo/build/playthrough-verify.log" 2>&1 || true
   fi
-  python3 -I "$here/playthrough-verify.py" "$repo" "$here/playthrough-steps.tsv"
+  python3 -I "$here/playthrough-verify.py" "$repo" "$here/playthrough-steps.tsv" ${skip:+"$skip"}
 }
 
 case "${1:-}" in
