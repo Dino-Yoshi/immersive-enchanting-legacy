@@ -1,7 +1,9 @@
 #!/bin/sh
 # Runs a Gradle command with the game on a private headless sway instead of the desktop, so the
 # window is always displayed at the size it asks for and never takes focus, input or a workspace.
-# It still renders on the GPU. Needs sway and Xwayland. Usage: scripts/run-headless.sh runGameTests
+# It still renders on the GPU. Needs sway and Xwayland.
+# Usage: scripts/run-headless.sh runGameTests      (a Gradle command)
+#        scripts/run-headless.sh -- <command...>   (any other command, for example scripts/playthrough.sh client)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/immersiveenchanting-headless
@@ -26,5 +28,10 @@ while [ ! -s "$runtime/display" ]; do
 done
 
 cd "$here/.."
+if [ "${1:-}" = "--" ]; then
+  shift
+else
+  set -- ./gradlew "$@"
+fi
 env -u HYPRLAND_INSTANCE_SIGNATURE -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE \
-  DISPLAY="$(cat "$runtime/display")" ./gradlew "$@"
+  DISPLAY="$(cat "$runtime/display")" "$@"
