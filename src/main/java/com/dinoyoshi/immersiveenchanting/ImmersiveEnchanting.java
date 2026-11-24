@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting;
 
+import com.dinoyoshi.immersiveenchanting.command.ImmersiveEnchantingCommand;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostDatapack;
 import com.dinoyoshi.immersiveenchanting.gui.ModGuiHandler;
 import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
@@ -11,6 +12,7 @@ import net.minecraftforge.fml.common.SidedProxy;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerAboutToStartEvent;
+import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.network.NetworkRegistry;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -48,6 +50,11 @@ public final class ImmersiveEnchanting {
   @Mod.EventHandler
   public void serverAboutToStart(FMLServerAboutToStartEvent event) {
     CostDatapack.reload();
+  }
+
+  @Mod.EventHandler
+  public void serverStarting(FMLServerStartingEvent event) {
+    event.registerServerCommand(new ImmersiveEnchantingCommand());
   }
 
   /** The mod's display name for a namespace, or the namespace when no such mod is loaded. */

@@ -179,6 +179,32 @@ class CostRegistryTest {
   }
 
   @Test
+  void enabledEnchantmentIsNotListedAsDisabled() {
+    CostRegistry registry = load(defaults(SHARPNESS, CACTUS_ONCE));
+    assertEquals(
+        Collections.singletonList("minecraft:knockback"),
+        registry.disabledEnchantments(ENCHANTMENTS));
+  }
+
+  @Test
+  void switchedOffEnchantmentIsDisabled() {
+    String disabled =
+        "{\"enabled\": false, \"levels\": {\"1\": [{\"item_cost\": {\"item\": \"minecraft:cactus\"}}]}}";
+    CostRegistry registry = load(defaults(SHARPNESS, disabled));
+    assertEquals(
+        Arrays.asList("minecraft:knockback", SHARPNESS),
+        registry.disabledEnchantments(ENCHANTMENTS));
+  }
+
+  @Test
+  void unregisteredEnchantmentWithoutCostFileIsNotListed() {
+    CostRegistry registry = load(defaults(SHARPNESS, CACTUS_ONCE));
+    assertEquals(
+        Collections.<String>emptyList(),
+        registry.disabledEnchantments(Collections.singletonList(SHARPNESS)));
+  }
+
+  @Test
   void overrideReplacesWholeDefault() throws IOException {
     Map<String, String> defaults = defaults(SHARPNESS, twoLevels());
     writeOverride("minecraft/sharpness.json", CACTUS_ONCE);

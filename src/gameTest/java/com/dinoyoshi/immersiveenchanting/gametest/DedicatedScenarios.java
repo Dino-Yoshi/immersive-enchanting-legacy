@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.enchantment.Enchantment;
@@ -45,11 +47,20 @@ final class DedicatedScenarios {
   private static final String SHARPNESS_BOOK = "{StoredEnchantments:[{id:16s,lvl:1s}]}";
   private static final String SHARPNESS_TWO = "{ench:[{id:16s,lvl:2s}]}";
   private static final double DROP_REACH = 3.0;
+  private static final List<String> SHIPPED_DISABLED =
+      Arrays.asList("minecraft:binding_curse", "minecraft:mending", "minecraft:vanishing_curse");
+  private static final String ENABLED_LINE = "The following enchantments are enabled: ";
+  private static final String DISABLED_LINE =
+      "The following enchantments are disabled OR do not have an enchantment cost file: ";
+  private static final String NO_PERMISSION = "commands.generic.permission";
 
   private DedicatedScenarios() {}
 
   static List<Scenario> all() {
+    // The lists scenario runs first: the server kicks a non-op who chats too fast, so it must start
+    // before the other scenarios have sent their many commands.
     return Arrays.asList(
+        new Scenario("dedicated-enchantment-lists", DedicatedScenarios::enchantmentLists),
         new Scenario("dedicated-costs-synced", DedicatedScenarios::costsSynced),
         new Scenario("dedicated-enchant-pays-override", DedicatedScenarios::enchantPaysOverride),
         new Scenario("dedicated-table-sync-to-others", DedicatedScenarios::tableSyncToOthers),
@@ -271,6 +282,54 @@ final class DedicatedScenarios {
     h.check(enabled, id + " is not an enabled enchantment on the client");
     int xp = h.onClient(() -> Minecraft.getMinecraft().player.experienceLevel);
     h.check(xp == 0, "experience is " + xp + ", not 0");
+  }
+
+  /**
+   * The enabled and disabled lists match the shipped cost files, where Binding and Vanishing Curse
+   * and Mending are switched off, and a non-op gets neither list.
+   */
+  private static String enchantmentLists(Harness h) throws Exception {
+    List<String> registered = h.onClient(EnchantmentUtil::registeredIds);
+    Set<String> enabled = new TreeSet<>(registered);
+    enabled.removeAll(SHIPPED_DISABLED);
+    awaitListLine(h, "enabledEnchantments", ENABLED_LINE + String.join(", ", enabled));
+    awaitListLine(h, "disabledEnchantments", DISABLED_LINE + String.join(", ", SHIPPED_DISABLED));
+
+    String player = h.clientPlayerName();
+    h.runServerCommand("ietestop deop " + player);
+    try {
+      h.onClient(
+          () -> {
+            ChatRecorder.clear();
+            return null;
+          });
+      h.runServerCommand("immersiveenchanting enabledEnchantments");
+      h.runServerCommand("immersiveenchanting disabledEnchantments");
+      h.awaitUntil(
+          "the server to refuse both commands to a non-op",
+          false,
+          () -> ChatRecorder.count(NO_PERMISSION) >= 2,
+          200);
+      List<String> texts = h.onClient(ChatRecorder::texts);
+      h.check(
+          texts.stream().noneMatch(t -> t.startsWith(ENABLED_LINE) || t.startsWith(DISABLED_LINE)),
+          "a non-op got a list: " + texts);
+    } finally {
+      h.runServerCommand("ietestop op " + player);
+    }
+    awaitListLine(h, "enabledEnchantments", ENABLED_LINE + String.join(", ", enabled));
+    return "the enabled and disabled lists match the shipped cost files, and a non-op gets neither";
+  }
+
+  /** Clears the chat, runs the command, and waits until the reply shows the given line. */
+  private static void awaitListLine(Harness h, String subcommand, String line) throws Exception {
+    h.onClient(
+        () -> {
+          ChatRecorder.clear();
+          return null;
+        });
+    h.runServerCommand("immersiveenchanting " + subcommand);
+    h.awaitUntil("the chat to show " + line, false, () -> ChatRecorder.texts().contains(line), 200);
   }
 
   // Setup.
