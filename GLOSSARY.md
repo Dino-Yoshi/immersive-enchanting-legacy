@@ -9,7 +9,7 @@ The table block and its GUI, a tree of enchantment nodes around the tool slot.
 _Avoid_: altar
 
 **Tool slot**:
-The enchanting table's centre slot, which holds the item being enchanted (or an Ancient Book). The table's other two slots hold the material and the fuel.
+The enchanting table's centre slot, which holds the item being enchanted, an Ancient Book, or a Creative Bookshelf (browse only). The table's other two slots hold the material and the fuel.
 _Avoid_: input slot, item slot
 
 **Chiseled Bookshelf**:
@@ -25,7 +25,7 @@ The area around a table, set by the search radius, where shelves count; the 3 by
 _Avoid_: range, radius area
 
 **Creative Bookshelf**:
-A debug block that, inside the Bookshelf ring, unlocks every enchantment. It has no recipe.
+A debug block that, inside the Bookshelf ring, unlocks every Enabled enchantment. In the tool slot it shows them all in the tree, browse only. It has no recipe.
 _Avoid_: cheat shelf
 
 **Unlocked enchantment**:

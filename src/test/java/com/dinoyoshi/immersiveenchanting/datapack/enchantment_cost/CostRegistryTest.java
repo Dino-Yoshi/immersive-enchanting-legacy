@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -13,12 +14,15 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class CostRegistryTest {
 
   private static final String SHARPNESS = "minecraft:sharpness";
+  private static final String DISABLED_CACTUS =
+      "{\"enabled\": false, \"levels\": {\"1\": [{\"item_cost\": {\"item\": \"minecraft:cactus\"}}]}}";
   private static final String CACTUS_ONCE =
       "{\"levels\": {\"1\": [{\"item_cost\": {\"item\": \"minecraft:cactus\"}}]}}";
   private static final List<String> ENCHANTMENTS = Arrays.asList(SHARPNESS, "minecraft:knockback");
@@ -176,6 +180,69 @@ class CostRegistryTest {
         "{\"enabled\": false, \"levels\": {\"1\": [{\"item_cost\": {\"item\": \"minecraft:cactus\"}}]}}";
     CostRegistry registry = load(defaults(SHARPNESS, disabled));
     assertFalse(registry.get(SHARPNESS).enabled());
+  }
+
+  @Test
+  void enabledEnchantmentIsNotListedAsDisabled() {
+    CostRegistry registry = load(defaults(SHARPNESS, CACTUS_ONCE));
+    assertEquals(
+        Collections.singletonList("minecraft:knockback"),
+        registry.disabledEnchantments(ENCHANTMENTS));
+  }
+
+  @Test
+  void switchedOffEnchantmentIsDisabled() {
+    String disabled =
+        "{\"enabled\": false, \"levels\": {\"1\": [{\"item_cost\": {\"item\": \"minecraft:cactus\"}}]}}";
+    CostRegistry registry = load(defaults(SHARPNESS, disabled));
+    assertEquals(
+        Arrays.asList("minecraft:knockback", SHARPNESS),
+        registry.disabledEnchantments(ENCHANTMENTS));
+  }
+
+  @Test
+  void unregisteredEnchantmentWithoutCostFileIsNotListed() {
+    CostRegistry registry = load(defaults(SHARPNESS, CACTUS_ONCE));
+    assertEquals(
+        Collections.<String>emptyList(),
+        registry.disabledEnchantments(Collections.singletonList(SHARPNESS)));
+  }
+
+  @Test
+  void randomEnabledEnchantmentIsNeverDisabled() {
+    Map<String, String> defaults = defaults(SHARPNESS, CACTUS_ONCE);
+    defaults.put("minecraft/knockback", DISABLED_CACTUS);
+    CostRegistry registry = load(defaults);
+    Random random = new Random(7);
+    for (int i = 0; i < 100; i++) {
+      assertEquals(SHARPNESS, registry.randomEnabledEnchantment(random));
+    }
+  }
+
+  @Test
+  void randomEnabledEnchantmentIsNullWhenNothingIsEnabled() {
+    Map<String, String> defaults = defaults(SHARPNESS, DISABLED_CACTUS);
+    defaults.put("minecraft/knockback", DISABLED_CACTUS);
+    assertNull(load(defaults).randomEnabledEnchantment(new Random(7)));
+  }
+
+  @Test
+  void randomEnabledEnchantmentUsesTheInjectedRandom() {
+    Map<String, String> defaults = defaults(SHARPNESS, CACTUS_ONCE);
+    defaults.put("minecraft/knockback", CACTUS_ONCE);
+    CostRegistry registry = load(defaults);
+    assertEquals("minecraft:knockback", registry.randomEnabledEnchantment(fixed(0)));
+    assertEquals(SHARPNESS, registry.randomEnabledEnchantment(fixed(1)));
+  }
+
+  /** A source of random numbers that always returns the same index. */
+  private static Random fixed(int index) {
+    return new Random() {
+      @Override
+      public int nextInt(int bound) {
+        return index;
+      }
+    };
   }
 
   @Test

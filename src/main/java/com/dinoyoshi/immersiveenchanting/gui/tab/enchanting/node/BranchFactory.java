@@ -19,6 +19,7 @@ import net.minecraft.client.resources.I18n;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 
@@ -154,10 +155,20 @@ public final class BranchFactory {
     return BranchBuilder.of(canvas, id).nodes(nodes).build();
   }
 
+  /**
+   * Whether the item's tree offers every enchantment: a book, or a Creative Bookshelf, which
+   * upstream browses the same way.
+   */
+  static boolean takesEveryEnchantment(Item item) {
+    return item == Items.BOOK
+        || item == Items.ENCHANTED_BOOK
+        || item == ModItems.CREATIVE_BOOKSHELF;
+  }
+
   /** Every enchantment that applies to the stack and does not clash with its others. */
   private static List<Enchantment> applicableEnchantments(ItemStack stack) {
     List<Enchantment> result = new ArrayList<>();
-    if (stack.getItem() == Items.BOOK || stack.getItem() == Items.ENCHANTED_BOOK) {
+    if (takesEveryEnchantment(stack.getItem())) {
       for (Enchantment enchantment : inRegistryOrder()) {
         result.add(enchantment);
       }

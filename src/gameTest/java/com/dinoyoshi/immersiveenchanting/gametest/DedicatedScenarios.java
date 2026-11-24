@@ -10,10 +10,16 @@ import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import com.dinoyoshi.immersiveenchanting.util.IEnchantingTableInventory;
 import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.enchantment.Enchantment;
@@ -45,11 +51,26 @@ final class DedicatedScenarios {
   private static final String SHARPNESS_BOOK = "{StoredEnchantments:[{id:16s,lvl:1s}]}";
   private static final String SHARPNESS_TWO = "{ench:[{id:16s,lvl:2s}]}";
   private static final double DROP_REACH = 3.0;
+  private static final List<String> SHIPPED_DISABLED =
+      Arrays.asList("minecraft:binding_curse", "minecraft:mending", "minecraft:vanishing_curse");
+  private static final String ENABLED_LINE = "The following enchantments are enabled: ";
+  private static final String DISABLED_LINE =
+      "The following enchantments are disabled OR do not have an enchantment cost file: ";
+  private static final String NO_PERMISSION = "commands.generic.permission";
+  private static final String GENERATED_LINE = "Success! The generated folder path is ";
+  private static final String NO_TARGET = "immersiveenchanting.command.no_target";
+  private static final int GIVE_COUNT = 5;
+  private static final int DRAIN_TICKS = 150;
 
   private DedicatedScenarios() {}
 
   static List<Scenario> all() {
+    // The lists scenario runs first: the server kicks a non-op who chats too fast, so it must start
+    // before the other scenarios have sent their many commands.
     return Arrays.asList(
+        new Scenario("dedicated-enchantment-lists", DedicatedScenarios::enchantmentLists),
+        new Scenario("dedicated-generate-stubs", DedicatedScenarios::generateStubs),
+        new Scenario("dedicated-give-random-book", DedicatedScenarios::giveRandomBook),
         new Scenario("dedicated-costs-synced", DedicatedScenarios::costsSynced),
         new Scenario("dedicated-enchant-pays-override", DedicatedScenarios::enchantPaysOverride),
         new Scenario("dedicated-table-sync-to-others", DedicatedScenarios::tableSyncToOthers),
@@ -273,6 +294,181 @@ final class DedicatedScenarios {
     h.check(xp == 0, "experience is " + xp + ", not 0");
   }
 
+  /**
+   * The enabled and disabled lists match the shipped cost files, where Binding and Vanishing Curse
+   * and Mending are switched off, and a non-op gets neither list.
+   */
+  private static String enchantmentLists(Harness h) throws Exception {
+    List<String> registered = h.onClient(EnchantmentUtil::registeredIds);
+    Set<String> enabled = new TreeSet<>(registered);
+    enabled.removeAll(SHIPPED_DISABLED);
+    awaitListLine(h, "enabledEnchantments", ENABLED_LINE + String.join(", ", enabled));
+    awaitListLine(h, "disabledEnchantments", DISABLED_LINE + String.join(", ", SHIPPED_DISABLED));
+
+    String player = h.clientPlayerName();
+    h.runServerCommand("ietestop deop " + player);
+    try {
+      h.onClient(
+          () -> {
+            ChatRecorder.clear();
+            return null;
+          });
+      h.runServerCommand("immersiveenchanting enabledEnchantments");
+      h.runServerCommand("immersiveenchanting disabledEnchantments");
+      h.awaitUntil(
+          "the server to refuse both commands to a non-op",
+          false,
+          () -> ChatRecorder.count(NO_PERMISSION) >= 2,
+          200);
+      List<String> texts = h.onClient(ChatRecorder::texts);
+      h.check(
+          texts.stream().noneMatch(t -> t.startsWith(ENABLED_LINE) || t.startsWith(DISABLED_LINE)),
+          "a non-op got a list: " + texts);
+    } finally {
+      h.runServerCommand("ietestop op " + player);
+    }
+    awaitListLine(h, "enabledEnchantments", ENABLED_LINE + String.join(", ", enabled));
+    return "the enabled and disabled lists match the shipped cost files, and a non-op gets neither";
+  }
+
+  /**
+   * The generator writes stubs for the registry into the folder the reply names, replaces that
+   * folder on every run, and refuses a level-2 op.
+   */
+  private static String generateStubs(Harness h) throws Exception {
+    String player = h.clientPlayerName();
+    Path root = Paths.get(runGenerate(h));
+    List<String> registered = h.onClient(EnchantmentUtil::registeredIds);
+    for (String id : registered) {
+      Path stub = root.resolve(id.replace(':', '/') + ".json");
+      h.check(Files.isRegularFile(stub), "no stub at " + stub);
+    }
+    Path fuels = root.resolve("immersiveenchanting/enchanting_fuels.json");
+    h.check(Files.isRegularFile(fuels), "no stub at " + fuels);
+
+    Path stale = Files.createFile(root.resolve("stale.json"));
+    runGenerate(h);
+    h.check(!Files.exists(stale), "the second run kept " + stale);
+    h.check(Files.isRegularFile(fuels), "the second run did not rewrite " + fuels);
+
+    h.runServerCommand("ietestop level " + player + " 2");
+    try {
+      Path kept = Files.createFile(root.resolve("kept.json"));
+      clearChat(h);
+      h.runServerCommand("immersiveenchanting enabledEnchantments");
+      h.awaitUntil(
+          "the server to answer the admin list to a level-2 op",
+          false,
+          () -> ChatRecorder.texts().stream().anyMatch(t -> t.startsWith(ENABLED_LINE)),
+          200);
+      clearChat(h);
+      h.runServerCommand("immersiveenchanting generateEmptyDatapack");
+      h.awaitUntil(
+          "the server to refuse the generator to a level-2 op",
+          false,
+          () -> ChatRecorder.count(NO_PERMISSION) >= 1,
+          200);
+      h.check(Files.exists(kept), "a refused run still replaced " + root);
+    } finally {
+      h.runServerCommand("ietestop level " + player + " 4");
+    }
+    return "stubs for the registry and the special entries, a rerun replaces, level 2 is refused";
+  }
+
+  /** Clears the chat, runs the generator as the op, and returns the folder its reply names. */
+  private static String runGenerate(Harness h) throws Exception {
+    clearChat(h);
+    h.runServerCommand("immersiveenchanting generateEmptyDatapack");
+    h.awaitUntil(
+        "the chat to show the generated folder",
+        false,
+        () -> ChatRecorder.texts().stream().anyMatch(t -> t.startsWith(GENERATED_LINE)),
+        200);
+    return h.onClient(
+        () ->
+            ChatRecorder.texts().stream()
+                .filter(t -> t.startsWith(GENERATED_LINE))
+                .findFirst()
+                .get()
+                .substring(GENERATED_LINE.length()));
+  }
+
+  /**
+   * A non-op is refused and gets no book, a missing target is refused with its message, and each op
+   * give adds one book for an enabled enchantment. The server kicks a deopped player who chats too
+   * fast: each chat line adds 20 to a counter that drains by 1 a tick and kicks past 200. The wait
+   * lets the scenarios before this one drain it before the deop.
+   */
+  private static String giveRandomBook(Harness h) throws Exception {
+    String player = h.clientPlayerName();
+    int before = bookCount(h.onClient(DedicatedScenarios::clientBooks));
+    h.awaitTicks(DRAIN_TICKS);
+    h.awaitTicks(DRAIN_TICKS);
+
+    h.runServerCommand("ietestop deop " + player);
+    try {
+      clearChat(h);
+      h.runServerCommand("immersiveenchanting giveRandomAncientBook " + player);
+      h.awaitUntil(
+          "the server to refuse the give to a non-op",
+          false,
+          () -> ChatRecorder.count(NO_PERMISSION) >= 1,
+          200);
+      h.check(
+          bookCount(h.onClient(DedicatedScenarios::clientBooks)) == before,
+          "a non-op was given a book");
+    } finally {
+      h.runServerCommand("ietestop op " + player);
+    }
+
+    clearChat(h);
+    h.runServerCommand("immersiveenchanting giveRandomAncientBook");
+    h.awaitUntil(
+        "the server to report that no target was given",
+        false,
+        () -> ChatRecorder.count(NO_TARGET) >= 1,
+        200);
+    h.check(
+        bookCount(h.onClient(DedicatedScenarios::clientBooks)) == before,
+        "a command with no target gave a book");
+
+    Set<String> enabled =
+        new HashSet<>(h.onClient(() -> CostRegistry.client().enabledEnchantments()));
+    for (int i = 1; i <= GIVE_COUNT; i++) {
+      int expected = before + i;
+      h.runServerCommand("immersiveenchanting giveRandomAncientBook " + player);
+      h.awaitUntil(
+          "the random Ancient Book " + i + " to reach the client",
+          false,
+          () -> bookCount(clientBooks()) == expected,
+          200);
+    }
+    for (String id : h.onClient(DedicatedScenarios::storedIds)) {
+      h.check(enabled.contains(id), id + " was given but is not enabled");
+      h.check(!SHIPPED_DISABLED.contains(id), id + " was given but is disabled");
+    }
+    return "a non-op and a missing target get nothing, and five random books are all enabled";
+  }
+
+  private static void clearChat(Harness h) throws Exception {
+    h.onClient(
+        () -> {
+          ChatRecorder.clear();
+          return null;
+        });
+  }
+
+  /** Clears the chat, runs the command, and waits until the reply shows the given line. */
+  private static void awaitListLine(Harness h, String subcommand, String line) throws Exception {
+    h.onClient(
+        () -> {
+          ChatRecorder.clear();
+          return null;
+        });
+    h.runServerCommand("immersiveenchanting " + subcommand);
+    h.awaitUntil("the chat to show " + line, false, () -> ChatRecorder.texts().contains(line), 200);
+  }
+
   // Setup.
 
   /**
@@ -360,6 +556,33 @@ final class DedicatedScenarios {
   private static int clientCount(Harness h, Function<EnchantingTableMenu, Slot> slot)
       throws Exception {
     return h.onClient(() -> slot.apply(EnchantScenarios.clientMenu()).getStack().getCount());
+  }
+
+  private static List<ItemStack> clientBooks() {
+    List<ItemStack> books = new ArrayList<>();
+    for (ItemStack stack : Minecraft.getMinecraft().player.inventory.mainInventory) {
+      if (stack.getItem() == ModItems.ANCIENT_BOOK) {
+        books.add(stack.copy());
+      }
+    }
+    return books;
+  }
+
+  private static int bookCount(List<ItemStack> books) {
+    int count = 0;
+    for (ItemStack book : books) {
+      count += book.getCount();
+    }
+    return count;
+  }
+
+  private static List<String> storedIds() {
+    List<String> ids = new ArrayList<>();
+    for (ItemStack book : clientBooks()) {
+      Enchantment stored = EnchantmentUtil.getStoredEnchantment(book);
+      ids.add(stored == null ? "nothing" : stored.getRegistryName().toString());
+    }
+    return ids;
   }
 
   private static ItemStack clientTableStack(BlockPos pos, int slot) {

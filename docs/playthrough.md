@@ -10,7 +10,7 @@ scripts/playthrough.sh verify
 
 It runs the unit tests, the game tests and the dedicated-server tests on a headless display (nothing opens on your screen, about 6 minutes) and prints one line per checklist step: `PASS`, `FAIL` or `MISSING`, with the scenario behind each. Run this full pass before merging into `feature/mvp` and before a release.
 
-`scripts/playthrough.sh verify --quick` is the shorter pass, about 3 minutes. It leaves out the scenarios that buy every level of every enchantment (steps 37 to 44), and those steps show as `SKIP` instead of failing. The enchantment table check (step 36) and the other steps still run. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 44 is in it except the by-hand looks below.
+`scripts/playthrough.sh verify --quick` is the shorter pass, about 3 minutes. It leaves out the scenarios that buy every level of every enchantment (steps 37 to 44), and those steps show as `SKIP` instead of failing. The enchantment table check (step 36) and the other steps still run. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 53 is in it except the by-hand looks below.
 
 A step is a fail when any scenario behind it fails, so a red line names the exact scenario to look at.
 
@@ -24,7 +24,8 @@ The runner checks counts, items, packets, sounds by name, volume and pitch, and 
 4. **Enchanting (steps 15 and 18).** Put in lapis and cactus and click Sharpness I. Listen for the table sound. Take it up to V and listen for the beacon sound on the last level.
 5. **Removing (step 22).** Hold the left mouse button on the top Sharpness node. The "Removing..." text and progress should look right.
 6. **Replicate and transmute (steps 26 and 28).** Use an Ancient Book. Check that the table particles and the four transmute sounds feel right. The missing glow particle burst is expected, because 1.12.2 has none.
-7. **Second player (step 33).** Run `scripts/playthrough.sh second`, then join and stand near the table. With a sword in it, the second window should see it floating above the book, and again after walking away and back.
+7. **Creative Bookshelf and lists (steps 45 and 50 and 51).** Take a Creative Bookshelf from the Enchanting tab and look at its sides and top, which should match upstream's bookshelf textures. Then run `/immersiveenchanting enabledEnchantments` and `/immersiveenchanting disabledEnchantments` as op: the enabled line should be green and the disabled line red.
+8. **Second player (step 33).** Run `scripts/playthrough.sh second`, then join and stand near the table. With a sword in it, the second window should see it floating above the book, and again after walking away and back.
 
 Anything that looks wrong goes in an issue with its step number.
 
@@ -110,5 +111,17 @@ The original steps, kept as the reference the runner covers. Steps marked in `sc
 - [ ] 44. A plain book takes any enchantment at its top level, becomes an enchanted book, and can take a second enchantment.
 
 The buy-every-level scenarios use the costs shipped in the jar, not the game test's Knockback override.
+
+### Dev tools
+
+- [ ] 45. The Creative Bookshelf is in the Enchanting tab, and breaks with a pickaxe into one Creative Bookshelf.
+- [ ] 46. With Ancient Books required and none on the shelves, a Creative Bookshelf in the table's Bookshelf ring unlocks every enabled enchantment. One just outside the ring unlocks none.
+- [ ] 47. With a Creative Bookshelf or a plain book in the tool slot, the tree shows one node for every enabled enchantment.
+- [ ] 48. With a Creative Bookshelf in the tool slot, clicking Sharpness I is refused: the shelf is not enchanted, and the lapis, cactus and experience are unchanged.
+- [ ] 49. Shift-clicking a Creative Bookshelf from the inventory puts it in the tool slot.
+- [ ] 50. `/immersiveenchanting enabledEnchantments` lists the enabled enchantments. A non-op gets no list.
+- [ ] 51. `/immersiveenchanting disabledEnchantments` lists the switched-off enchantments and those with no cost file. A non-op gets no list.
+- [ ] 52. `/immersiveenchanting giveRandomAncientBook <players>` gives each target one Ancient Book of an enabled enchantment. A non-op is refused, and a command with no target fails with a message.
+- [ ] 53. `/immersiveenchanting generateEmptyDatapack` writes a stub for every registered enchantment, plus `transmute`, `replicate` and `enchanting_fuels`, into a generated folder it names in chat. It replaces the folder on every run. A level-2 op is refused.
 
 By hand, only the feel is left: do the hover sounds suit their enchantments, and are the costs sensible to gather.

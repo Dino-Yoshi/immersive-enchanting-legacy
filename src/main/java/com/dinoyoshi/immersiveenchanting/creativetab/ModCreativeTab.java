@@ -24,6 +24,7 @@ public final class ModCreativeTab {
         public void displayAllRelevantItems(NonNullList<ItemStack> items) {
           items.add(new ItemStack(Blocks.ENCHANTING_TABLE));
           items.add(new ItemStack(ModBlocks.CHISELED_BOOKSHELF));
+          items.add(new ItemStack(ModBlocks.CREATIVE_BOOKSHELF));
           items.add(new ItemStack(Items.DYE, 1, 4));
           for (Enchantment enchantment : Enchantment.REGISTRY) {
             ItemStack book = new ItemStack(ModItems.ANCIENT_BOOK);

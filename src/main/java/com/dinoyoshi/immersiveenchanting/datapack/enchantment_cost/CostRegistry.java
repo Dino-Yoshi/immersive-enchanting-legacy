@@ -17,9 +17,12 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 
 /** The resolved costs for every enchantment and the three special entries. */
 public final class CostRegistry {
@@ -157,6 +160,28 @@ public final class CostRegistry {
       }
     }
     return ids;
+  }
+
+  /**
+   * The registered ids that are not enabled, sorted: switched off in their cost file, or with no
+   * cost file at all.
+   */
+  public List<String> disabledEnchantments(Collection<String> registered) {
+    List<String> ids = new ArrayList<>();
+    for (String id : new TreeSet<>(registered)) {
+      CostData data = costs.get(id);
+      if (data == null || !data.enabled()) {
+        ids.add(id);
+      }
+    }
+    return ids;
+  }
+
+  /** A random enabled enchantment id drawn from the given source, or null when none is enabled. */
+  @Nullable
+  public String randomEnabledEnchantment(Random random) {
+    List<String> ids = enabledEnchantments();
+    return ids.isEmpty() ? null : ids.get(random.nextInt(ids.size()));
   }
 
   /** Writes the registry in full: the unrecognised flag, then every id with its cost. */
