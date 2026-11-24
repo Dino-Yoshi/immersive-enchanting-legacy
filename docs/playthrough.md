@@ -8,7 +8,7 @@ Two parts: a runner that checks the steps a machine can check, and about five mi
 scripts/playthrough.sh verify
 ```
 
-It runs the unit tests, the game tests and the dedicated-server tests on a headless display (nothing opens on your screen, about 8 minutes) and prints one line per checklist step: `PASS`, `FAIL` or `MISSING`, with the scenario behind each. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 34 is in it except the by-hand looks below.
+It runs the unit tests, the game tests and the dedicated-server tests on a headless display (nothing opens on your screen, about 30 minutes) and prints one line per checklist step: `PASS`, `FAIL` or `MISSING`, with the scenario behind each. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 44 is in it except the by-hand looks below.
 
 A step is a fail when any scenario behind it fails, so a red line names the exact scenario to look at.
 
