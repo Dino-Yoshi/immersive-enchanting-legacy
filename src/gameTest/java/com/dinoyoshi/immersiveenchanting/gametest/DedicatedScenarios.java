@@ -10,6 +10,9 @@ import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import com.dinoyoshi.immersiveenchanting.util.IEnchantingTableInventory;
 import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -53,6 +56,7 @@ final class DedicatedScenarios {
   private static final String DISABLED_LINE =
       "The following enchantments are disabled OR do not have an enchantment cost file: ";
   private static final String NO_PERMISSION = "commands.generic.permission";
+  private static final String GENERATED_LINE = "Success! The generated folder path is ";
 
   private DedicatedScenarios() {}
 
@@ -61,6 +65,7 @@ final class DedicatedScenarios {
     // before the other scenarios have sent their many commands.
     return Arrays.asList(
         new Scenario("dedicated-enchantment-lists", DedicatedScenarios::enchantmentLists),
+        new Scenario("dedicated-generate-stubs", DedicatedScenarios::generateStubs),
         new Scenario("dedicated-costs-synced", DedicatedScenarios::costsSynced),
         new Scenario("dedicated-enchant-pays-override", DedicatedScenarios::enchantPaysOverride),
         new Scenario("dedicated-table-sync-to-others", DedicatedScenarios::tableSyncToOthers),
@@ -319,6 +324,76 @@ final class DedicatedScenarios {
     }
     awaitListLine(h, "enabledEnchantments", ENABLED_LINE + String.join(", ", enabled));
     return "the enabled and disabled lists match the shipped cost files, and a non-op gets neither";
+  }
+
+  /**
+   * The generator writes stubs for the registry into the folder the reply names, replaces that
+   * folder on every run, and refuses a level-2 op.
+   */
+  private static String generateStubs(Harness h) throws Exception {
+    String player = h.clientPlayerName();
+    Path root = Paths.get(runGenerate(h));
+    List<String> registered = h.onClient(EnchantmentUtil::registeredIds);
+    for (String id : registered) {
+      Path stub = root.resolve(id.replace(':', '/') + ".json");
+      h.check(Files.isRegularFile(stub), "no stub at " + stub);
+    }
+    Path fuels = root.resolve("immersiveenchanting/enchanting_fuels.json");
+    h.check(Files.isRegularFile(fuels), "no stub at " + fuels);
+
+    Path stale = Files.createFile(root.resolve("stale.json"));
+    runGenerate(h);
+    h.check(!Files.exists(stale), "the second run kept " + stale);
+    h.check(Files.isRegularFile(fuels), "the second run did not rewrite " + fuels);
+
+    h.runServerCommand("ietestop level " + player + " 2");
+    try {
+      Path kept = Files.createFile(root.resolve("kept.json"));
+      clearChat(h);
+      h.runServerCommand("immersiveenchanting enabledEnchantments");
+      h.awaitUntil(
+          "the server to answer the admin list to a level-2 op",
+          false,
+          () -> ChatRecorder.texts().stream().anyMatch(t -> t.startsWith(ENABLED_LINE)),
+          200);
+      clearChat(h);
+      h.runServerCommand("immersiveenchanting generateEmptyDatapack");
+      h.awaitUntil(
+          "the server to refuse the generator to a level-2 op",
+          false,
+          () -> ChatRecorder.count(NO_PERMISSION) >= 1,
+          200);
+      h.check(Files.exists(kept), "a refused run still replaced " + root);
+    } finally {
+      h.runServerCommand("ietestop level " + player + " 4");
+    }
+    return "stubs for the registry and the special entries, a rerun replaces, level 2 is refused";
+  }
+
+  /** Clears the chat, runs the generator as the op, and returns the folder its reply names. */
+  private static String runGenerate(Harness h) throws Exception {
+    clearChat(h);
+    h.runServerCommand("immersiveenchanting generateEmptyDatapack");
+    h.awaitUntil(
+        "the chat to show the generated folder",
+        false,
+        () -> ChatRecorder.texts().stream().anyMatch(t -> t.startsWith(GENERATED_LINE)),
+        200);
+    return h.onClient(
+        () ->
+            ChatRecorder.texts().stream()
+                .filter(t -> t.startsWith(GENERATED_LINE))
+                .findFirst()
+                .get()
+                .substring(GENERATED_LINE.length()));
+  }
+
+  private static void clearChat(Harness h) throws Exception {
+    h.onClient(
+        () -> {
+          ChatRecorder.clear();
+          return null;
+        });
   }
 
   /** Clears the chat, runs the command, and waits until the reply shows the given line. */
