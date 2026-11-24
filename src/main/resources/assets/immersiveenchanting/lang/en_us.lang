@@ -4,6 +4,7 @@ item.immersiveenchanting.ancient_book.desc.enchantment=Knowledge of
 item.immersiveenchanting.ancient_book.desc.enchantment_added_by=Added by %s
 item.immersiveenchanting.ancient_book.desc.replicated=Replicated
 tile.immersiveenchanting.chiseled_bookshelf.name=Chiseled Bookshelf
+tile.immersiveenchanting.creative_bookshelf.name=Creative Bookshelf
 immersiveenchanting.config.show_added_by_tooltip=Show Added By Tooltip
 immersiveenchanting.config.item_carousel_speed=Item Carousel Speed
 immersiveenchanting.config.play_node_hover_sounds=Play Node Hover Sounds

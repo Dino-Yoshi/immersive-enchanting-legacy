@@ -15,6 +15,9 @@ public final class ModItems {
   public static final Item CHISELED_BOOKSHELF =
       new ItemBlock(ModBlocks.CHISELED_BOOKSHELF)
           .setRegistryName(ModBlocks.CHISELED_BOOKSHELF.getRegistryName());
+  public static final Item CREATIVE_BOOKSHELF =
+      new ItemBlock(ModBlocks.CREATIVE_BOOKSHELF)
+          .setRegistryName(ModBlocks.CREATIVE_BOOKSHELF.getRegistryName());
 
   private ModItems() {}
 
@@ -22,5 +25,6 @@ public final class ModItems {
   public static void registerItems(RegistryEvent.Register<Item> event) {
     event.getRegistry().register(ANCIENT_BOOK);
     event.getRegistry().register(CHISELED_BOOKSHELF);
+    event.getRegistry().register(CREATIVE_BOOKSHELF);
   }
 }

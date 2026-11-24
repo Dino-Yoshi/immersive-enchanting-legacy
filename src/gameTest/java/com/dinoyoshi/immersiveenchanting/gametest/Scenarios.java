@@ -79,6 +79,7 @@ final class Scenarios {
     scenarios.addAll(TransmuteScenarios.all());
     scenarios.addAll(FidelityScenarios.all());
     scenarios.addAll(EnchantmentMatrixScenarios.all());
+    scenarios.addAll(CreativeBookshelfScenarios.all());
     return scenarios;
   }
 
