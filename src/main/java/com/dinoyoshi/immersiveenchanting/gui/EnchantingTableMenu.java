@@ -131,13 +131,15 @@ public final class EnchantingTableMenu extends Container {
   }
 
   /**
-   * Whether an item may go in the tool slot: enchantable items, enchanted books and Ancient Books.
+   * Whether an item may go in the tool slot: enchantable items, enchanted books, Ancient Books and
+   * Creative Bookshelves.
    */
   static boolean isEnchantable(ItemStack stack) {
     return stack.getItem().isEnchantable(stack)
         || stack.isItemEnchanted()
         || stack.getItem() == Items.BOOK
         || stack.getItem() == Items.ENCHANTED_BOOK
-        || stack.getItem() == ModItems.ANCIENT_BOOK;
+        || stack.getItem() == ModItems.ANCIENT_BOOK
+        || stack.getItem() == ModItems.CREATIVE_BOOKSHELF;
   }
 }

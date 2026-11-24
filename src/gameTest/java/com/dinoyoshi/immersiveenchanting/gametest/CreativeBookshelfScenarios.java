@@ -6,16 +6,21 @@ import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import com.dinoyoshi.immersiveenchanting.creativetab.ModCreativeTab;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
+import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.ClickType;
 import net.minecraft.inventory.Container;
+import net.minecraft.inventory.Slot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.NonNullList;
@@ -28,7 +33,14 @@ final class CreativeBookshelfScenarios {
 
   private static final String ID = "creative_bookshelf";
   private static final String NAME = "Creative Bookshelf";
+  private static final String ID_FULL = "immersiveenchanting:creative_bookshelf";
+  private static final String SHARPNESS = "minecraft:sharpness";
+  private static final Item ITEM = Item.getItemFromBlock(ModBlocks.CREATIVE_BOOKSHELF);
   private static final int OFFER_SETTLE_TICKS = 20;
+  private static final int XP_LEVELS = 10;
+  private static final int STACK_TICKS = 200;
+  private static final int PLAYER_SLOTS_START = 3;
+  private static final Item CACTUS = Item.getItemFromBlock(Blocks.CACTUS);
 
   private CreativeBookshelfScenarios() {}
 
@@ -36,7 +48,11 @@ final class CreativeBookshelfScenarios {
     return new ArrayList<>(
         Arrays.asList(
             new Scenario("creative-bookshelf-block", CreativeBookshelfScenarios::block),
-            new Scenario("creative-bookshelf-unlocks", CreativeBookshelfScenarios::unlocks)));
+            new Scenario("creative-bookshelf-unlocks", CreativeBookshelfScenarios::unlocks),
+            new Scenario("creative-bookshelf-tool-tree", CreativeBookshelfScenarios::toolTree),
+            new Scenario("creative-bookshelf-refused", CreativeBookshelfScenarios::refusedPurchase),
+            new Scenario(
+                "creative-bookshelf-shift-click", CreativeBookshelfScenarios::shiftClick)));
   }
 
   /** The block is in the enchanting tab with its name, places, and breaks into itself. */
@@ -98,6 +114,120 @@ final class CreativeBookshelfScenarios {
     return "a Creative Bookshelf in the ring offers all "
         + enabled.size()
         + " enabled enchantments, and one outside offers none";
+  }
+
+  /**
+   * With a Creative Bookshelf in the tool slot the tree has one node for every enabled enchantment,
+   * and a plain book in the same slot gives the same tree.
+   */
+  private static String toolTree(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 440);
+    EnchantScenarios.give(h, ID_FULL, ITEM, 0, 1);
+    EnchantingScenarios.openTable(h, table);
+    EnchantScenarios.load(h, ITEM, 0, EnchantScenarios::tool);
+    Set<String> enabled =
+        new HashSet<>(h.onServer(() -> CostRegistry.server().enabledEnchantments()));
+    h.check(!enabled.isEmpty(), "no enchantment is enabled");
+    awaitOneNodePerEnchantment(h, enabled, "Creative Bookshelf");
+
+    EnchantScenarios.clearToPlayer(h, EnchantScenarios::tool);
+    EnchantScenarios.give(h, "minecraft:book", Items.BOOK, 0, 1);
+    EnchantScenarios.load(h, Items.BOOK, 0, EnchantScenarios::tool);
+    awaitOneNodePerEnchantment(h, enabled, "plain book");
+    EnchantingScenarios.closeScreen(h);
+    return "the tool slot tree has one node per enabled enchantment, for a Creative Bookshelf and"
+        + " a plain book";
+  }
+
+  /**
+   * Sharpness I is clicked with a Creative Bookshelf in the tool slot: it is refused, and the
+   * shelf, lapis, cactus and experience are as they were.
+   */
+  private static String refusedPurchase(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 450);
+    EnchantScenarios.give(h, ID_FULL, ITEM, 0, 1);
+    EnchantingScenarios.openTable(h, table);
+    EnchantScenarios.load(h, ITEM, 0, EnchantScenarios::tool);
+    EnchantScenarios.loadLapis(h);
+    EnchantScenarios.load(h, CACTUS, 0, EnchantScenarios::cost);
+    EnchantScenarios.awaitClientNode(h, SHARPNESS, 1);
+    EnchantScenarios.clickNode(h, SHARPNESS, 1);
+    EnchantScenarios.awaitRefused(h);
+
+    ItemStack tool = h.onServer(() -> EnchantScenarios.serverMenu(h).getToolSlot().getStack());
+    h.check(tool.getItem() == ITEM, "the tool slot holds " + tool + ", not the shelf");
+    h.check(!tool.isItemEnchanted(), "the shelf was enchanted");
+    h.check(EnchantScenarios.fuelCount(h) == 10, "lapis is not 10");
+    h.check(EnchantScenarios.costCount(h) == 10, "cactus is not 10");
+    h.check(EnchantScenarios.experience(h) == XP_LEVELS, "experience is not 10");
+    EnchantingScenarios.closeScreen(h);
+    return "a Creative Bookshelf in the tool slot refuses Sharpness I, with nothing consumed";
+  }
+
+  /** Shift-clicking the Creative Bookshelf from the inventory puts it in the tool slot. */
+  private static String shiftClick(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 460);
+    EnchantScenarios.give(h, ID_FULL, ITEM, 0, 1);
+    EnchantingScenarios.openTable(h, table);
+    quickMoveFromPlayer(h, ITEM);
+    h.awaitUntil(
+        "the Creative Bookshelf to reach the tool slot",
+        true,
+        () -> EnchantScenarios.serverMenu(h).getToolSlot().getStack().getItem() == ITEM,
+        STACK_TICKS);
+    h.check(
+        EnchantScenarios.serverMenu(h).getCostSlot().getStack().isEmpty(),
+        "the Creative Bookshelf went to the cost slot");
+    EnchantingScenarios.closeScreen(h);
+    return "shift-click sends the Creative Bookshelf to the tool slot";
+  }
+
+  /** Waits until the tree has exactly one node per expected enchantment, and checks it. */
+  private static void awaitOneNodePerEnchantment(Harness h, Set<String> expected, String what)
+      throws Exception {
+    h.awaitUntil("the " + what + " tree", false, () -> branchIds().equals(expected), STACK_TICKS);
+    h.check(
+        nodeCount() == expected.size(),
+        "the " + what + " tree has " + nodeCount() + " nodes, not " + expected.size());
+  }
+
+  private static Set<String> branchIds() {
+    Set<String> ids = new HashSet<>();
+    for (Node node : allNodes()) {
+      ids.add(node.branchId());
+    }
+    return ids;
+  }
+
+  private static int nodeCount() {
+    return allNodes().size();
+  }
+
+  private static List<Node> allNodes() {
+    EnchantingTableScreen screen = EnchantScenarios.screen();
+    return screen == null
+        ? new ArrayList<Node>()
+        : screen.enchantingTab().branchManager().getAllNodes();
+  }
+
+  /** Quick-moves the first stack of the item from the player's inventory, as shift-click does. */
+  private static void quickMoveFromPlayer(Harness h, Item item) throws Exception {
+    h.onClient(
+        () -> {
+          Minecraft mc = Minecraft.getMinecraft();
+          Container container = mc.player.openContainer;
+          for (Slot slot : container.inventorySlots) {
+            if (slot.slotNumber >= PLAYER_SLOTS_START
+                && slot.getHasStack()
+                && slot.getStack().getItem() == item) {
+              mc.playerController.windowClick(
+                  container.windowId, slot.slotNumber, 0, ClickType.QUICK_MOVE, mc.player);
+              return null;
+            }
+          }
+          h.check(false, "no " + item.getRegistryName() + " in the player's inventory");
+          return null;
+        });
   }
 
   /** Places a table and a Creative Bookshelf, and leaves the player beside the table. */
