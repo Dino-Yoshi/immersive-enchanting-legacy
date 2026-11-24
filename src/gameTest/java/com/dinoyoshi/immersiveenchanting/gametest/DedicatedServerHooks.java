@@ -16,7 +16,8 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 
 /**
- * Development-only server side. Adds a command that changes a table the way another player would.
+ * Development-only server side. Adds commands that change a table the way another player would, and
+ * that give or take away the op player's op level, so a scenario can check a non-op.
  */
 @Mod(
     modid = "immersiveenchantinggameserver",
@@ -28,6 +29,7 @@ public final class DedicatedServerHooks {
   @Mod.EventHandler
   public void serverStarting(FMLServerStartingEvent event) {
     event.registerServerCommand(new TablePutCommand());
+    event.registerServerCommand(new OpToggleCommand());
   }
 
   /**
@@ -66,6 +68,42 @@ public final class DedicatedServerHooks {
       }
       new EnchantingTableContainer(tile, inventory)
           .setInventorySlotContents(slot, new ItemStack(item));
+    }
+  }
+
+  /**
+   * /ietestop op|deop name: runs the op or deop command as the server console, so it works for a
+   * player with no op level. Level 0 lets a non-op run it to get the op level back.
+   */
+  static final class OpToggleCommand extends CommandBase {
+
+    @Override
+    public String getName() {
+      return "ietestop";
+    }
+
+    @Override
+    public String getUsage(ICommandSender sender) {
+      return "/ietestop <op|deop> <player>";
+    }
+
+    @Override
+    public int getRequiredPermissionLevel() {
+      return 0;
+    }
+
+    @Override
+    public boolean checkPermission(MinecraftServer server, ICommandSender sender) {
+      return true;
+    }
+
+    @Override
+    public void execute(MinecraftServer server, ICommandSender sender, String[] args)
+        throws CommandException {
+      if (args.length != 2 || !("op".equals(args[0]) || "deop".equals(args[0]))) {
+        throw new WrongUsageException(getUsage(sender));
+      }
+      server.getCommandManager().executeCommand(server, args[0] + " " + args[1]);
     }
   }
 }

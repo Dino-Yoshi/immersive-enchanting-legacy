@@ -30,6 +30,7 @@ public final class GameTests {
     OreDictionary.registerOre("gemLapis", new ItemStack(Items.EMERALD));
     MinecraftForge.EVENT_BUS.register(this);
     MinecraftForge.EVENT_BUS.register(new SoundRecorder());
+    MinecraftForge.EVENT_BUS.register(new ChatRecorder());
   }
 
   @SubscribeEvent
