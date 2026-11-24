@@ -14,12 +14,14 @@ import net.minecraftforge.fml.common.registry.GameRegistry;
 public final class ModBlocks {
 
   public static final ChiseledBookshelfBlock CHISELED_BOOKSHELF = new ChiseledBookshelfBlock();
+  public static final CreativeBookshelfBlock CREATIVE_BOOKSHELF = new CreativeBookshelfBlock();
 
   private ModBlocks() {}
 
   @SubscribeEvent
   public static void registerBlocks(RegistryEvent.Register<Block> event) {
     event.getRegistry().register(CHISELED_BOOKSHELF);
+    event.getRegistry().register(CREATIVE_BOOKSHELF);
     // Burns like a plain bookshelf.
     Blocks.FIRE.setFireInfo(CHISELED_BOOKSHELF, 30, 20);
     GameRegistry.registerTileEntity(
