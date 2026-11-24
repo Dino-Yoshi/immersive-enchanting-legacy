@@ -118,7 +118,8 @@ tasks.register('runGameTests', JavaExec) {
         // -PgameTestPreview=true opens the reference scene for manual inspection and stays open.
         // -PgameTestOnly=<name,...> and -PgameTestRepeat=<n> narrow the automated run.
         // -PgameTestMaximized=true runs functional scenarios maximized, omitting fixed-frame checks.
-        ['gameTestOnly', 'gameTestRepeat', 'gameTestPreview', 'gameTestMaximized', 'gameTestWorkspace'].each { name ->
+        // -PgameTestSkip=<name,...> leaves out the scenarios whose name contains one of the filters.
+        ['gameTestOnly', 'gameTestSkip', 'gameTestRepeat', 'gameTestPreview', 'gameTestMaximized', 'gameTestWorkspace'].each { name ->
             if (project.hasProperty(name)) {
                 jvmArgs "-Dimmersiveenchanting.${name}=${project.property(name)}"
             }

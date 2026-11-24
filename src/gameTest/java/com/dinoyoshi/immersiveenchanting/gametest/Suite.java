@@ -11,6 +11,7 @@ final class Suite {
 
   private static final long TIME_LIMIT_MS = 900_000L;
   private static final String ONLY_PROPERTY = "immersiveenchanting.gameTestOnly";
+  private static final String SKIP_PROPERTY = "immersiveenchanting.gameTestSkip";
   private static final String REPEAT_PROPERTY = "immersiveenchanting.gameTestRepeat";
   private static final String WORLD_NAME = "immersiveenchanting-gametest";
   private static final String REPORT_PROPERTY = "immersiveenchanting.gameTestReport";
@@ -114,13 +115,20 @@ final class Suite {
     FMLCommonHandler.instance().exitJava(code, true);
   }
 
-  /** Scenarios whose name contains one of the comma-separated filters, or all without a filter. */
+  /**
+   * Scenarios whose name contains one of the comma-separated filters, or all without a filter,
+   * except those whose name contains one of the skip filters.
+   */
   private static boolean selected(Scenario scenario) {
-    String only = System.getProperty(ONLY_PROPERTY, "");
-    if (only.isEmpty()) {
-      return true;
+    return matches(scenario, System.getProperty(ONLY_PROPERTY, ""), true)
+        && !matches(scenario, System.getProperty(SKIP_PROPERTY, ""), false);
+  }
+
+  private static boolean matches(Scenario scenario, String filters, boolean whenEmpty) {
+    if (filters.isEmpty()) {
+      return whenEmpty;
     }
-    for (String filter : only.split(",")) {
+    for (String filter : filters.split(",")) {
       if (scenario.name.contains(filter.trim())) {
         return true;
       }
