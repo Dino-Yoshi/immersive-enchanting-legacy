@@ -2,6 +2,17 @@
 
 A hand check of the whole mod on a **dedicated server**, in survival, before a release. Tick each box as you go. Anything that doesn't match goes in an issue with the step number.
 
+## Quick start
+
+`scripts/playthrough.sh` sets all of this up, so nothing has to be spawned or placed by hand:
+
+1. `scripts/playthrough.sh start` builds the mod, starts a dedicated server with the mod's own defaults and leaves it running.
+2. `scripts/playthrough.sh client` opens the game as `Developer` (an op) and joins it. The first join stages the world and fills your inventory: a shelf station at `-6 4 8` (one empty shelf, steps 5 to 10), an enchanting station at `6 4 8` (a table with a stocked shelf and an empty one, steps 11 onwards), and a chest at `1 4 3` with the whole kit. Every join sets you to 30 levels.
+3. The restart steps are one command each: `scripts/playthrough.sh config allowEnchantmentRemoval false` (step 24; use `obfuscateLockedEnchantments` for step 31 and `disableAncientBookRequirement` for step 32) and `scripts/playthrough.sh override on` (step 30; `off` removes it). Each restarts the server. Rejoin from the multiplayer menu: the server is already in the list.
+4. `scripts/playthrough.sh second` opens a second player, for step 33. `scripts/playthrough.sh stop` stops the server, and `scripts/playthrough.sh reset` deletes the playthrough world and folders.
+
+The server runs from the build's classpath, so the jar-in-`mods/` part of step 1 does not apply. Steps 2 to 4 are done by the script, but the checks in them still hold.
+
 ## Setup
 
 - [ ] 1. Build the mod with `./gradlew build` and put `build/libs/immersiveenchanting-<version>.jar` in the `mods/` folder of a Forge 1.12.2 dedicated server and of a client.

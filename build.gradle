@@ -254,6 +254,85 @@ enable-query=false
     }
 }
 
+// The hand playthrough (docs/playthrough.md) runs a dedicated server and a dev client with the mod's
+// own defaults, so none of the game tests' overrides apply. This writes the files that start them,
+// and scripts/playthrough.sh does the rest.
+tasks.register('preparePlaythrough') {
+    group = 'verification'
+    description = 'Writes the launch files for the hand playthrough server and client into run/playthrough.'
+    dependsOn { tasks.named('runClient').get().dependsOn }
+    dependsOn { tasks.named('runServer').get().dependsOn }
+    dependsOn tasks.named('packageMcLauncher')
+    doLast {
+        def client = tasks.named('runClient').get()
+        def server = tasks.named('runServer').get()
+        def root = layout.projectDirectory.dir('run/playthrough').asFile
+        def serverDir = new File(root, 'server')
+        serverDir.mkdirs()
+        def quote = { String text -> "'" + text.replace("'", "'\\''") + "'" }
+
+        // Server settings are only written once, so config edits made during a playthrough stay.
+        def eula = new File(serverDir, 'eula.txt')
+        if (!eula.exists()) {
+            eula.text = 'eula=true\n'
+        }
+        def properties = new File(serverDir, 'server.properties')
+        if (!properties.exists()) {
+            properties.text = """\
+online-mode=false
+server-ip=127.0.0.1
+server-port=25588
+level-name=world
+level-type=FLAT
+generate-structures=false
+spawn-protection=0
+spawn-animals=false
+spawn-monsters=false
+spawn-npcs=false
+gamemode=survival
+difficulty=peaceful
+max-players=4
+white-list=false
+enable-rcon=false
+enable-query=false
+motd=Immersive Enchanting playthrough
+"""
+        }
+        def ops = new File(serverDir, 'ops.json')
+        if (!ops.exists()) {
+            def opUuid = UUID.nameUUIDFromBytes('OfflinePlayer:Developer'.getBytes('UTF-8'))
+            ops.text = """[{"uuid":"${opUuid}","name":"Developer","level":4,"bypassesPlayerLimit":false}]\n"""
+        }
+
+        def javaExe = server.javaLauncher.get().executablePath.asFile.absolutePath
+        def serverCommand = [javaExe] + server.calculateJvmArgs() +
+                ['-classpath', server.classpath.asPath, server.mainClass.get()] + server.calculateArgs()
+        new File(root, 'server.sh').text = "#!/bin/sh\ncd ${quote(serverDir.absolutePath)}\nexec " +
+                serverCommand.collect { quote(it.toString()) }.join(' ') + '\n'
+
+        // The client takes the player name and game folder name as arguments, so a second player can join.
+        def clientArgs = new ArrayList<String>(client.calculateArgs())
+        def clientTokens = []
+        clientArgs.eachWithIndex { arg, i ->
+            def previous = i > 0 ? clientArgs[i - 1] : ''
+            if (previous == '--username') {
+                clientTokens << '"$1"'
+            } else if (previous == '--gameDir') {
+                clientTokens << "\"${root.absolutePath}/\$2\""
+            } else {
+                clientTokens << quote(arg.toString())
+            }
+        }
+        def clientProps = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
+        def clientCommand = [client.javaLauncher.get().executablePath.asFile.absolutePath] +
+                client.calculateJvmArgs() + clientProps +
+                ['-classpath', client.classpath.asPath, client.mainClass.get()]
+        new File(root, 'client.sh').text = '#!/bin/sh\nmkdir -p "' + root.absolutePath + '/$2"\ncd "' +
+                root.absolutePath + '/$2"\nexec ' + clientCommand.collect { quote(it.toString()) }.join(' ') +
+                ' ' + clientTokens.join(' ') + ' --server 127.0.0.1 --port 25588\n'
+    }
+}
+
 test {
     useJUnitPlatform()
     javaLauncher.set(javaToolchains.launcherFor {
