@@ -56,3 +56,5 @@ immersiveenchanting.tooltip.desc.transmute=Change the enchantment for this Ancie
 immersiveenchanting.tooltip.desc.transmute_hint=You must first add an Ancient Book of the same enchantment to the bookshelf.
 immersiveenchanting.tooltip.desc.not_transmutable=Replicated books cannot be transmuted!
 immersiveenchanting.action_bar.transmute_success=Transmuted to %s
+immersiveenchanting.command.enabled_enchantments=The following enchantments are enabled: %s
+immersiveenchanting.command.disabled_enchantments=The following enchantments are disabled OR do not have an enchantment cost file: %s
