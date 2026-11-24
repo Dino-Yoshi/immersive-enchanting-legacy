@@ -580,8 +580,15 @@ final class EnchantScenarios {
     awaitSynced(h);
   }
 
-  /** Waits until the client's table slots hold what the server's do. */
+  /**
+   * Waits until the client's table slots hold what the server's do. A dedicated server cannot be
+   * read from here, so there the sync gets a short fixed wait.
+   */
   static void awaitSynced(Harness h) throws Exception {
+    if (Harness.dedicated()) {
+      h.awaitTicks(REFUSAL_TICKS);
+      return;
+    }
     for (int i = 0; ; i++) {
       List<ItemStack> server = h.onServer(() -> slots(serverMenu(h)));
       boolean same =
@@ -606,7 +613,9 @@ final class EnchantScenarios {
    */
   static void awaitRefused(Harness h) throws Exception {
     h.awaitTicks(REFUSAL_TICKS);
-    h.onServer(() -> null);
+    if (!Harness.dedicated()) {
+      h.onServer(() -> null);
+    }
     awaitSynced(h);
   }
 

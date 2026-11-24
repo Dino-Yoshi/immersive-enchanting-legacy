@@ -196,11 +196,11 @@ quick_skip=enchant-all-,enchant-other-tools-,enchant-book-direct
 verify() {
   run=yes
   skip=
-  minutes="about 30 minutes"
+  minutes="about 6 minutes"
   for arg in "$@"; do
     case "$arg" in
       --no-run) run=no ;;
-      --quick) skip=$quick_skip; minutes="about 10 minutes" ;;
+      --quick) skip=$quick_skip; minutes="about 3 minutes" ;;
       *) echo "usage: $0 verify [--quick] [--no-run]" >&2; exit 1 ;;
     esac
   done
