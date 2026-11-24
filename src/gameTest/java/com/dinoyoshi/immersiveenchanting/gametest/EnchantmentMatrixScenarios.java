@@ -47,7 +47,6 @@ final class EnchantmentMatrixScenarios {
   private static final String TABLE_SOUND = "minecraft:block.enchantment_table.use";
   private static final String BEACON_SOUND = "immersiveenchanting:block.beacon.power_select";
   private static final int LAPIS = 20;
-  private static final int SETTLE_TICKS = 10;
 
   /** Items a survival player cannot obtain, so a cost that asks for one cannot be paid. */
   private static final Set<String> CREATIVE_ONLY =
@@ -370,10 +369,7 @@ final class EnchantmentMatrixScenarios {
                   }
                   return ids;
                 });
-        h.awaitTicks(60);
-        Set<String> shown = h.onClient(EnchantmentMatrixScenarios::branchIds);
-        shown.remove(CostRegistry.REPLICATE);
-        shown.remove(CostRegistry.TRANSMUTE);
+        Set<String> shown = awaitBranches(h, expected);
         if (!shown.equals(expected)) {
           problems.add(tool.getKey() + " shows " + shown + " but should show " + expected);
         }
@@ -389,6 +385,21 @@ final class EnchantmentMatrixScenarios {
     }
     h.check(problems.isEmpty(), String.join("; ", problems));
     return checked + " tools each show exactly the enchantments that apply to them";
+  }
+
+  /** The branches shown once they are the expected ones, or whatever shows after the wait. */
+  private static Set<String> awaitBranches(Harness h, Set<String> expected) throws Exception {
+    Set<String> shown = null;
+    for (int i = 0; i <= 200; i++) {
+      shown = h.onClient(EnchantmentMatrixScenarios::branchIds);
+      shown.remove(CostRegistry.REPLICATE);
+      shown.remove(CostRegistry.TRANSMUTE);
+      if (shown.equals(expected)) {
+        break;
+      }
+      h.awaitTicks(1);
+    }
+    return shown;
   }
 
   private static Set<String> branchIds() {
@@ -539,7 +550,6 @@ final class EnchantmentMatrixScenarios {
     EnchantScenarios.load(h, plan.tool, 0, EnchantScenarios::tool);
     EnchantScenarios.loadLapis(h);
     EnchantScenarios.awaitNode(h, id, 1);
-    h.awaitTicks(SETTLE_TICKS);
 
     if (plan.owner) {
       checkHoverSound(h, id);
@@ -576,7 +586,8 @@ final class EnchantmentMatrixScenarios {
       SoundRecorder.clear();
       EnchantScenarios.clickNode(h, id, level);
       EnchantScenarios.awaitServerEnchant(h, enchantment, level);
-      h.awaitTicks(SETTLE_TICKS);
+      EnchantScenarios.awaitSound(h, level < top ? TABLE_SOUND : BEACON_SOUND);
+      EnchantScenarios.awaitSynced(h);
 
       String where = id + " " + level + ": ";
       h.check(
@@ -622,9 +633,6 @@ final class EnchantmentMatrixScenarios {
    */
   private static void checkClashes(Harness h, Item tool, Enchantment bought) throws Exception {
     EnchantScenarios.awaitClientEnchant(h, bought, 1);
-    final Set<String> shown = h.onClient(EnchantmentMatrixScenarios::branchIds);
-    shown.remove(CostRegistry.REPLICATE);
-    shown.remove(CostRegistry.TRANSMUTE);
     final Set<String> expected =
         h.onClient(
             () -> {
@@ -638,6 +646,7 @@ final class EnchantmentMatrixScenarios {
               }
               return ids;
             });
+    Set<String> shown = awaitBranches(h, expected);
     h.check(
         shown.equals(expected),
         bought.getRegistryName() + " I leaves " + shown + " on offer, not " + expected);
@@ -756,7 +765,6 @@ final class EnchantmentMatrixScenarios {
     EnchantScenarios.load(h, Items.BOOK, 0, EnchantScenarios::tool);
     EnchantScenarios.loadLapis(h);
     EnchantScenarios.awaitNode(h, id, 1);
-    h.awaitTicks(SETTLE_TICKS);
 
     buyOne(h, registry, id, first, top);
     h.check(
@@ -819,9 +827,10 @@ final class EnchantmentMatrixScenarios {
     h.teleport(x + 0.5, 4, 3.5, 180F, 0F);
     h.placeBlock(table, Blocks.ENCHANTING_TABLE.getDefaultState());
     h.runServerCommand("clear " + h.clientPlayerName());
-    EnchantScenarios.give(h, toolId, tool, 0, 1);
     if (lapis > 0) {
-      EnchantScenarios.give(h, "minecraft:dye", Items.DYE, 4, lapis);
+      EnchantScenarios.giveBoth(h, toolId, tool, "minecraft:dye", Items.DYE, 4, lapis);
+    } else {
+      EnchantScenarios.give(h, toolId, tool, 0, 1);
     }
     return table;
   }

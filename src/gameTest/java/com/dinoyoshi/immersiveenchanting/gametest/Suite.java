@@ -9,7 +9,7 @@ import org.lwjgl.opengl.Display;
 /** Creates the test world, runs every scenario, writes the report and exits the JVM. */
 final class Suite {
 
-  private static final long TIME_LIMIT_MS = 2_400_000L;
+  private static final long TIME_LIMIT_MS = 900_000L;
   private static final String ONLY_PROPERTY = "immersiveenchanting.gameTestOnly";
   private static final String REPEAT_PROPERTY = "immersiveenchanting.gameTestRepeat";
   private static final String WORLD_NAME = "immersiveenchanting-gametest";
