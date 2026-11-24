@@ -37,7 +37,11 @@ final class EnchantScenarios {
   private static final Item CACTUS = Item.getItemFromBlock(Blocks.CACTUS);
   private static final int XP_LEVELS = 10;
   private static final int PLAYER_SLOTS_START = 3;
-  private static final int SETTLE_TICKS = 40;
+
+  /**
+   * How long a refused request is given to arrive and be handled before nothing-happened is read.
+   */
+  private static final int REFUSAL_TICKS = 10;
 
   private EnchantScenarios() {}
 
@@ -89,7 +93,7 @@ final class EnchantScenarios {
           ModPackets.sendToServer(new EnchantPacket(LOOTING, 1));
           return null;
         });
-    h.awaitTicks(SETTLE_TICKS);
+    awaitRefused(h);
 
     h.check(enchantLevel(h, Enchantments.LOOTING) == 0, "looting was applied");
     h.check(fuelCount(h) == 10, "lapis is " + fuelCount(h) + ", not 10");
@@ -137,7 +141,7 @@ final class EnchantScenarios {
           ModPackets.sendToServer(new EnchantPacket(SHARPNESS, 4));
           return null;
         });
-    h.awaitTicks(SETTLE_TICKS);
+    awaitRefused(h);
 
     h.check(enchantLevel(h, Enchantments.SHARPNESS) == 2, "sharpness is not still II");
     h.check(costCount(h) == 1, "flint is " + costCount(h) + ", not 1");
@@ -184,7 +188,7 @@ final class EnchantScenarios {
       SoundRecorder.clear();
       clickNode(h, SHARPNESS, level);
       awaitServerEnchant(h, Enchantments.SHARPNESS, level);
-      h.awaitTicks(10);
+      awaitSynced(h);
 
       boolean beacon = false;
       boolean tableSound = false;
@@ -215,7 +219,7 @@ final class EnchantScenarios {
     loadLapis(h);
     awaitClientNode(h, SHARPNESS, 1);
     clickNode(h, SHARPNESS, 1);
-    h.awaitTicks(SETTLE_TICKS);
+    awaitRefused(h);
 
     h.check(enchantLevel(h, Enchantments.SHARPNESS) == 0, "sharpness was applied");
     h.check(fuelCount(h) == 10, "lapis is " + fuelCount(h) + ", not 10");
@@ -343,9 +347,28 @@ final class EnchantScenarios {
   }
 
   static void give(Harness h, String id, Item item, int meta, int count) throws Exception {
-    String player = h.clientPlayerName();
+    awaitGiven(h, id, item, meta, count, sendGive(h, id, item, meta, count));
+  }
+
+  /** Gives a tool and then its fuel in one go, waiting for both at the end. */
+  static void giveBoth(
+      Harness h, String toolId, Item tool, String fuelId, Item fuel, int fuelMeta, int fuelCount)
+      throws Exception {
+    int toolBefore = sendGive(h, toolId, tool, 0, 1);
+    int fuelBefore = sendGive(h, fuelId, fuel, fuelMeta, fuelCount);
+    awaitGiven(h, toolId, tool, 0, 1, toolBefore);
+    awaitGiven(h, fuelId, fuel, fuelMeta, fuelCount, fuelBefore);
+  }
+
+  private static int sendGive(Harness h, String id, Item item, int meta, int count)
+      throws Exception {
     int before = h.onClient(() -> countOnClient(item, meta));
-    h.runServerCommand("give " + player + " " + id + " " + count + " " + meta);
+    h.runServerCommand("give " + h.clientPlayerName() + " " + id + " " + count + " " + meta);
+    return before;
+  }
+
+  private static void awaitGiven(Harness h, String id, Item item, int meta, int count, int before)
+      throws Exception {
     h.awaitUntil(
         "the " + id + " to reach the client",
         false,
@@ -386,7 +409,7 @@ final class EnchantScenarios {
   }
 
   /** Moves whatever the table slot holds back to the first empty slot of the player's inventory. */
-  private static void clearToPlayer(Harness h, Function<EnchantingTableMenu, Slot> target)
+  static void clearToPlayer(Harness h, Function<EnchantingTableMenu, Slot> target)
       throws Exception {
     h.onClient(
         () -> {
@@ -471,17 +494,27 @@ final class EnchantScenarios {
   }
 
   static Node findNode(EnchantingTableScreen screen, String branch, int position) {
+    Node node = nodeOrNull(screen, branch, position);
+    if (node == null) {
+      throw new IllegalStateException("no " + branch + " node at level " + position);
+    }
+    return node;
+  }
+
+  private static Node nodeOrNull(EnchantingTableScreen screen, String branch, int position) {
     for (Node node : screen.enchantingTab().branchManager().getAllNodes()) {
       if (node.branchId().equals(branch) && node.getPosition() == position - 1) {
         return node;
       }
     }
-    throw new IllegalStateException("no " + branch + " node at level " + position);
+    return null;
   }
 
   // Observation.
 
-  /** Waits until the table offers both reference enchantments, then lets the branches settle. */
+  /**
+   * Waits until the table offers both reference enchantments, then the node wait covers the screen.
+   */
   static void awaitOffer(Harness h) throws Exception {
     h.awaitUntil(
         "the table to offer sharpness and unbreaking",
@@ -495,7 +528,6 @@ final class EnchantScenarios {
           return offered.size() == 2 && offered.contains(SHARPNESS) && offered.contains(UNBREAKING);
         },
         200);
-    h.awaitTicks(SETTLE_TICKS);
   }
 
   /** Waits for the reference offer, then for the node. */
@@ -514,15 +546,24 @@ final class EnchantScenarios {
           if (screen == null) {
             return false;
           }
-          for (Node node : screen.enchantingTab().branchManager().getAllNodes()) {
-            if (node.branchId().equals(branch) && node.getPosition() == position - 1) {
-              return true;
-            }
+          Node node = nodeOrNull(screen, branch, position);
+          if (node == null) {
+            return false;
           }
-          return false;
+          panToNode(screen, node);
+          return hoverOpensTooltip(screen, node);
         },
         200);
-    h.awaitTicks(SETTLE_TICKS);
+  }
+
+  /** Whether hovering the middle of the node opens its tooltip, which a click needs. */
+  private static boolean hoverOpensTooltip(EnchantingTableScreen screen, Node node) {
+    int x = (int) screen.canvas().canvasToScreen(node.canvasX() + Node.WIDTH / 2f, 0).x;
+    int y = (int) screen.canvas().canvasToScreen(0, node.canvasY() + Node.HEIGHT / 2f).y;
+    screen.drawScreen(0, 0, 0F);
+    screen.drawScreen(x, y, 0F);
+    NodeTooltip tooltip = screen.tooltipManager().getActiveTooltip();
+    return tooltip != null && node.branchId().equals(tooltip.node().branchId());
   }
 
   static void awaitClientEnchant(Harness h, Enchantment enchantment, int level) throws Exception {
@@ -536,7 +577,78 @@ final class EnchantScenarios {
                   == level;
         },
         200);
-    h.awaitTicks(SETTLE_TICKS);
+    awaitSynced(h);
+  }
+
+  /**
+   * Waits until the client's table slots hold what the server's do. A dedicated server cannot be
+   * read from here, so there the sync gets a short fixed wait.
+   */
+  static void awaitSynced(Harness h) throws Exception {
+    if (Harness.dedicated()) {
+      h.awaitTicks(REFUSAL_TICKS);
+      return;
+    }
+    for (int i = 0; ; i++) {
+      List<ItemStack> server = h.onServer(() -> slots(serverMenu(h)));
+      boolean same =
+          h.onClient(
+              () -> {
+                EnchantingTableMenu menu = clientMenu();
+                return menu != null && sameStacks(server, slots(menu));
+              });
+      if (same) {
+        return;
+      }
+      if (i >= 200) {
+        throw new ScenarioFailed("timed out waiting for the client table to match the server");
+      }
+      h.awaitTicks(1);
+    }
+  }
+
+  /**
+   * Waits for a request the server refuses. Nothing changes, so there is nothing to wait for: the
+   * request is given a few ticks to arrive, then the server is asked to finish what it has queued.
+   */
+  static void awaitRefused(Harness h) throws Exception {
+    h.awaitTicks(REFUSAL_TICKS);
+    if (!Harness.dedicated()) {
+      h.onServer(() -> null);
+    }
+    awaitSynced(h);
+  }
+
+  /** Waits until the client has started the named sound. */
+  static void awaitSound(Harness h, String name) throws Exception {
+    h.awaitUntil(
+        "the client to play " + name,
+        false,
+        () -> {
+          for (SoundRecorder.Played played : SoundRecorder.heard()) {
+            if (played.name.equals(name)) {
+              return true;
+            }
+          }
+          return false;
+        },
+        200);
+  }
+
+  private static List<ItemStack> slots(EnchantingTableMenu menu) {
+    return Arrays.asList(
+        menu.getToolSlot().getStack().copy(),
+        menu.getFuelSlot().getStack().copy(),
+        menu.getCostSlot().getStack().copy());
+  }
+
+  private static boolean sameStacks(List<ItemStack> a, List<ItemStack> b) {
+    for (int i = 0; i < a.size(); i++) {
+      if (!ItemStack.areItemStacksEqual(a.get(i), b.get(i))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   static void awaitServerEnchant(Harness h, Enchantment enchantment, int level) throws Exception {

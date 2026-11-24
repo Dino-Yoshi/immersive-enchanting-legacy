@@ -78,6 +78,7 @@ final class Scenarios {
     scenarios.addAll(RemovalScenarios.all());
     scenarios.addAll(TransmuteScenarios.all());
     scenarios.addAll(FidelityScenarios.all());
+    scenarios.addAll(EnchantmentMatrixScenarios.all());
     return scenarios;
   }
 

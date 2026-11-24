@@ -8,7 +8,9 @@ Two parts: a runner that checks the steps a machine can check, and about five mi
 scripts/playthrough.sh verify
 ```
 
-It runs the unit tests, the game tests and the dedicated-server tests on a headless display (nothing opens on your screen, about 8 minutes) and prints one line per checklist step: `PASS`, `FAIL` or `MISSING`, with the scenario behind each. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 34 is in it except the by-hand looks below.
+It runs the unit tests, the game tests and the dedicated-server tests on a headless display (nothing opens on your screen, about 6 minutes) and prints one line per checklist step: `PASS`, `FAIL` or `MISSING`, with the scenario behind each. Run this full pass before merging into `feature/mvp` and before a release.
+
+`scripts/playthrough.sh verify --quick` is the shorter pass, about 3 minutes. It leaves out the scenarios that buy every level of every enchantment (steps 37 to 44), and those steps show as `SKIP` instead of failing. The enchantment table check (step 36) and the other steps still run. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 44 is in it except the by-hand looks below.
 
 A step is a fail when any scenario behind it fails, so a red line names the exact scenario to look at.
 
@@ -97,3 +99,16 @@ The original steps, kept as the reference the runner covers. Steps marked in `sc
 - [ ] 32. Set `disableAncientBookRequirement=true` on the server and rejoin: every enabled enchantment is unlocked without books. Set it back.
 - [ ] 33. With a second player nearby, put a sword in the table: the other player sees it floating above the book. They also see it after walking away and coming back.
 - [ ] 34. Restart the server: the table still holds its items and the shelves still hold their books.
+
+### Every enchantment
+
+- [ ] 35. Every enabled enchantment has a cost file, a node sound and a tool that takes it. `docs/enchantment-matrix.md` lists them.
+- [ ] 36. Each tool shows exactly the enchantments that apply to it.
+- [ ] 37. to 42. Sword, bow, pickaxe, fishing rod, helmet and boots: every level of every enchantment can be bought, the item gets the level, the costs are taken, and the table and beacon sounds play.
+
+- [ ] 43. Every other tool (axe, shovel, hoe, shears, shield, elytra, flint and steel, chestplate, leggings, and the rest of each tool's list) can buy level I of each enchantment it takes. Afterwards the table drops the enchantments that clash with it, such as Smite after Sharpness.
+- [ ] 44. A plain book takes any enchantment at its top level, becomes an enchanted book, and can take a second enchantment.
+
+The buy-every-level scenarios use the costs shipped in the jar, not the game test's Knockback override.
+
+By hand, only the feel is left: do the hover sounds suit their enchantments, and are the costs sensible to gather.

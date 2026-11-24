@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
+import com.dinoyoshi.immersiveenchanting.datapack.node_sounds.NodeSoundMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -7,6 +8,8 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.PositionedSound;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.sound.PlaySoundEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.ReflectionHelper;
@@ -27,6 +30,22 @@ final class SoundRecorder {
               "minecraft:entity.evocation_illager.cast_spell",
               "minecraft:entity.evocation_illager.prepare_summon"));
 
+  private static Set<String> nodeSounds;
+
+  /** The hover sounds the mod maps to enchantments, vanilla or its own. */
+  private static synchronized Set<String> nodeSounds() {
+    if (nodeSounds == null) {
+      nodeSounds = new HashSet<>();
+      NodeSoundMap map = NodeSoundMap.bundled();
+      for (ResourceLocation key : Enchantment.REGISTRY.getKeys()) {
+        if (map.contains(key.toString())) {
+          nodeSounds.add(map.get(key.toString()).sound());
+        }
+      }
+    }
+    return nodeSounds;
+  }
+
   /**
    * Records the mod's sounds and the vanilla ones it plays at the table, with the volume and pitch
    * they are asked for. The event fires before the game resolves the sound file, so the record's
@@ -36,7 +55,7 @@ final class SoundRecorder {
   public void onPlaySound(PlaySoundEvent event) {
     ISound sound = event.getSound();
     String name = sound.getSoundLocation().toString();
-    if (!(name.startsWith(MODID + ":") || VANILLA.contains(name))
+    if (!(name.startsWith(MODID + ":") || VANILLA.contains(name) || nodeSounds().contains(name))
         || !(sound instanceof PositionedSound)) {
       return;
     }
