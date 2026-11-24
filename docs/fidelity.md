@@ -53,7 +53,12 @@ Metric: differing pixels of 468,120 (percent). Figures are from the final compar
 - **Item and enchantment textures and models.** Items (sword, lapis, cactus, Ancient Book, the tab icon) use the 1.12.2 item models and textures, as the ticket allows.
 - **Enchantment set.** 27 enchantments instead of 40, see 04.
 - **Capture timing.** The search caret blink phase, and the stored toast texts, which are cleared before each capture (advancement toasts are HUD, not the GUI).
+- **Transmute particles.** Upstream spawns a burst of glow particles with the enchanting table particles. 1.12.2 has no glow particle, so the port spawns only the table particles. The screenshots do not cover it.
 
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.
+
+## Running the captures
+
+`scripts/run-headless.sh runGameTests` runs the game on a private headless sway instead of the desktop, so the window keeps the 940x498 frame, is always displayed, and never takes focus, input or a workspace. It still renders on the GPU. It needs `sway` and Xwayland, and also takes `runServerTests`.

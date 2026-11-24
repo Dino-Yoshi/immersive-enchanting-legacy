@@ -15,6 +15,9 @@ final class Suite {
   private static final String WORLD_NAME = "immersiveenchanting-gametest";
   private static final String REPORT_PROPERTY = "immersiveenchanting.gameTestReport";
   private static final String DEFAULT_REPORT = "build/game-tests/report.txt";
+  private static final boolean PREVIEW = Boolean.getBoolean("immersiveenchanting.gameTestPreview");
+  private static final boolean MAXIMIZED =
+      Boolean.getBoolean("immersiveenchanting.gameTestMaximized");
 
   private final Harness harness;
   private final Report report =
@@ -34,10 +37,12 @@ final class Suite {
     try {
       harness.onClient(
           () -> {
-            Display.setResizable(false);
+            Display.setResizable(PREVIEW || MAXIMIZED);
             return null;
           });
-      harness.pinWindow();
+      if (!PREVIEW && !MAXIMIZED) {
+        harness.pinWindow();
+      }
       List<Scenario> scenarios;
       if (Harness.dedicated()) {
         harness.awaitDedicatedWorld();
@@ -48,9 +53,21 @@ final class Suite {
         harness.prepareWorld();
         scenarios = Scenarios.all();
       }
+      if (PREVIEW) {
+        FidelityScenarios.preview(harness);
+        harness.useMaximizedWindow();
+        finished.set(true);
+        Report.note("PREVIEW ready; close the window to exit");
+        return;
+      }
+      if (MAXIMIZED) {
+        harness.useMaximizedWindow();
+        Report.note(
+            "MAXIMIZED functional run; sizing and fidelity scenarios require a separate fixed-frame run");
+      }
       for (int round = 0; round < repeat(); round++) {
         for (Scenario scenario : scenarios) {
-          if (selected(scenario)) {
+          if (selected(scenario) && (!MAXIMIZED || !requiresFixedFrame(scenario))) {
             runScenario(scenario);
           }
         }
@@ -65,6 +82,7 @@ final class Suite {
   }
 
   private void runScenario(Scenario scenario) {
+    Report.note("BEGIN " + scenario.name);
     try {
       report.pass(scenario.name, scenario.body.run(harness));
     } catch (ScenarioFailed e) {
@@ -72,6 +90,7 @@ final class Suite {
     } catch (Exception e) {
       report.fail(scenario.name, "error: " + e);
     }
+    Report.note("END " + scenario.name);
   }
 
   private void watch() {
@@ -107,6 +126,11 @@ final class Suite {
       }
     }
     return false;
+  }
+
+  private static boolean requiresFixedFrame(Scenario scenario) {
+    return "window-sizing".equals(scenario.name)
+        || FidelityScenarios.all().stream().anyMatch(s -> s.name.equals(scenario.name));
   }
 
   private static int repeat() {
