@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -154,6 +155,21 @@ public final class CostRegistry {
     for (Map.Entry<String, CostData> entry : new TreeMap<>(costs).entrySet()) {
       if (!SPECIALS.contains(entry.getKey()) && entry.getValue().enabled()) {
         ids.add(entry.getKey());
+      }
+    }
+    return ids;
+  }
+
+  /**
+   * The registered ids that are not enabled, sorted: switched off in their cost file, or with no
+   * cost file at all.
+   */
+  public List<String> disabledEnchantments(Collection<String> registered) {
+    List<String> ids = new ArrayList<>();
+    for (String id : new TreeSet<>(registered)) {
+      CostData data = costs.get(id);
+      if (data == null || !data.enabled()) {
+        ids.add(id);
       }
     }
     return ids;
