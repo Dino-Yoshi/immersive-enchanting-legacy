@@ -152,8 +152,8 @@ public final class FxHelper {
   }
 
   /**
-   * The transmute effects at the table: four sounds, and enchanting table particles. Upstream's
-   * second burst of glow particles has no 1.12.2 equivalent, so it is left out for now.
+   * The transmute effects at the table: four sounds, and enchanting table particles. Upstream also
+   * spawns a burst of glow particles, which 1.12.2 does not have, so that burst is left out.
    */
   public static void playTransmute(WorldServer world, BlockPos tablePos) {
     world.playSound(
