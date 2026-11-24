@@ -57,3 +57,7 @@ Metric: differing pixels of 468,120 (percent). Figures are from the final compar
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.
+
+## Running the captures
+
+`scripts/run-headless.sh runGameTests` runs the game on a private headless sway instead of the desktop, so the window keeps the 940x498 frame, is always displayed, and never takes focus, input or a workspace. It still renders on the GPU. It needs `sway` and Xwayland, and also takes `runServerTests`.
