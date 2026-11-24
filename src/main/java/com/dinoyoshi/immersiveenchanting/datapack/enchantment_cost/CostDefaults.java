@@ -10,14 +10,14 @@ import java.util.List;
 import java.util.Map;
 
 /** The default cost files shipped in the jar, listed in index.txt. */
-final class CostDefaults {
+public final class CostDefaults {
 
   private static final String FOLDER = "assets/immersiveenchanting/enchantment_costs/";
 
   private CostDefaults() {}
 
   /** Map keys are paths without ".json", such as {@code minecraft/sharpness}. */
-  static Map<String, String> read() throws IOException {
+  public static Map<String, String> read() throws IOException {
     ClassLoader loader = CostDefaults.class.getClassLoader();
     Map<String, String> defaults = new HashMap<>();
     for (String key : lines(resource(loader, FOLDER + "index.txt"))) {
