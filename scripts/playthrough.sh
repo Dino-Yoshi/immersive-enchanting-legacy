@@ -9,6 +9,8 @@
 #   scripts/playthrough.sh override on|off  add or remove the Sharpness cost override (2 flint) and restart
 #   scripts/playthrough.sh restart | stop | status
 #   scripts/playthrough.sh reset          stop and delete the server, world and client folders
+#   scripts/playthrough.sh verify [--no-run]  run the unit, game and server tests headless and report every
+#                                         checklist step (--no-run reads the last results instead)
 #
 # The world is flat and peaceful, with a staged shelf station and enchanting station next to the spawn,
 # a chest with the whole kit, and 30 levels given on every join. The server listens on 127.0.0.1:25588.
@@ -185,6 +187,17 @@ set_config() { # key value
   start
 }
 
+# Runs every automated check and reports each checklist step, so only the by-hand looks are left.
+verify() {
+  if [ "${1:-}" != "--no-run" ]; then
+    mkdir -p "$repo/build"
+    echo "running the unit, game and server tests headless, about 8 minutes (log: build/playthrough-verify.log)..."
+    "$here/run-headless.sh" -q --continue cleanTest test runGameTests runServerTests \
+      > "$repo/build/playthrough-verify.log" 2>&1 || true
+  fi
+  python3 -I "$here/playthrough-verify.py" "$repo" "$here/playthrough-steps.tsv"
+}
+
 case "${1:-}" in
   start) start ;;
   stop) stop ;;
@@ -212,6 +225,7 @@ case "${1:-}" in
     rm -rf "$server" "$root/client" "$root/client2" "$root/staged" "$root/kit-given"
     echo "playthrough folders deleted"
     ;;
+  verify) shift; verify "$@" ;;
   watch) watch_joins ;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
