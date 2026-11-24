@@ -22,7 +22,10 @@ public final class ImmersiveEnchantingCommand extends CommandBase {
 
   private static final List<SubCommand> SUBCOMMANDS =
       Arrays.<SubCommand>asList(
-          new EnabledEnchantments(), new DisabledEnchantments(), new GenerateEmptyDatapack());
+          new EnabledEnchantments(),
+          new DisabledEnchantments(),
+          new GiveRandomAncientBook(),
+          new GenerateEmptyDatapack());
 
   @Override
   public String getName() {
