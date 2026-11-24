@@ -36,6 +36,8 @@ import net.minecraft.world.GameType;
 import net.minecraft.world.World;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.fml.common.Loader;
+import org.lwjgl.opengl.Display;
+import org.lwjgl.opengl.DisplayMode;
 
 /** The scenario list. */
 final class Scenarios {
@@ -52,6 +54,7 @@ final class Scenarios {
         new ArrayList<>(
             Arrays.asList(
                 new Scenario("smoke", Scenarios::smoke),
+                new Scenario("window-sizing", Scenarios::windowSizing),
                 new Scenario("ancient-book-tooltip", Scenarios::ancientBookTooltip),
                 new Scenario("cost-override", Scenarios::costOverride),
                 new Scenario("shelf-insert-remove", Scenarios::shelfInsertRemove),
@@ -357,6 +360,28 @@ final class Scenarios {
     List<String> sharpness =
         h.onClient(
             () -> tooltip(Minecraft.getMinecraft().player.inventory.getStackInSlot(sharpnessSlot)));
+  /** A capture recovers after the window and renderer have been resized. */
+  private static String windowSizing(Harness h) throws Exception {
+    h.onClient(
+        () -> {
+          Display.setDisplayMode(new DisplayMode(Harness.FRAME_WIDTH, 1011));
+          Minecraft.getMinecraft().resize(Harness.FRAME_WIDTH, 1011);
+          return null;
+        });
+    h.screenshot("window-sizing");
+    h.onClient(
+        () -> {
+          Minecraft mc = Minecraft.getMinecraft();
+          h.check(
+              mc.getFramebuffer().framebufferWidth == Harness.FRAME_WIDTH
+                  && mc.getFramebuffer().framebufferHeight == Harness.FRAME_HEIGHT,
+              "the framebuffer did not return to the capture size");
+          h.check(mc.gameSettings.guiScale == 2, "the GUI scale changed");
+          return null;
+        });
+    return "the window and framebuffer recover to 940x498 at GUI scale 2";
+  }
+
     List<String> replicated =
         h.onClient(
             () ->

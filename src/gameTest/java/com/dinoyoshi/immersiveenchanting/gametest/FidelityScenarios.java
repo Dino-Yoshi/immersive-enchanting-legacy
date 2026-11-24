@@ -74,6 +74,11 @@ final class FidelityScenarios {
 
   // The states, in the reference's order.
 
+  static void preview(Harness h) throws Exception {
+    open(h, scene(h, 1, true, false));
+    h.releasePointer();
+  }
+
   private static String sceneOnly(Harness h) throws Exception {
     scene(h, 0, true, false);
     h.screenshot("00-scene");

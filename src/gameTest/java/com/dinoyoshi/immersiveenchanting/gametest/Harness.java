@@ -28,6 +28,8 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.GameType;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
@@ -62,6 +64,7 @@ final class Harness {
   private volatile UUID playerId;
   private volatile String worldName;
   private volatile int[] pointer;
+  private boolean fixedFrame = true;
 
   /** True when the run joins a dedicated server instead of launching its own world. */
   static boolean dedicated() {
@@ -357,42 +360,117 @@ final class Harness {
    * before each grab. Hyprland's hyprctl floats and sizes the game's own window, by its pid.
    */
   void pinWindow() throws Exception {
+    moveWindowToWorkspace();
     for (int attempt = 0; attempt < 3 && !atFrameSize(); attempt++) {
       onClient(
           () -> {
             Display.setDisplayMode(new DisplayMode(FRAME_WIDTH, FRAME_HEIGHT));
+            // Recreating the native window need not send Minecraft a resize event.
+            Minecraft.getMinecraft().resize(FRAME_WIDTH, FRAME_HEIGHT);
             return null;
           });
+      moveWindowToWorkspace();
       floatOwnWindow();
       awaitTicks(20);
     }
   }
 
   private boolean atFrameSize() throws Exception {
-    return onClient(() -> Display.getWidth() == FRAME_WIDTH && Display.getHeight() == FRAME_HEIGHT);
+    return onClient(
+        () -> {
+          Minecraft mc = Minecraft.getMinecraft();
+          return Display.getWidth() == FRAME_WIDTH
+              && Display.getHeight() == FRAME_HEIGHT
+              && mc.displayWidth == FRAME_WIDTH
+              && mc.displayHeight == FRAME_HEIGHT
+              && mc.getFramebuffer().framebufferWidth == FRAME_WIDTH
+              && mc.getFramebuffer().framebufferHeight == FRAME_HEIGHT;
+        });
   }
 
   private static void floatOwnWindow() {
-    String name = ManagementFactory.getRuntimeMXBean().getName();
-    String pid = "pid:" + name.substring(0, name.indexOf('@'));
+    String pid = ownWindowSelector();
+    // Try Lua dispatchers first, falling back to the legacy syntax.
+    if (hyprctl("dispatch", "hl.dsp.window.float({ action = 'enable', window = '" + pid + "' })")) {
+      hyprctl(
+          "dispatch",
+          "hl.dsp.window.resize({ x = "
+              + FRAME_WIDTH
+              + ", y = "
+              + FRAME_HEIGHT
+              + ", relative = false, window = '"
+              + pid
+              + "' })");
+      return;
+    }
     hyprctl("dispatch", "setfloating", pid);
     hyprctl(
         "dispatch", "resizewindowpixel", "exact " + FRAME_WIDTH + " " + FRAME_HEIGHT + "," + pid);
   }
 
+  private void maximizeWindow() {
+    moveWindowToWorkspace();
+    hyprctl(
+        "dispatch",
+        "hl.dsp.window.fullscreen({ mode = 'maximized', action = 'set', window = '"
+            + ownWindowSelector()
+            + "' })");
+  }
+
+  private static void moveWindowToWorkspace() {
+    Integer workspace = Integer.getInteger("immersiveenchanting.gameTestWorkspace");
+    if (workspace != null && workspace > 0) {
+      hyprctl(
+          "dispatch",
+          "hl.dsp.window.move({ window = '"
+              + ownWindowSelector()
+              + "', workspace = "
+              + workspace
+              + ", follow = false })");
+    }
+  }
+
+  void useMaximizedWindow() throws Exception {
+    fixedFrame = false;
+    onClient(
+        () -> {
+          Display.setResizable(true);
+          return null;
+        });
+    hyprctl(
+        "dispatch",
+        "hl.dsp.window.float({ action = 'disable', window = '" + ownWindowSelector() + "' })");
+    maximizeWindow();
+    awaitTicks(20);
+  }
+
+  private static String ownWindowSelector() {
+    String name = ManagementFactory.getRuntimeMXBean().getName();
+    return "pid:" + name.substring(0, name.indexOf('@'));
+  }
+
   /** Runs hyprctl when it is installed. Anywhere else the window keeps the size it has. */
-  private static void hyprctl(String... arguments) {
+  private static boolean hyprctl(String... arguments) {
     String[] command = new String[arguments.length + 1];
     command[0] = "hyprctl";
     System.arraycopy(arguments, 0, command, 1, arguments.length);
     try {
       Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
-      process.waitFor(5, TimeUnit.SECONDS);
+      if (!process.waitFor(5, TimeUnit.SECONDS)) {
+        process.destroyForcibly();
+        return false;
+      }
+      byte[] out = new byte[4096];
+      int n = process.getInputStream().read(out);
+      return process.exitValue() == 0
+          && n > 0
+          && "ok".equals(new String(out, 0, n, StandardCharsets.UTF_8).trim());
     } catch (IOException e) {
       // Not a Hyprland session.
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     }
+    return false;
   }
 
   /** Waits a few ticks so the frame is drawn, then saves it as name.png. */
@@ -402,7 +480,9 @@ final class Harness {
 
   /** Grabs the frame after delayTicks, so a timed state such as a hold is caught where it is. */
   void screenshot(String name, int delayTicks) throws Exception {
-    pinWindow();
+    if (fixedFrame) {
+      pinWindow();
+    }
     // Recipe and tutorial toasts are world HUD, not the GUI being compared, so they are cleared.
     onClient(
         () -> {
@@ -411,21 +491,40 @@ final class Harness {
         });
     awaitTicks(delayTicks);
     File dir = new File(System.getProperty(SCREENSHOT_DIR_PROPERTY, DEFAULT_SCREENSHOT_DIR));
+    File captureDir = fixedFrame ? dir : new File(dir, "maximized");
+    Files.createDirectories(captureDir.toPath());
     onClient(
         () -> {
           Minecraft mc = Minecraft.getMinecraft();
+          if (fixedFrame) {
+            check(
+                mc.displayWidth == FRAME_WIDTH && mc.displayHeight == FRAME_HEIGHT,
+                "the window is "
+                    + mc.displayWidth
+                    + "x"
+                    + mc.displayHeight
+                    + ", not "
+                    + FRAME_WIDTH
+                    + "x"
+                    + FRAME_HEIGHT);
+          }
           check(
-              mc.displayWidth == FRAME_WIDTH && mc.displayHeight == FRAME_HEIGHT,
-              "the window is "
-                  + mc.displayWidth
-                  + "x"
-                  + mc.displayHeight
-                  + ", not "
-                  + FRAME_WIDTH
-                  + "x"
-                  + FRAME_HEIGHT);
-          ScreenShotHelper.saveScreenshot(
-              dir, name + ".png", mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+              mc.displayWidth == Display.getWidth()
+                  && mc.displayHeight == Display.getHeight()
+                  && mc.getFramebuffer().framebufferWidth == mc.displayWidth
+                  && mc.getFramebuffer().framebufferHeight == mc.displayHeight,
+              "the window, renderer and framebuffer sizes disagree");
+          ITextComponent saved =
+              ScreenShotHelper.saveScreenshot(
+                  captureDir,
+                  name + ".png",
+                  mc.displayWidth,
+                  mc.displayHeight,
+                  mc.getFramebuffer());
+          check(
+              saved instanceof TextComponentTranslation
+                  && "screenshot.success".equals(((TextComponentTranslation) saved).getKey()),
+              "could not save screenshot: " + saved.getUnformattedText());
           return null;
         });
   }
