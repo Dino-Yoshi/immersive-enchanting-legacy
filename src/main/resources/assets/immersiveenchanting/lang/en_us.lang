@@ -60,3 +60,6 @@ immersiveenchanting.command.enabled_enchantments=The following enchantments are 
 immersiveenchanting.command.disabled_enchantments=The following enchantments are disabled OR do not have an enchantment cost file: %s
 immersiveenchanting.command.generate_empty_datapack=Success! The generated folder path is %s
 immersiveenchanting.command.generate_empty_datapack_failed=Could not write the stub cost files: %s
+immersiveenchanting.command.give_random_ancient_book=Gave random Ancient Book to the selected player(s)!
+immersiveenchanting.command.no_target=No target given!
+immersiveenchanting.command.no_enabled=No enabled enchantment to give!
