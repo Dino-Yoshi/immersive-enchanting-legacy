@@ -72,13 +72,13 @@ final class Scenarios {
     scenarios.addAll(TableScenarios.all());
     scenarios.addAll(EnchantingScenarios.all());
     scenarios.addAll(EnchantScenarios.all());
-    scenarios.addAll(EnchantmentMatrixScenarios.all());
     scenarios.addAll(NodeScenarios.all());
     scenarios.addAll(BookTabScenarios.all());
     scenarios.addAll(ReplicateScenarios.all());
     scenarios.addAll(RemovalScenarios.all());
     scenarios.addAll(TransmuteScenarios.all());
     scenarios.addAll(FidelityScenarios.all());
+    scenarios.addAll(EnchantmentMatrixScenarios.all());
     return scenarios;
   }
 

@@ -191,7 +191,7 @@ set_config() { # key value
 verify() {
   if [ "${1:-}" != "--no-run" ]; then
     mkdir -p "$repo/build"
-    echo "running the unit, game and server tests headless, about 8 minutes (log: build/playthrough-verify.log)..."
+    echo "running the unit, game and server tests headless, about 30 minutes (log: build/playthrough-verify.log)..."
     "$here/run-headless.sh" -q --continue cleanTest test runGameTests runServerTests \
       > "$repo/build/playthrough-verify.log" 2>&1 || true
   fi
