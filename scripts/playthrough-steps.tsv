@@ -41,3 +41,12 @@
 42	every boots enchantment (feather falling, depth strider, frost walker) can be bought at every level, with its sounds	game:enchant-all-boots
 43	axes, shovels, hoes, shears, shields, elytra, flint and steel and the armour pieces each take every enchantment that applies, and the table then drops exactly the ones that clash	game:enchant-other-tools-1,game:enchant-other-tools-2,game:enchant-other-tools-3
 44	a plain book takes every enchantment at its top level and becomes an enchanted book, and a second enchantment can be added	game:enchant-book-direct
+45	the Creative Bookshelf is in the enchanting tab as Creative Bookshelf, and breaks into itself with a pickaxe	game:creative-bookshelf-block
+46	a Creative Bookshelf in the table's ring unlocks every enabled enchantment with Ancient Books required, and one just outside the ring unlocks none	game:creative-bookshelf-unlocks
+47	a Creative Bookshelf or a plain book in the tool slot shows one tree node per enabled enchantment	game:creative-bookshelf-tool-tree
+48	a Creative Bookshelf in the tool slot refuses Sharpness I, and nothing is consumed	game:creative-bookshelf-refused
+49	shift-clicking a Creative Bookshelf sends it to the tool slot	game:creative-bookshelf-shift-click
+50	/immersiveenchanting enabledEnchantments lists the enabled enchantments, and a non-op gets no list	server:dedicated-enchantment-lists
+51	/immersiveenchanting disabledEnchantments lists the switched-off and cost-less enchantments, and a non-op gets no list	server:dedicated-enchantment-lists
+52	giveRandomAncientBook gives each op target one book of an enabled enchantment, and refuses a non-op and a missing target	server:dedicated-give-random-book
+53	generateEmptyDatapack writes a stub for every registered enchantment and the special entries, replaces the folder each run, and refuses a level-2 op	server:dedicated-generate-stubs,unit:StubCostFilesTest
