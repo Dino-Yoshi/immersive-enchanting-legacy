@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.util;
 
+import com.dinoyoshi.immersiveenchanting.block.ModBlocks;
 import com.dinoyoshi.immersiveenchanting.block.entity.ChiseledBookshelfBlockEntity;
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
@@ -19,16 +20,17 @@ public final class BookshelfChecker {
 
   /**
    * The enchantment ids unlocked by the Ancient Books in the chiseled bookshelves around the table.
-   * Duplicates are kept. With the Ancient Book requirement off, the enabled enchantments of the
-   * server's registry.
+   * Duplicates are kept. A Creative Bookshelf in the ring, or the Ancient Book requirement being
+   * off, unlocks the enabled enchantments of the server's registry.
    */
   public static List<String> enchantmentsNear(BlockPos table, World world) {
-    if (!ServerConfig.areAncientBooksRequired()) {
+    BlockPos radius = ServerConfig.getBookshelfSearchRadius();
+    List<BlockPos> ring = ringAround(table, radius.getX(), radius.getY(), radius.getZ());
+    if (!ServerConfig.areAncientBooksRequired() || hasCreativeBookshelf(ring, world)) {
       return CostRegistry.server().enabledEnchantments();
     }
-    BlockPos radius = ServerConfig.getBookshelfSearchRadius();
     List<String> result = new ArrayList<>();
-    for (BlockPos pos : ringAround(table, radius.getX(), radius.getY(), radius.getZ())) {
+    for (BlockPos pos : ring) {
       TileEntity tile = world.getTileEntity(pos);
       if (!(tile instanceof ChiseledBookshelfBlockEntity)) {
         continue;
@@ -45,6 +47,15 @@ public final class BookshelfChecker {
       }
     }
     return result;
+  }
+
+  private static boolean hasCreativeBookshelf(List<BlockPos> ring, World world) {
+    for (BlockPos pos : ring) {
+      if (world.getBlockState(pos).getBlock() == ModBlocks.CREATIVE_BOOKSHELF) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
