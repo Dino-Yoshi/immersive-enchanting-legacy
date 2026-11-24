@@ -31,3 +31,11 @@
 32	with the ancient book requirement off every enchantment is unlocked	game:ancient-book-requirement-off
 33	another player sees the item in the table, and again after coming back	server:dedicated-table-sync-to-others
 34	table items and shelf books survive a save and reload	game:table-persists,game:shelf-persists
+35	every enabled enchantment has a cost file, node sound and a tool, and every cost item exists	game:enchantment-matrix
+36	each tool shows exactly the enchantments that apply to it	game:enchantment-branches
+37	every sword enchantment can be bought at every level, with its hover and enchant sounds	game:enchant-all-sword
+38	every bow enchantment can be bought at every level, with its sounds	game:enchant-all-bow
+39	every pickaxe enchantment (efficiency, fortune, silk touch) can be bought at every level, with its sounds	game:enchant-all-pickaxe
+40	every fishing rod enchantment can be bought at every level, with its sounds	game:enchant-all-rod
+41	every helmet enchantment (protections, respiration, aqua affinity, thorns) can be bought at every level, with its sounds	game:enchant-all-helmet
+42	every boots enchantment (feather falling, depth strider, frost walker) can be bought at every level, with its sounds	game:enchant-all-boots

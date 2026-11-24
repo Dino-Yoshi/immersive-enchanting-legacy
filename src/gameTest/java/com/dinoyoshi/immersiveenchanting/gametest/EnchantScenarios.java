@@ -386,7 +386,7 @@ final class EnchantScenarios {
   }
 
   /** Moves whatever the table slot holds back to the first empty slot of the player's inventory. */
-  private static void clearToPlayer(Harness h, Function<EnchantingTableMenu, Slot> target)
+  static void clearToPlayer(Harness h, Function<EnchantingTableMenu, Slot> target)
       throws Exception {
     h.onClient(
         () -> {

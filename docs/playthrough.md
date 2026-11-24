@@ -97,3 +97,11 @@ The original steps, kept as the reference the runner covers. Steps marked in `sc
 - [ ] 32. Set `disableAncientBookRequirement=true` on the server and rejoin: every enabled enchantment is unlocked without books. Set it back.
 - [ ] 33. With a second player nearby, put a sword in the table: the other player sees it floating above the book. They also see it after walking away and coming back.
 - [ ] 34. Restart the server: the table still holds its items and the shelves still hold their books.
+
+### Every enchantment
+
+- [ ] 35. Every enabled enchantment has a cost file, a node sound and a tool that takes it. `docs/enchantment-matrix.md` lists them.
+- [ ] 36. Each tool shows exactly the enchantments that apply to it.
+- [ ] 37. to 42. Sword, bow, pickaxe, fishing rod, helmet and boots: every level of every enchantment can be bought, the item gets the level, the costs are taken, and the table and beacon sounds play.
+
+By hand, only the feel is left: do the hover sounds suit their enchantments, and are the costs sensible to gather. Knockback is bought only to level I in the automated run, because the game test overrides its cost.
