@@ -59,6 +59,7 @@ final class Scenarios {
                 new Scenario("cost-override", Scenarios::costOverride),
                 new Scenario("shelf-insert-remove", Scenarios::shelfInsertRemove),
                 new Scenario("shelf-break-drops", Scenarios::shelfBreakDrops),
+                new Scenario("shelf-reset", Scenarios::shelfReset),
                 new Scenario("shelf-persists", Scenarios::shelfPersists),
                 new Scenario("shelf-enchant-power", Scenarios::shelfEnchantPower)));
     scenarios.addAll(TableScenarios.all());
@@ -168,6 +169,30 @@ final class Scenarios {
     return "both books drop and the shelf does not, and silk touch drops the shelf too";
   }
 
+  /** Resetting a populated fixture leaves no books for the next insertion to pick up. */
+  private static String shelfReset(Harness h) throws Exception {
+    BlockPos shelf = new BlockPos(64, 4, -30);
+    placeShelf(h, shelf);
+    h.holdOnServer(new ItemStack(Items.BOOK, 1));
+    h.check(useSlot(h, shelf, 2) == EnumActionResult.SUCCESS, "the shelf refused a book");
+    awaitHeldCount(h, 0);
+    checkContents(h, shelf, "..B...");
+
+    placeShelf(h, shelf);
+    checkContents(h, shelf, "......");
+    h.check(
+        h.onServer(() -> droppedAround(shelf).isEmpty()),
+        "resetting the shelf left dropped books beside the fixture");
+    h.check(
+        h.onServer(
+            () ->
+                ((ChiseledBookshelfBlockEntity) Harness.world().getTileEntity(shelf))
+                        .getLastInteractedSlot()
+                    == -1),
+        "resetting the shelf kept its last interacted slot");
+    return "the shelf resets without dropped books or an old interacted slot";
+  }
+
   /** Books stay in their slots after the world is saved, quit and opened again. */
   private static String shelfPersists(Harness h) throws Exception {
     BlockPos shelf = new BlockPos(0, 4, -30);
@@ -215,14 +240,23 @@ final class Scenarios {
         .withProperty(BlockHorizontal.FACING, EnumFacing.SOUTH);
   }
 
-  /**
-   * Puts the player south of the shelf, looking north at it, and places a new shelf. The old block
-   * goes first, so books left in the same spot by an earlier run are gone.
-   */
+  /** Places an empty shelf without dropping books left by an earlier run. */
   static void placeShelf(Harness h, BlockPos shelf) throws Exception {
     h.teleport(shelf.getX() + 0.5, shelf.getY(), shelf.getZ() + 3.5, 180F, 20F);
-    h.placeBlock(shelf, Blocks.AIR.getDefaultState());
     h.placeBlock(shelf, shelfState());
+    h.runServerCommand(
+        "blockdata "
+            + shelf.getX()
+            + " "
+            + shelf.getY()
+            + " "
+            + shelf.getZ()
+            + " {Items:[],last_interacted_slot:-1}");
+    h.awaitUntil(
+        "the empty shelf to reach the client",
+        false,
+        () -> "......".equals(contents(Minecraft.getMinecraft().world, shelf)),
+        200);
   }
 
   /** Right-clicks a slot of a shelf facing south, aiming at the middle of the slot's cell. */
@@ -326,6 +360,28 @@ final class Scenarios {
     return false;
   }
 
+  /** A capture recovers after the window and renderer have been resized. */
+  private static String windowSizing(Harness h) throws Exception {
+    h.onClient(
+        () -> {
+          Display.setDisplayMode(new DisplayMode(Harness.FRAME_WIDTH, 1011));
+          Minecraft.getMinecraft().resize(Harness.FRAME_WIDTH, 1011);
+          return null;
+        });
+    h.screenshot("window-sizing");
+    h.onClient(
+        () -> {
+          Minecraft mc = Minecraft.getMinecraft();
+          h.check(
+              mc.getFramebuffer().framebufferWidth == Harness.FRAME_WIDTH
+                  && mc.getFramebuffer().framebufferHeight == Harness.FRAME_HEIGHT,
+              "the framebuffer did not return to the capture size");
+          h.check(mc.gameSettings.guiScale == 2, "the GUI scale changed");
+          return null;
+        });
+    return "the window and framebuffer recover to 940x498 at GUI scale 2";
+  }
+
   /** The world loads, the player is in survival, and the mod is present. */
   private static String smoke(Harness h) throws Exception {
     h.check(Loader.isModLoaded(ImmersiveEnchanting.MODID), "the mod is not loaded");
@@ -360,28 +416,6 @@ final class Scenarios {
     List<String> sharpness =
         h.onClient(
             () -> tooltip(Minecraft.getMinecraft().player.inventory.getStackInSlot(sharpnessSlot)));
-  /** A capture recovers after the window and renderer have been resized. */
-  private static String windowSizing(Harness h) throws Exception {
-    h.onClient(
-        () -> {
-          Display.setDisplayMode(new DisplayMode(Harness.FRAME_WIDTH, 1011));
-          Minecraft.getMinecraft().resize(Harness.FRAME_WIDTH, 1011);
-          return null;
-        });
-    h.screenshot("window-sizing");
-    h.onClient(
-        () -> {
-          Minecraft mc = Minecraft.getMinecraft();
-          h.check(
-              mc.getFramebuffer().framebufferWidth == Harness.FRAME_WIDTH
-                  && mc.getFramebuffer().framebufferHeight == Harness.FRAME_HEIGHT,
-              "the framebuffer did not return to the capture size");
-          h.check(mc.gameSettings.guiScale == 2, "the GUI scale changed");
-          return null;
-        });
-    return "the window and framebuffer recover to 940x498 at GUI scale 2";
-  }
-
     List<String> replicated =
         h.onClient(
             () ->
