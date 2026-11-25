@@ -389,6 +389,11 @@ final class LibraryScenarios {
     try {
       h.teleport(playerX + 0.5, FLOOR_Y, playerZ + 0.5, 0F, 0F);
       awaitChunk(h, 1250, 1250, "loaded=true");
+      // The dig reaches into the chunks west of the footprint; fill fails where they are not
+      // loaded.
+      for (int cz = 1249; cz <= 1251; cz++) {
+        awaitChunk(h, 1249, cz, "loaded=true");
+      }
       clear(h, originX - 5, FLOOR_Y, originZ - 5, FOOTPRINT_X + 10, HEIGHT + 3, FOOTPRINT_Z + 10);
       // Remove the grass and dirt on the west edge and its skirt, so the ground drops there.
       h.runServerCommand(
