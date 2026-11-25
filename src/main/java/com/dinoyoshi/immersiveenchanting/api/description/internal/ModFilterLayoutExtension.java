@@ -3,10 +3,12 @@ package com.dinoyoshi.immersiveenchanting.api.description.internal;
 import com.dinoyoshi.immersiveenchanting.api.description.DescriptionHelper;
 import com.dinoyoshi.immersiveenchanting.api.description.DescriptionLayout;
 import com.dinoyoshi.immersiveenchanting.api.description.DescriptionLayoutExtension;
+import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.ModFilterLine;
 import com.dinoyoshi.immersiveenchanting.api.node.internal.ModFilterNodeData;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeState;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.NodeTooltip;
+import java.util.List;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.text.TextFormatting;
 
@@ -37,11 +39,11 @@ public class ModFilterLayoutExtension implements DescriptionLayoutExtension {
 
   private static void line(
       String key, Node node, TextFormatting colour, DescriptionLayout description) {
-    DescriptionHelper.lineWrap(
-        I18n.format(key, node.getTitle()),
-        colour,
-        DescriptionHelper.DEFAULT_LINE_WIDTH,
-        description,
-        0);
+    List<String> chunks =
+        DescriptionHelper.wrap(
+            I18n.format(key, node.getTitle()), DescriptionHelper.DEFAULT_LINE_WIDTH);
+    for (int i = 0; i < chunks.size(); i++) {
+      description.insertLine(i, new ModFilterLine(colour + chunks.get(i)));
+    }
   }
 }
