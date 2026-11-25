@@ -80,6 +80,7 @@ final class Scenarios {
     scenarios.addAll(FidelityScenarios.all());
     scenarios.addAll(EnchantmentMatrixScenarios.all());
     scenarios.addAll(CreativeBookshelfScenarios.all());
+    scenarios.addAll(DiscScenarios.all());
     return scenarios;
   }
 
