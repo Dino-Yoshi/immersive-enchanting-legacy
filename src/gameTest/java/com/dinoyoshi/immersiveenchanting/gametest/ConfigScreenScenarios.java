@@ -19,6 +19,9 @@ final class ConfigScreenScenarios {
 
   private static final int SCREEN_TICKS = 40;
 
+  private static final List<String> TOP_TITLES =
+      Arrays.asList("Client Settings", "Server Settings");
+
   private static final List<String> SERVER_TITLES =
       Arrays.asList(
           "Bookshelf Search Settings",
@@ -44,6 +47,7 @@ final class ConfigScreenScenarios {
       h.awaitUntil("the config screen", false, () -> mc.currentScreen == top, SCREEN_TICKS);
       h.screenshot("config-screen-top");
       List<String> topLabels = h.onClient(() -> categoryLabels(top));
+      h.check(TOP_TITLES.equals(topLabels), "the top categories are " + topLabels);
       StringBuilder report = new StringBuilder("top: " + topLabels);
       for (Object entry : h.onClient(() -> categoryEntries(top))) {
         String name = h.onClient(() -> elementName(entry)).replace('/', '-');

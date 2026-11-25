@@ -12,6 +12,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
     modid = ImmersiveEnchanting.MODID,
     name = ImmersiveEnchanting.MODID + "/server",
     category = "")
+@Config.LangKey("immersiveenchanting.config.server")
 @Mod.EventBusSubscriber(modid = ImmersiveEnchanting.MODID)
 public final class ServerConfig {
 
