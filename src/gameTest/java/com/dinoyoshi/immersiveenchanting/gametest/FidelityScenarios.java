@@ -6,6 +6,7 @@ import com.dinoyoshi.immersiveenchanting.config.ClientConfig;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import com.dinoyoshi.immersiveenchanting.gui.core.ScreenState;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.EnchantingTab;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.NodeTooltip;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
@@ -31,15 +32,16 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
 /**
- * The reference runner's fourteen states, each set up and driven as the reference does, with the
- * same screenshot name, so every pair compares directly. The table sits at x, 20 blocks apart per
- * state, and the player stands north of it, looking south, as the reference's player does.
+ * The reference runner's states, each set up and driven as the reference does, with the same
+ * screenshot name, so every pair compares directly. The table sits at x, 20 blocks apart per state,
+ * and the player stands north of it, looking south, as the reference's player does.
  */
 final class FidelityScenarios {
 
   private static final String SHARPNESS = "minecraft:sharpness";
   private static final String UNBREAKING = "minecraft:unbreaking";
   private static final String SMITE = "minecraft:smite";
+  private static final String MINECRAFT_FILTER = "immersiveenchanting:mod_filter/minecraft";
   private static final Item CACTUS = Item.getItemFromBlock(Blocks.CACTUS);
   private static final int NEUTRAL = -10;
   private static final int BASE_X = 1000;
@@ -49,6 +51,9 @@ final class FidelityScenarios {
 
   private static final int DEFAULT_CAROUSEL_SPEED = 700;
   private static final int SPACING = 20;
+
+  /** Whether the test holds Tab, read by the screen once per tick in place of the keyboard. */
+  private static volatile boolean tabHeld;
 
   private FidelityScenarios() {}
 
@@ -69,7 +74,8 @@ final class FidelityScenarios {
             new Scenario("11-replicate-tooltip", FidelityScenarios::replicateTooltip),
             new Scenario("12-book-tab-search", FidelityScenarios::bookTabSearch),
             new Scenario("13-zoomed-panned", FidelityScenarios::zoomedPanned),
-            new Scenario("14-empty-table", FidelityScenarios::emptyTable)));
+            new Scenario("14-empty-table", FidelityScenarios::emptyTable),
+            new Scenario("19-mod-filters", FidelityScenarios::modFilters)));
   }
 
   // The states, in the reference's order.
@@ -314,6 +320,57 @@ final class FidelityScenarios {
     closeScreen(h);
     holdCarousel(h, DEFAULT_CAROUSEL_SPEED);
     return "the table open with no tool";
+  }
+
+  /**
+   * Holds Tab with a sword, picks the Minecraft filter, then lets go, as the reference's 19 does.
+   */
+  private static String modFilters(Harness h) throws Exception {
+    BlockPos table = scene(h, 19, true, false);
+    open(h, table);
+    loadSword(h);
+    h.pointAt(NEUTRAL, NEUTRAL);
+    h.screenshot("19a-tree-before-tab");
+    h.onClient(
+        () -> {
+          EnchantingTableScreen.setTabKeyReader(() -> tabHeld);
+          return null;
+        });
+    try {
+      tabHeld = true;
+      h.awaitUntil(
+          "the mod filter view",
+          false,
+          () -> screen().enchantingTab().isDisplay(EnchantingTab.Display.MOD_FILTERS),
+          200);
+      h.awaitTicks(10);
+      h.screenshot("19b-tab-held");
+      int[] at = hover(h, MINECRAFT_FILTER);
+      h.screenshot("19c-minecraft-filter-tooltip");
+      click(h, at);
+      h.awaitTicks(10);
+      h.pointAt(NEUTRAL, NEUTRAL);
+      h.screenshot("19d-minecraft-filter-selected");
+      String filter = h.onClient(() -> String.valueOf(screen().enchantingTab().getFilteredModid()));
+      h.check("minecraft".equals(filter), "the click set the filter to " + filter);
+      tabHeld = false;
+      h.awaitUntil(
+          "the enchantment tree",
+          false,
+          () -> screen().enchantingTab().isDisplay(EnchantingTab.Display.ENCHANTMENTS),
+          200);
+      h.awaitTicks(10);
+      h.screenshot("19e-tree-after-tab");
+    } finally {
+      tabHeld = false;
+      h.onClient(
+          () -> {
+            EnchantingTableScreen.setTabKeyReader(null);
+            return null;
+          });
+    }
+    closeScreen(h);
+    return "holding Tab shows the mod filters; clicking Minecraft filters the tree to it";
   }
 
   // Setup, as the reference does it.
