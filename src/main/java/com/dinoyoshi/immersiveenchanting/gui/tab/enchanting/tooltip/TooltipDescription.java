@@ -1,26 +1,14 @@
 package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip;
 
 import com.dinoyoshi.immersiveenchanting.api.description.DescriptionLayout;
-import com.dinoyoshi.immersiveenchanting.api.description.DescriptionLayoutExtension;
-import com.dinoyoshi.immersiveenchanting.api.description.internal.EnchantLayoutExtension;
-import com.dinoyoshi.immersiveenchanting.api.description.internal.ModFilterLayoutExtension;
-import com.dinoyoshi.immersiveenchanting.api.description.internal.ReplicateLayoutExtension;
-import com.dinoyoshi.immersiveenchanting.api.description.internal.TransmuteLayoutExtension;
+import com.dinoyoshi.immersiveenchanting.api.description.TooltipDescriptionExtensions;
 import com.dinoyoshi.immersiveenchanting.gui.core.NineSliceSprite;
 import com.dinoyoshi.immersiveenchanting.gui.core.Sprite;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
-import java.util.Arrays;
-import java.util.List;
 
 /** The box under a node tooltip's title, with the node's description and the lock hint. */
 public class TooltipDescription extends TooltipComponent {
 
-  private static final List<DescriptionLayoutExtension> EXTENSIONS =
-      Arrays.<DescriptionLayoutExtension>asList(
-          new EnchantLayoutExtension(),
-          new TransmuteLayoutExtension(),
-          new ReplicateLayoutExtension(),
-          new ModFilterLayoutExtension());
   private static final int TOP_OFFSET = Node.HEIGHT - 10;
   private static final int TEXT_X = 4;
   private static final int TEXT_Y = 12;
@@ -58,10 +46,7 @@ public class TooltipDescription extends TooltipComponent {
   }
 
   private void rebuild() {
-    layout.clear();
-    for (DescriptionLayoutExtension extension : EXTENSIONS) {
-      extension.extendLayout(layout, tooltip);
-    }
+    TooltipDescriptionExtensions.rebuild(tooltip, layout);
   }
 
   public DescriptionLayout getDescriptionLayout() {

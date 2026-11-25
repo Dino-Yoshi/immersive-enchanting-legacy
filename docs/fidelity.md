@@ -55,6 +55,10 @@ Metric: differing pixels of 468,120 (percent). Figures are from the final compar
 - **Capture timing.** The search caret blink phase, and the stored toast texts, which are cleared before each capture (advancement toasts are HUD, not the GUI).
 - **Transmute particles.** Upstream spawns a burst of glow particles with the enchanting table particles. 1.12.2 has no glow particle, so the port spawns only the table particles. The screenshots do not cover it.
 
+## Node sounds
+
+- **Resource pack, not datapack.** Upstream reads the node hover sounds from a datapack that the server syncs to the client. The port reads `immersiveenchanting:node_sounds.json` through the client's resource packs instead, so a pack's file replaces the bundled one entirely and a reload (F3+T or a resource pack change) reads it again. Nothing is synced from the server.
+
 ## Loot and villager trades
 
 These differences are checked by the server scenarios, not the screenshots. The loot rules are in `docs/adr/0001-loot-wrapper-over-entry-rewrite.md`.
@@ -144,11 +148,47 @@ The two discs are one class, `MusicDisc`, a subclass of vanilla's `ItemRecord` t
 
 1.12.2 has no song length, so each disc plays its stream to the end. Upstream's songs run 156 and 127 seconds, and nothing in the port stops them early.
 
-**Open: comparator in subtract mode.** A jukebox gives a comparator the disc's item id minus disc 13's id. For a mod item that is in the thousands, so the world caps it at 15, and a comparator reading a jukebox that plays either disc gives 15, as upstream's output of 15 does. Upstream's comparator in subtract mode with a side signal gives 15 minus that side signal; the port still gives 15. An exact match needs a patch to vanilla's jukebox, which the port does not make. Acknowledged and open, not dropped.
+**Accepted deviation: comparator in subtract mode.** A jukebox gives a comparator the disc's item id minus disc 13's id. For a mod item that is in the thousands, so the world caps it at 15, and a comparator reading a jukebox that plays either disc gives 15, as upstream's output of 15 does. Upstream's comparator in subtract mode with a side signal gives 15 minus that side signal; the port still gives 15. An exact match would mean replacing vanilla's jukebox block in the registry or patching it. The gap is not worth either, so the port keeps vanilla's behaviour.
 
-## Branch event
+## API
 
-Branch building goes through a `BuildBranchesEvent` on Forge's event bus, as upstream does. The port's branch factory listens to it and adds the Ancient Book and enchantment branches. The event lives in the API package, but it is not documented as public API yet, so addons should not depend on it.
+The `api` package is public, as upstream's is, and everything in it except the `internal` subpackages is part of the API. The decision and its 1.12.2 differences are in ADR 0003. The table lists each of upstream's API types and the port's counterpart, under the port's root package `com.dinoyoshi.immersiveenchanting`. The notes give the differences. The port adds one internal type that upstream does not have, `api.description.internal.lines.ItemIconDraw`, which draws a cost's icon.
+
+| Upstream type | Port counterpart | Notes |
+| --- | --- | --- |
+| `api.ApiPostEvents` | `api.ApiPostEvents` | Posts on Forge's bus at post-init, not NeoForge's load-complete. |
+| `api.description.DescriptionHelper` | `api.description.DescriptionHelper` | Same. |
+| `api.description.DescriptionLayout` | `api.description.DescriptionLayout` | Same. |
+| `api.description.DescriptionLayoutExtension` | `api.description.DescriptionLayoutExtension` | Same. |
+| `api.description.DescriptionLine` | `api.description.DescriptionLine` | Same. |
+| `api.description.RegisterDescriptionLayoutEvent` | `api.description.RegisterDescriptionLayoutEvent` | Forge bus, client only; a plain `Event`. |
+| `api.description.TooltipDescriptionExtensions` | `api.description.TooltipDescriptionExtensions` | Same. |
+| `api.description.internal.EnchantLayoutExtension` | `api.description.internal.EnchantLayoutExtension` | Internal. |
+| `api.description.internal.ModFilterLayoutExtension` | `api.description.internal.ModFilterLayoutExtension` | Internal. |
+| `api.description.internal.ReplicateLayoutExtension` | `api.description.internal.ReplicateLayoutExtension` | Internal. |
+| `api.description.internal.TransmuteLayoutExtension` | `api.description.internal.TransmuteLayoutExtension` | Internal. |
+| `api.description.internal.lines.EquippedLine` | `api.description.internal.lines.EquippedLine` | Internal. |
+| `api.description.internal.lines.FuelsLine` | `api.description.internal.lines.FuelsLine` | Internal. |
+| `api.description.internal.lines.LevelsLine` | `api.description.internal.lines.LevelsLine` | Internal. |
+| `api.description.internal.lines.MaterialsLine` | `api.description.internal.lines.MaterialsLine` | Internal. |
+| `api.description.internal.lines.ModFilterLine` | `api.description.internal.lines.ModFilterLine` | Internal. Holds one wrapped row of text, not the tooltip. |
+| `api.description.internal.lines.RemoveHintLine` | `api.description.internal.lines.RemoveHintLine` | Internal. |
+| `api.description.internal.lines.RemoveProgressLine` | `api.description.internal.lines.RemoveProgressLine` | Internal. |
+| `api.description.internal.lines.RemovingLine` | `api.description.internal.lines.RemovingLine` | Internal. |
+| `api.description.internal.lines.UnavailableEnchantmentLine` | `api.description.internal.lines.UnavailableEnchantmentLine` | Internal. |
+| `api.node.BranchBuilder` | `api.node.BranchBuilder` | Same. Takes the port's `Canvas`. |
+| `api.node.BuildBranchesEvent` | `api.node.BuildBranchesEvent` | Forge bus, not NeoForge's. Its constructor takes the available enchantment ids, which upstream's does not. |
+| `api.node.ItemIcon` | `api.node.ItemIcon` | Same. |
+| `api.node.NodeClickContext` | `api.node.NodeClickContext` | A final class, not a record. |
+| `api.node.NodeData` | `api.node.NodeData` | Constructor is `(value, handler)`. Upstream's takes an unused id first. |
+| `api.node.NodeIcon` | `api.node.NodeIcon` | Same. |
+| `api.node.NodePayload` | `api.node.NodePayload` | Uses `ResourceLocation`, not `ResourceId`. |
+| `api.node.NodeTemplate` | `api.node.NodeTemplate` | A final class, not a record. The title is a `String`, not a `Component`. |
+| `api.node.SpriteIcon` | `api.node.SpriteIcon` | Uses `ResourceLocation`, not `ResourceId`. |
+| `api.node.internal.EnchantmentNodeData` | `api.node.internal.EnchantmentNodeData` | Internal. |
+| `api.node.internal.ModFilterNodeData` | `api.node.internal.ModFilterNodeData` | Internal. |
+| `api.node.internal.ReplicateNodeData` | `api.node.internal.ReplicateNodeData` | Internal. |
+| `api.node.internal.TransmuteNodeData` | `api.node.internal.TransmuteNodeData` | Internal. |
 
 ## Mod filter
 

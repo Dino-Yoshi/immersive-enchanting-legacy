@@ -12,12 +12,20 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
     modid = ImmersiveEnchanting.MODID,
     name = ImmersiveEnchanting.MODID + "/server",
     category = "")
+@Config.LangKey("immersiveenchanting.config.server")
 @Mod.EventBusSubscriber(modid = ImmersiveEnchanting.MODID)
 public final class ServerConfig {
 
+  @Config.LangKey("immersiveenchanting.config.category.bookshelves")
   public static final Bookshelves bookshelves = new Bookshelves();
+
+  @Config.LangKey("immersiveenchanting.config.category.enchantingtable")
   public static final EnchantingTable enchantingtable = new EnchantingTable();
+
+  @Config.LangKey("immersiveenchanting.config.category.loot")
   public static final Loot loot = new Loot();
+
+  @Config.LangKey("immersiveenchanting.config.category.villagers")
   public static final Villagers villagers = new Villagers();
 
   private ServerConfig() {}

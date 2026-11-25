@@ -82,6 +82,7 @@ final class Scenarios {
     scenarios.addAll(EnchantingScenarios.all());
     scenarios.addAll(EnchantScenarios.all());
     scenarios.addAll(NodeScenarios.all());
+    scenarios.addAll(NodeSoundScenarios.all());
     scenarios.addAll(BookTabScenarios.all());
     scenarios.addAll(ReplicateScenarios.all());
     scenarios.addAll(RemovalScenarios.all());
@@ -94,6 +95,9 @@ final class Scenarios {
     scenarios.addAll(ModFilterTooltipScenarios.all());
     scenarios.addAll(ModFilterClickScenarios.all());
     scenarios.addAll(ModIconScenarios.all());
+    scenarios.addAll(NodeApiScenarios.all());
+    scenarios.addAll(TooltipApiScenarios.all());
+    scenarios.addAll(ConfigScreenScenarios.all());
     return scenarios;
   }
 

@@ -32,10 +32,12 @@ public class DescriptionLayout {
     lines.add(lineNumber, line);
   }
 
+  /** Removes every line. */
   public void clear() {
     lines.clear();
   }
 
+  /** Draws each line below the last, starting at startX, startY. */
   public void render(int startX, int startY, int mouseX, int mouseY) {
     int yOffset = 0;
     for (DescriptionLine line : lines) {
@@ -44,10 +46,12 @@ public class DescriptionLayout {
     }
   }
 
+  /** The height the layout needs, padding included. */
   public int getRenderedHeight() {
     return (lines.size() + 1) * lineSpace + PADDING_HEIGHT;
   }
 
+  /** The width the layout needs, from its longest line. */
   public int getRenderedWidth() {
     return Minecraft.getMinecraft().fontRenderer.getStringWidth(longestText())
         + PADDING_WIDTH
