@@ -51,3 +51,11 @@
 52	giveRandomAncientBook gives each op target one book of an enabled enchantment, and refuses a non-op and a missing target	server:dedicated-give-random-book
 53	generateEmptyDatapack writes a stub for every registered enchantment and the special entries, replaces the folder each run, and refuses a level-2 op	server:dedicated-generate-stubs,unit:StubCostFilesTest
 54	a desert pyramid chest opened on the server fills with the table's loot, the same as its roll, and has no vanilla enchanted book	server:dedicated-desert-pyramid-chest-opens
+55	/immersiveenchanting place builds a desert, jungle or End library whole at the player's spot, for each rotation, and it stays pending until the ring is loaded	server:dedicated-library-each-type-and-rotation,server:dedicated-library-pending-until-ring-loaded
+56	a pending library is pasted in one go once its footprint and the ring around it are loaded, and the build generates no chunks	server:dedicated-library-pending-until-ring-loaded,server:dedicated-library-build-generates-no-chunks
+57	the ground under and around a built library is filled as a beard	server:dedicated-library-beard-and-skirt
+58	a build leaves an existing chiseled bookshelf and its books alone	server:dedicated-library-keeps-existing-shelf
+59	library shelves hold books and Ancient Books at the rolled rates, only Enabled enchantments, and the same seed gives the same contents	server:dedicated-library-shelf-rates,server:dedicated-library-shelf-disabled-never-drawn,server:dedicated-library-shelf-same-seed-same-contents
+60	/immersiveenchanting list shows each recorded library once, is op only, and place refuses a second library on the same spot	server:dedicated-library-list,server:dedicated-library-list-needs-op,server:dedicated-library-no-duplicate,server:dedicated-library-command-refusals
+61	library records survive a server restart, pending and built	server:dedicated-library-survives-restart,server:dedicated-library-after-restart
+# Natural generation is covered by the worldgen phase (report-worldgen.txt), not by a step here.
