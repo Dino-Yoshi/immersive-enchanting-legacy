@@ -86,18 +86,18 @@ One of the up to 8 seeded spots tried in a grid cell, in a fixed order. The firs
 _Avoid_: attempt, roll
 
 **Library site**:
-The chosen spot of a library: its centre, its rotation and its type. Valid means the centre biome is allowed, the surface is not liquid and no vanilla structure overlaps the footprint.
+The chosen candidate of a library: a chunk position and a rotation, from which its centre is worked out. Valid means the centre biome is one the library's type allows, the surface at the centre is not water or lava, and no vanilla structure overlaps the footprint. An End site also needs end stone under the centre and to lie more than 1024 blocks from the origin.
 _Avoid_: spawn point
 
 **Footprint**:
 The area a library covers on the ground, rotated with it.
 
 **Library record**:
-The saved entry for one library in a dimension: type, position, rotation and state. It is what makes a library stay where it was first chosen.
+The saved entry for one library in a dimension: type, position, rotation and state. Each dimension keeps its own records, and one type has at most one record at each x and z. It is what makes a library stay where it was first chosen.
 _Avoid_: structure data, map data
 
 **Pending / Built**:
-The two states of a library record. Pending means the site is chosen but the ground under the footprint and the chunks around it are not all generated yet. Built means the library has been pasted.
+The two states of a library record. Pending means the site is chosen but the chunks under the footprint and the ring of chunks around it are not all loaded and terrain-populated yet. Built means the library has been pasted.
 
 **Beard**:
 The terrain filled under and around a library so it blends in: ground under the footprint (at most 16 deep) and a 4-block tapered skirt. An approximation of upstream's `beard_thin`.

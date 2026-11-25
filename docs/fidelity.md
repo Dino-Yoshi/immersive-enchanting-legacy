@@ -91,7 +91,7 @@ Every template keeps upstream's size (19 x 26 x 21), its 85 chiseled bookshelves
 - Wooden trapdoors become oak trapdoors, and the waxed copper trapdoor becomes an iron trapdoor. 1.12.2 has only oak wood trapdoors.
 - Fence gates keep their wood where 1.12.2 has it. The oak gate is the 1.12.2 fence gate.
 - Cobblestone and mossy cobblestone slabs become cobblestone slabs, and an end stone brick slab becomes a sandstone slab. 1.12.2 has no mossy slab or end stone brick slab.
-- 1.12.2 flower pots need a solid top under them, or they pop off. A flower pot on a bottom slab takes the top half of that slab, which looks the same from the room. An empty pot on a pot (upstream's decorated pot) takes hardened clay under it, since decorated pots are terracotta. The converter fails on any other block under a pot that lacks a solid top.
+- 1.12.2 flower pots need a solid top under them, or they pop off. A flower pot on a bottom slab takes the slab's top half, so the surface under the pot is half a block higher than upstream's and does not look the same. Where a pot stands on another pot, the lower one is upstream's decorated pot, which becomes hardened clay (decorated pots are terracotta). The converter fails on any other block under a pot that lacks a solid top.
 - End stone bricks become end bricks, and cobweb becomes web. The other blocks in upstream's libraries that share a 1.12.2 name keep it (bookshelf, sand, gravel, lapis block, cobblestone, end stone, vines, chorus plant, ladders, end rods, birch stairs, purpur blocks, stained glass and panes).
 
 **Desert**
@@ -114,7 +114,7 @@ Every template keeps upstream's size (19 x 26 x 21), its 85 chiseled bookshelves
 - Tinted glass becomes purple stained glass.
 - Amethyst block becomes purpur block.
 - Deepslate bricks become end stone bricks, and the deepslate brick slab becomes a purpur slab.
-- Every wall and every fence gate becomes a nether brick fence, as approved in game.
+- The End's walls and fence gates become nether brick fences, as approved in game.
 - Chains and soul lanterns become end rods facing up.
 - Crimson stairs become purpur stairs.
 - Six wall posts next to a fence gate are dropped, at template positions (6, 6, 8), (6, 6, 10), (8, 6, 6), (10, 6, 6), (12, 6, 8) and (12, 6, 10). They were dropped in the End palette approved in game.
@@ -129,6 +129,12 @@ Every template keeps upstream's size (19 x 26 x 21), its 85 chiseled bookshelves
 
 - Music discs are not in the bookshelf fill yet. Upstream's two disc entries (0.001 each) stay in the table and yield nothing, so an Ancient Book is still 1% and a book 10% of slots. A disc is added once disc items exist.
 - Rolls are seeded from the world seed and the shelf's position, so a rebuild gives the same books. Upstream rolls from the level's random source.
+
+**Placement and terrain**
+
+- **Positions.** For the same seed, libraries are not at upstream's places. 1.12.2 terrain differs, and the port picks sites with its own grid: each cell tries up to 8 seeded candidates in a fixed order and keeps the first that passes the site rules. The spacing (50 chunks), separation (20) and salts are upstream's, and the first candidate is the vanilla random_spread pick.
+- **Beard.** The terrain beard is an approximation of upstream's `beard_thin`, which is noise-based and not reproduced. The ground under the footprint is filled down to solid ground, at most 16 blocks deep, and a 4-block skirt around it tapers out. The filler is sandstone in the desert, dirt in the jungle and end stone in the End.
+- **Paste.** A library is pasted whole, in one go, once every chunk under its footprint and a one-chunk ring around it is loaded and terrain-populated. It is never built in slices. Its height is taken once, from the ground at the footprint's centre, and existing chiseled bookshelves are left alone.
 
 ## Not in the comparison
 

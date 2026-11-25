@@ -23,6 +23,18 @@ one Ancient Book per enchantment, and `REMOVE` deletes the book instead.
 Librarians stop selling enchanted books while
 `disableEnchantedBookTrades` is on, and it is on by default.
 
+Ancient Libraries are generated buildings full of chiseled bookshelves,
+holding books and some Ancient Books. Each of the three kinds has its own
+look: a desert library in the desert biomes, a jungle library in the jungle
+biomes, and an End library on the End stone of the outer islands, more than
+1024 blocks from the world origin. A library is built once the chunks around
+it have generated, so it appears when a player reaches that area.
+
+An operator can place a library by hand with
+`/immersiveenchanting place <desert|jungle|end> [0|90|180|270]`, which puts
+it where the operator stands. `/immersiveenchanting list` shows the libraries
+recorded in the current dimension, built or still waiting for their chunks.
+
 ## Building
 
 Run `./gradlew build`. The jar is written to `build/libs/`.
