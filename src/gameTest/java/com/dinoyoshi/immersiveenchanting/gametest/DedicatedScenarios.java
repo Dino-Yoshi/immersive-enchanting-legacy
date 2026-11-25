@@ -6,6 +6,7 @@ import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.Cost;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.CostHolder;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.EnchantingTab;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import com.dinoyoshi.immersiveenchanting.util.IEnchantingTableInventory;
@@ -137,7 +138,29 @@ final class DedicatedScenarios {
         new Scenario(
             "dedicated-librarian-enchanted-book-trades",
             DedicatedScenarios::librarianEnchantedBookTrades),
-        new Scenario("dedicated-sme-enchantments-registered", DedicatedScenarios::smeRegistered));
+        new Scenario("dedicated-sme-enchantments-registered", DedicatedScenarios::smeRegistered),
+        new Scenario("dedicated-mod-icons-synced", DedicatedScenarios::modIconsSynced));
+  }
+
+  /**
+   * The dedicated server's mod icon file decides the icons players see. The override is in the
+   * server's config only, so the joining client draws the Enchanted Book on So Many Enchantments.
+   */
+  private static String modIconsSynced(Harness h) throws Exception {
+    BlockPos table = referenceSetUp(h, 1720);
+    ModFilterScenarios.openWithTool(h, table, "minecraft:diamond_sword", Items.DIAMOND_SWORD);
+    try {
+      ModFilterScenarios.holdTab(h, true);
+      ModFilterScenarios.awaitDisplay(h, EnchantingTab.Display.MOD_FILTERS);
+      h.awaitTicks(10);
+      String icon = ModIconScenarios.iconOf(h, "immersiveenchanting:mod_filter/somanyenchantments");
+      h.check(
+          "minecraft:enchanted_book".equals(icon),
+          "the joining client draws " + icon + " for So Many Enchantments");
+    } finally {
+      ModFilterScenarios.cleanUp(h);
+    }
+    return "the server's mod icon file shows an Enchanted Book on the joining client";
   }
 
   /**

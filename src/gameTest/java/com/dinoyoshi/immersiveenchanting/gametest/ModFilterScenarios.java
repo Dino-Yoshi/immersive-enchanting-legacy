@@ -217,7 +217,7 @@ final class ModFilterScenarios {
           EnchantingTableScreen.setTabKeyReader(() -> tabHeld);
           return null;
         });
-    EnchantScenarios.load(h, item, 0, EnchantScenarios::tool);
+    EnchantScenarios.moveToTable(h, item, 0, EnchantScenarios::tool);
     h.awaitUntil(
         itemId + " to reach the client's tool slot",
         false,
