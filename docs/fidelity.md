@@ -155,6 +155,7 @@ Branch building goes through a `BuildBranchesEvent` on Forge's event bus, as ups
 Holding Tab on a tool shows the mod filters, as upstream does. 1.12.2 has no key-release event, so the enchanting screen reads whether Tab is held once per screen tick and switches when that changes. A switch therefore lands within a tick of the key moving.
 
 The bundled mod icon file gives Minecraft the grass block as `minecraft:grass`, which is 1.12.2's item id for it. Mods with no entry show the Ancient Book, and an entry that names a missing item shows no icon.
+The icon file follows the cost files: a `mod_icons.json` in the config folder replaces the bundled map, is read at server start, and is sent to each client at login, so a dedicated server's file decides what players see.
 
 ## Not in the comparison
 
