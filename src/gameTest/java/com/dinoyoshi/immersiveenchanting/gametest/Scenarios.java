@@ -95,6 +95,7 @@ final class Scenarios {
     scenarios.addAll(ModFilterClickScenarios.all());
     scenarios.addAll(ModIconScenarios.all());
     scenarios.addAll(NodeApiScenarios.all());
+    scenarios.addAll(TooltipApiScenarios.all());
     return scenarios;
   }
 

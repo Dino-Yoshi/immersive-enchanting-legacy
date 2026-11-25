@@ -168,7 +168,7 @@ public final class DescriptionHelper {
   }
 
   /** Word-wraps text so that no chunk is longer than width, except for a single long word. */
-  static List<String> wrap(String text, int width) {
+  public static List<String> wrap(String text, int width) {
     List<String> chunks = new ArrayList<>();
     StringBuilder current = new StringBuilder();
     for (String word : text.trim().split("\\s+")) {

@@ -56,6 +56,7 @@ public final class ImmersiveEnchanting {
   @Mod.EventHandler
   public void postInit(FMLPostInitializationEvent event) {
     EnchantedBookTradeGate.install();
+    proxy.postInit(event);
   }
 
   @Mod.EventHandler
