@@ -128,6 +128,12 @@ public final class LibraryBuilder {
           case BOOK:
             shelf.stock(slot, new ItemStack(Items.BOOK));
             break;
+          case ARCANE_MEMORIES:
+            shelf.stock(slot, new ItemStack(ModItems.MUSIC_DISC_ARCANE_MEMORIES));
+            break;
+          case BIBLIOCLASM:
+            shelf.stock(slot, new ItemStack(ModItems.MUSIC_DISC_BIBLIOCLASM));
+            break;
           default:
             break;
         }
