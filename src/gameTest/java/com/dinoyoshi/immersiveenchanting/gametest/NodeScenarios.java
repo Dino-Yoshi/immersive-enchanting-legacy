@@ -268,8 +268,18 @@ final class NodeScenarios {
             + placed.slotOffsetY
             + " px from the viewport centre");
     h.check(placed.outside.isEmpty(), "nodes outside the viewport: " + placed.outside);
+    float zoomBefore = h.onClient(() -> screen().camera().zoom());
+    h.onClient(
+        () -> {
+          CanvasCamera camera = screen().camera();
+          camera.onMouseScrolled(camera.VIEWPORT_X + 12, camera.VIEWPORT_Y + 12, 1.0);
+          return null;
+        });
+    float zoomAfter = h.onClient(() -> screen().camera().zoom());
+    h.check(zoomAfter > zoomBefore, "a wheel notch after reopening did not zoom: " + zoomBefore);
     closeScreen(h);
-    return "reopening with the sword in the table centres the slot and keeps every node inside";
+    return "reopening with the sword in the table centres the slot, keeps every node inside and"
+        + " still zooms";
   }
 
   /** Where the central slot sits against the viewport, and which node centres are outside it. */

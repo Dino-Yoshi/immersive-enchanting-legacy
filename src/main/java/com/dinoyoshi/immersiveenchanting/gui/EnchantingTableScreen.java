@@ -81,6 +81,8 @@ public final class EnchantingTableScreen extends GuiContainer {
     camera = new CanvasCamera(this, guiLeft + VIEWPORT_INSET, guiTop + VIEWPORT_INSET);
     // Size the canvas for the tool first, so the camera centres on the final canvas.
     rebuildBranches();
+    // A tool already in the table counts as just placed, so the canvas pans and zooms at once.
+    camera.setDraggingEnabled(!menu.getToolSlot().getStack().isEmpty());
     camera.centerCameraOnCanvas();
   }
 
