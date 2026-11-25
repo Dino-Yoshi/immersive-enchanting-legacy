@@ -31,6 +31,8 @@ public final class ModCreativeTab {
             EnchantmentUtil.setStoredEnchantment(book, enchantment);
             items.add(book);
           }
+          items.add(new ItemStack(ModItems.MUSIC_DISC_ARCANE_MEMORIES));
+          items.add(new ItemStack(ModItems.MUSIC_DISC_BIBLIOCLASM));
         }
       };
 
