@@ -21,6 +21,14 @@ public final class ClientModels {
         0,
         new ModelResourceLocation(ImmersiveEnchanting.MODID + ":ancient_book", "inventory"));
     ModelLoader.setCustomModelResourceLocation(
+        ModItems.CHISELED_BOOKSHELF,
+        0,
+        new ModelResourceLocation(ImmersiveEnchanting.MODID + ":chiseled_bookshelf", "inventory"));
+    ModelLoader.setCustomModelResourceLocation(
+        ModItems.CREATIVE_BOOKSHELF,
+        0,
+        new ModelResourceLocation(ImmersiveEnchanting.MODID + ":creative_bookshelf", "inventory"));
+    ModelLoader.setCustomModelResourceLocation(
         ModItems.MUSIC_DISC_ARCANE_MEMORIES,
         0,
         new ModelResourceLocation(

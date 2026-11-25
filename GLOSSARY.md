@@ -108,3 +108,10 @@ The roll that stocks every Chiseled Bookshelf in a library when it is built. Eac
 
 **Music disc**:
 One of the mod's two jukebox discs, Arcane Memories and Biblioclasm, both by Alfie. A player finds one only in a library's shelf fill or the creative tab.
+
+**Mod filter**:
+The view the enchanting tab shows while Tab is held on a tool: one node per mod that has an enchantment the tool can take, then an elite All node. Each is a filter, and the one chosen is the active filter, which All clears.
+_Avoid_: mod tab, category
+
+**Mod icon**:
+The item drawn on a mod filter node, read from the mod icon file, which maps a mod id to an item id. A mod with no entry shows the Ancient Book.

@@ -150,6 +150,12 @@ The two discs are one class, `MusicDisc`, a subclass of vanilla's `ItemRecord` t
 
 Branch building goes through a `BuildBranchesEvent` on Forge's event bus, as upstream does. The port's branch factory listens to it and adds the Ancient Book and enchantment branches. The event lives in the API package, but it is not documented as public API yet, so addons should not depend on it.
 
+## Mod filter
+
+Holding Tab on a tool shows the mod filters, as upstream does. 1.12.2 has no key-release event, so the enchanting screen reads whether Tab is held once per screen tick and switches when that changes. A switch therefore lands within a tick of the key moving.
+
+The bundled mod icon file gives Minecraft the grass block as `minecraft:grass`, which is 1.12.2's item id for it. Mods with no entry show the Ancient Book, and an entry that names a missing item shows no icon.
+
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.

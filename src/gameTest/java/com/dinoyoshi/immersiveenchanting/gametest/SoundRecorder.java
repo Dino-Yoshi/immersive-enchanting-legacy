@@ -25,6 +25,7 @@ final class SoundRecorder {
       new HashSet<>(
           Arrays.asList(
               "minecraft:block.enchantment_table.use",
+              "minecraft:block.dispenser.dispense",
               "minecraft:block.enderchest.open",
               "minecraft:entity.firework.large_blast",
               "minecraft:entity.evocation_illager.cast_spell",

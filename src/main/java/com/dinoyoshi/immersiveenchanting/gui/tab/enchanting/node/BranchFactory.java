@@ -1,21 +1,30 @@
 package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node;
 
+import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.api.node.BranchBuilder;
 import com.dinoyoshi.immersiveenchanting.api.node.BuildBranchesEvent;
+import com.dinoyoshi.immersiveenchanting.api.node.ItemIcon;
+import com.dinoyoshi.immersiveenchanting.api.node.NodeIcon;
 import com.dinoyoshi.immersiveenchanting.api.node.NodeTemplate;
 import com.dinoyoshi.immersiveenchanting.api.node.SpriteIcon;
 import com.dinoyoshi.immersiveenchanting.api.node.internal.EnchantmentNodeData;
+import com.dinoyoshi.immersiveenchanting.api.node.internal.ModFilterNodeData;
 import com.dinoyoshi.immersiveenchanting.api.node.internal.ReplicateNodeData;
 import com.dinoyoshi.immersiveenchanting.api.node.internal.TransmuteNodeData;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
+import com.dinoyoshi.immersiveenchanting.datapack.mod_icons.ModIcons;
 import com.dinoyoshi.immersiveenchanting.gui.canvas.Canvas;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.EnchantingTab;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentTextureHelper;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import javax.annotation.Nullable;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -41,13 +50,78 @@ public final class BranchFactory {
     if (stack.getItem() == ModItems.ANCIENT_BOOK) {
       buildAncientBookBranches(branches, registry, stack, available, canvas);
     } else if (!stack.isEmpty()) {
-      for (Enchantment enchantment : applicableEnchantments(stack)) {
+      EnchantingTab tab = canvas.screen().enchantingTab();
+      List<Enchantment> enchantments = applicableEnchantments(stack);
+      if (tab.isDisplay(EnchantingTab.Display.MOD_FILTERS)) {
+        buildModFilterBranches(branches, canvas, enchantments, tab.getFilteredModid());
+        return;
+      }
+      String filtered = tab.getFilteredModid();
+      for (Enchantment enchantment : enchantments) {
         String id = enchantment.getRegistryName().toString();
-        if (!registry.isRegistered(id) || registry.get(id).enabled()) {
+        String namespace = enchantment.getRegistryName().getNamespace();
+        boolean shown = filtered == null || filtered.equals(namespace);
+        if (shown && (!registry.isRegistered(id) || registry.get(id).enabled())) {
           branches.add(buildEnchantingBranch(canvas, stack, enchantment, registry, available));
         }
       }
     }
+  }
+
+  /**
+   * One basic node per mod that has an enchantment for the stack, in the order they first appear,
+   * then the elite All node. Upstream filters on every applicable enchantment, disabled ones too.
+   */
+  private static void buildModFilterBranches(
+      List<NodeBranch> branches,
+      Canvas canvas,
+      List<Enchantment> enchantments,
+      @Nullable String filtered) {
+    Set<String> modids = new LinkedHashSet<>();
+    for (Enchantment enchantment : enchantments) {
+      modids.add(enchantment.getRegistryName().getNamespace());
+    }
+    for (String modid : modids) {
+      addModFilterBranch(
+          branches,
+          canvas,
+          modid,
+          ImmersiveEnchanting.getModName(modid),
+          modid.equals(filtered),
+          NodeTier.BASIC);
+    }
+    addModFilterBranch(
+        branches,
+        canvas,
+        ModFilterNodeData.ALL_MODS,
+        I18n.format("immersiveenchanting.mod_filter.all"),
+        filtered == null,
+        NodeTier.ELITE);
+  }
+
+  private static void addModFilterBranch(
+      List<NodeBranch> branches,
+      Canvas canvas,
+      String modid,
+      String title,
+      boolean active,
+      NodeTier tier) {
+    ItemStack icon = ModIcons.stackFor(modid);
+    NodeIcon nodeIcon = icon.isEmpty() ? null : new ItemIcon(icon);
+    NodeTemplate node =
+        new NodeTemplate(
+            title,
+            0,
+            active ? NodeState.OBTAINED : NodeState.UNOBTAINED,
+            tier,
+            nodeIcon,
+            ModFilterNodeData.create(modid));
+    branches.add(BranchBuilder.of(canvas, modFilterBranchId(modid)).node(node).build());
+  }
+
+  /** The branch id of a mod filter, such as immersiveenchanting:mod_filter/minecraft. */
+  static String modFilterBranchId(String modid) {
+    return ModFilterNodeData.TYPE + "/" + modid;
   }
 
   /** The branches for an Ancient Book: transmute, then replicate. */
