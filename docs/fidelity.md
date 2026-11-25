@@ -146,6 +146,10 @@ The two discs are one class, `MusicDisc`, a subclass of vanilla's `ItemRecord` t
 
 **Open: comparator in subtract mode.** A jukebox gives a comparator the disc's item id minus disc 13's id. For a mod item that is in the thousands, so the world caps it at 15, and a comparator reading a jukebox that plays either disc gives 15, as upstream's output of 15 does. Upstream's comparator in subtract mode with a side signal gives 15 minus that side signal; the port still gives 15. An exact match needs a patch to vanilla's jukebox, which the port does not make. Acknowledged and open, not dropped.
 
+## Branch event
+
+Branch building goes through a `BuildBranchesEvent` on Forge's event bus, as upstream does. The port's branch factory listens to it and adds the Ancient Book and enchantment branches. The event lives in the API package, but it is not documented as public API yet, so addons should not depend on it.
+
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.

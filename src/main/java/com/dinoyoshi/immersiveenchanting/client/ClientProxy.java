@@ -1,7 +1,9 @@
 package com.dinoyoshi.immersiveenchanting.client;
 
 import com.dinoyoshi.immersiveenchanting.CommonProxy;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.BranchFactory;
 import net.minecraft.tileentity.TileEntityEnchantmentTable;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -13,5 +15,6 @@ public final class ClientProxy extends CommonProxy {
   public void init() {
     ClientRegistry.bindTileEntitySpecialRenderer(
         TileEntityEnchantmentTable.class, new EnchantingTableItemRenderer());
+    MinecraftForge.EVENT_BUS.register(BranchFactory.class);
   }
 }
