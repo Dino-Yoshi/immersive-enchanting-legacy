@@ -17,10 +17,12 @@ public final class BranchBuilder {
     this.id = id;
   }
 
+  /** Starts a branch with the given id on the canvas. */
   public static BranchBuilder of(Canvas canvas, String id) {
     return new BranchBuilder(canvas, id);
   }
 
+  /** Adds one node to the branch. */
   public BranchBuilder node(NodeTemplate node) {
     nodes.add(node);
     return this;
@@ -31,6 +33,7 @@ public final class BranchBuilder {
     return this;
   }
 
+  /** Makes the branch from the nodes added so far. */
   public NodeBranch build() {
     return new NodeBranch(canvas, id, nodes);
   }

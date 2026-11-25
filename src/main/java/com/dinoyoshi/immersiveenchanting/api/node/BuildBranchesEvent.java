@@ -13,8 +13,6 @@ import net.minecraftforge.fml.common.eventhandler.Event;
  * Posted on Forge's event bus each time the enchanting tab rebuilds its branches. The internal
  * branches are added by a listener in the node package. Branch angles are assigned after the event,
  * from the final list.
- *
- * <p>Not yet documented as public API.
  */
 public class BuildBranchesEvent extends Event {
 
@@ -37,6 +35,7 @@ public class BuildBranchesEvent extends Event {
     return stack;
   }
 
+  /** The cost registry the tab reads its enchantment costs from. */
   public CostRegistry costRegistry() {
     return costRegistry;
   }
@@ -46,18 +45,22 @@ public class BuildBranchesEvent extends Event {
     return available;
   }
 
+  /** The canvas the branches are drawn on. */
   public Canvas getCanvas() {
     return canvas;
   }
 
+  /** The branches built so far. */
   public List<NodeBranch> getBranches() {
     return branches;
   }
 
+  /** Adds a branch to the list. */
   public void addBranch(NodeBranch branch) {
     branches.add(branch);
   }
 
+  /** Adds several branches to the list. */
   public void addBranches(List<NodeBranch> branches) {
     this.branches.addAll(branches);
   }

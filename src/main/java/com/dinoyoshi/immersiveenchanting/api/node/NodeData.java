@@ -17,6 +17,7 @@ public final class NodeData<T extends NodePayload> {
     this.clickHandler = clickHandler;
   }
 
+  /** The payload's type, which selects its description extensions. */
   public ResourceLocation type() {
     return value.type();
   }
@@ -25,6 +26,7 @@ public final class NodeData<T extends NodePayload> {
     return value;
   }
 
+  /** Runs the click handler with the payload and the click's context. */
   public void onClick(NodeClickContext context) {
     clickHandler.accept(value, context);
   }
