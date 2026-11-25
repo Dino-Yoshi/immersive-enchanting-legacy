@@ -127,7 +127,7 @@ Every template keeps upstream's size (19 x 26 x 21), its 85 chiseled bookshelves
 
 **Contents**
 
-- Music discs are not in the bookshelf fill yet. Upstream's two disc entries (0.001 each) stay in the table and yield nothing, so an Ancient Book is still 1% and a book 10% of slots. A disc is added once disc items exist.
+- Music discs are in the bookshelf fill. Upstream's two disc entries (0.001 each) give Arcane Memories and Biblioclasm. Each entry is picked a quarter of the time, so each disc lands in 1 in 4,000 slots (0.25 x 0.001). The Ancient Book stays at 1% and the book at 10% of slots.
 - Rolls are seeded from the world seed and the shelf's position, so a rebuild gives the same books. Upstream rolls from the level's random source.
 
 **Placement and terrain**
