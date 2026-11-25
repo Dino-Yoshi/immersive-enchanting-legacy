@@ -59,3 +59,8 @@
 60	/immersiveenchanting list shows each recorded library once, is op only, and place refuses a second library on the same spot	server:dedicated-library-list,server:dedicated-library-list-needs-op,server:dedicated-library-no-duplicate,server:dedicated-library-command-refusals
 61	library records survive a server restart, pending and built	server:dedicated-library-survives-restart,server:dedicated-library-after-restart
 62	libraries generate in new chunks of their own biome on a real seeded world: a desert library builds, a plains cell stays empty, a refused candidate passes to the next, a footprint on a village counts as overlapping, End libraries only beyond 1024 blocks over end stone, none in the Nether, and a cell waits while an earlier candidate is unjudged	server:worldgen-library-desert-generates-and-builds,server:worldgen-library-plains-cell-stays-empty,server:worldgen-library-water-candidate-skipped,server:worldgen-library-village-overlap-skipped,server:worldgen-library-end-beyond-1024-over-end-stone,server:worldgen-library-nether-gets-none,server:worldgen-library-unknown-earlier-verdict-waits
+63	the discs end the enchanting tab, are named and rare, are not in vanilla's Misc tab, and their tooltips give their song	game:music-disc-looks
+64	a disc in a jukebox starts its song	game:music-discs-jukebox
+65	a comparator behind a jukebox playing either disc reads 15	game:music-discs-jukebox
+66	a disc stocked on a library shelf shows its slot full, and a click takes it out	game:music-disc-shelf
+67	a disc clicked onto an empty shelf slot stays in hand, and breaking a shelf drops its disc	game:music-disc-shelf

@@ -551,7 +551,7 @@ final class Scenarios {
     return books;
   }
 
-  private static List<String> tooltip(ItemStack stack) {
+  static List<String> tooltip(ItemStack stack) {
     return stack.getTooltip(Minecraft.getMinecraft().player, ITooltipFlag.TooltipFlags.NORMAL);
   }
 
@@ -565,7 +565,7 @@ final class Scenarios {
     return false;
   }
 
-  private static boolean hasText(List<String> lines, String text) {
+  static boolean hasText(List<String> lines, String text) {
     for (String line : lines) {
       if (stripped(line).equals(text) || stripped(line).contains(text)) {
         return true;

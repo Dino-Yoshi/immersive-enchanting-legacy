@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting.gametest;
 
 import com.dinoyoshi.immersiveenchanting.block.ChiseledBookshelfBlock;
 import com.dinoyoshi.immersiveenchanting.block.entity.ChiseledBookshelfBlockEntity;
+import com.dinoyoshi.immersiveenchanting.creativetab.ModCreativeTab;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import java.util.Arrays;
 import java.util.List;
@@ -9,12 +10,16 @@ import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.BlockJukebox;
 import net.minecraft.block.BlockRedstoneWire;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.init.Blocks;
+import net.minecraft.item.EnumRarity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.NonNullList;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -24,6 +29,10 @@ final class DiscScenarios {
 
   private static final String ARCANE_MEMORIES = "immersiveenchanting:arcane_memories";
   private static final String BIBLIOCLASM = "immersiveenchanting:biblioclasm";
+  private static final String ARCANE_MEMORIES_ID = "immersiveenchanting:music_disc_arcane_memories";
+  private static final String BIBLIOCLASM_ID = "immersiveenchanting:music_disc_biblioclasm";
+  private static final String ARCANE_MEMORIES_LINE = "Alfie - Arcane Memories";
+  private static final String BIBLIOCLASM_LINE = "Alfie - Biblioclasm";
   private static final int POWER_ON = 15;
   private static final int SETTLE_TICKS = 200;
 
@@ -32,21 +41,116 @@ final class DiscScenarios {
   static List<Scenario> all() {
     return Arrays.asList(
         new Scenario("music-discs-jukebox", DiscScenarios::jukebox),
-        new Scenario("music-disc-shelf", DiscScenarios::shelfHoldsDisc));
+        new Scenario("music-disc-shelf", DiscScenarios::shelfHoldsDisc),
+        new Scenario("music-disc-looks", DiscScenarios::looks));
   }
 
   private static String jukebox(Harness h) throws Exception {
-    play(h, ModItems.MUSIC_DISC_ARCANE_MEMORIES, ARCANE_MEMORIES, new BlockPos(0, 4, -40));
-    play(h, ModItems.MUSIC_DISC_BIBLIOCLASM, BIBLIOCLASM, new BlockPos(0, 4, -44));
+    play(
+        h,
+        ModItems.MUSIC_DISC_ARCANE_MEMORIES,
+        ARCANE_MEMORIES,
+        new BlockPos(0, 4, -40),
+        "music-disc-now-playing");
+    play(
+        h,
+        ModItems.MUSIC_DISC_BIBLIOCLASM,
+        BIBLIOCLASM,
+        new BlockPos(0, 4, -44),
+        "music-disc-now-playing-biblioclasm");
     return "both discs start their songs in a jukebox, and a comparator reads 15 on the wire";
+  }
+
+  /**
+   * The discs are in the mod's creative tab, last with Arcane Memories first, and not in vanilla's
+   * Misc tab. Each is named Music Disc, is rare, and its tooltip gives its song. The survival
+   * inventory with both discs is photographed, since the creative screen cannot be opened on a
+   * chosen tab from here.
+   */
+  private static String looks(Harness h) throws Exception {
+    NonNullList<ItemStack> tab = NonNullList.create();
+    NonNullList<ItemStack> misc = NonNullList.create();
+    h.onClient(
+        () -> {
+          ModCreativeTab.ENCHANTING.displayAllRelevantItems(tab);
+          CreativeTabs.MISC.displayAllRelevantItems(misc);
+          return null;
+        });
+    int last = tab.size() - 1;
+    h.check(
+        last >= 1
+            && tab.get(last - 1).getItem() == ModItems.MUSIC_DISC_ARCANE_MEMORIES
+            && tab.get(last).getItem() == ModItems.MUSIC_DISC_BIBLIOCLASM,
+        "the enchanting tab does not end with Arcane Memories then Biblioclasm");
+
+    Item[] discs = {ModItems.MUSIC_DISC_ARCANE_MEMORIES, ModItems.MUSIC_DISC_BIBLIOCLASM};
+    String[] lines = {ARCANE_MEMORIES_LINE, BIBLIOCLASM_LINE};
+    for (int i = 0; i < discs.length; i++) {
+      Item disc = discs[i];
+      ItemStack stack = new ItemStack(disc);
+      String name = h.onClient(() -> stack.getDisplayName());
+      h.check("Music Disc".equals(name), "the disc is named " + name + ", not Music Disc");
+      h.check(
+          disc.getRarity(stack) == EnumRarity.RARE,
+          "the disc is not rare, so it is not aqua: " + disc.getRarity(stack));
+      h.check(!holds(misc, disc), "vanilla's Misc tab lists " + name);
+      List<String> tooltip = h.onClient(() -> Scenarios.tooltip(new ItemStack(disc)));
+      h.check(
+          Scenarios.hasText(tooltip, lines[i]),
+          "no tooltip line reads " + lines[i] + " in " + tooltip);
+    }
+
+    String player = h.clientPlayerName();
+    h.runServerCommand("give " + player + " " + ARCANE_MEMORIES_ID + " 1 0");
+    h.runServerCommand("give " + player + " " + BIBLIOCLASM_ID + " 1 0");
+    try {
+      h.awaitUntil(
+          "both discs to reach the client",
+          false,
+          () ->
+              clientHolds(ModItems.MUSIC_DISC_ARCANE_MEMORIES)
+                  && clientHolds(ModItems.MUSIC_DISC_BIBLIOCLASM),
+          SETTLE_TICKS);
+      h.onClient(
+          () -> {
+            Minecraft mc = Minecraft.getMinecraft();
+            mc.displayGuiScreen(new GuiInventory(mc.player));
+            return null;
+          });
+      h.screenshot("music-disc-inventory");
+    } finally {
+      h.onClient(
+          () -> {
+            Minecraft.getMinecraft().displayGuiScreen(null);
+            return null;
+          });
+      h.runServerCommand("clear " + player + " " + ARCANE_MEMORIES_ID);
+      h.runServerCommand("clear " + player + " " + BIBLIOCLASM_ID);
+    }
+    return "both discs are last in the enchanting tab, named, rare, with their song in the tooltip";
+  }
+
+  private static boolean holds(List<ItemStack> stacks, Item disc) {
+    for (ItemStack stack : stacks) {
+      if (stack.getItem() == disc) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean clientHolds(Item disc) {
+    return holds(Minecraft.getMinecraft().player.inventory.mainInventory, disc);
   }
 
   /**
    * Builds a jukebox, a comparator reading it and wire beyond the comparator. A diode's facing is
    * its input side, so the comparator faces west, toward the jukebox. The disc is clicked into the
-   * jukebox with the player's main hand, as a player would, and ejected again.
+   * jukebox with the player's main hand, as a player would, and ejected again. The HUD shows the
+   * "Now playing" line once the song starts, and that frame is saved as shot.
    */
-  private static void play(Harness h, Item disc, String song, BlockPos jukebox) throws Exception {
+  private static void play(Harness h, Item disc, String song, BlockPos jukebox, String shot)
+      throws Exception {
     BlockPos comparator = jukebox.east();
     BlockPos wire = comparator.east();
     h.teleport(jukebox.getX() + 0.5, jukebox.getY(), jukebox.getZ() + 3.5, 180F, 20F);
@@ -64,6 +168,7 @@ final class DiscScenarios {
         h.rightClick(jukebox, EnumFacing.UP, 0.5, 1.0, 0.5) == EnumActionResult.SUCCESS,
         "the jukebox refused " + song);
     h.awaitUntil("the jukebox to start " + song, false, () -> heard(song), SETTLE_TICKS);
+    h.screenshot(shot);
     h.awaitUntil(
         "the comparator to read " + POWER_ON + " on the wire beside " + song,
         true,

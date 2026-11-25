@@ -10,7 +10,7 @@ scripts/playthrough.sh verify
 
 It runs the unit tests, the game tests and the dedicated-server tests on a headless display (nothing opens on your screen, about 6 minutes) and prints one line per checklist step: `PASS`, `FAIL` or `MISSING`, with the scenario behind each. Run this full pass before merging into `feature/mvp` and before a release.
 
-`scripts/playthrough.sh verify --quick` is the shorter pass, about 3 minutes. It leaves out the scenarios that buy every level of every enchantment (steps 37 to 44), and those steps show as `SKIP` instead of failing. The enchantment table check (step 36) and the other steps still run. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 62 is in it except the by-hand looks below.
+`scripts/playthrough.sh verify --quick` is the shorter pass, about 3 minutes. It leaves out the scenarios that buy every level of every enchantment (steps 37 to 44), and those steps show as `SKIP` instead of failing. The enchantment table check (step 36) and the other steps still run. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 67 is in it except the by-hand looks below.
 
 A step is a fail when any scenario behind it fails, so a red line names the exact scenario to look at.
 
@@ -32,6 +32,8 @@ The runner checks counts, items, packets, sounds by name, volume and pitch, and 
 
 For the libraries, the upstream reference photos are in `../ie-reference-runner/build/reference/screenshots/library-*.png`, made by `IE_ONLY_LIBRARIES=1 ./gradlew runReference` in the reference runner. Compare the port's libraries with them by eye. The differences that are known are in `docs/fidelity.md`.
 
+11. **Music discs (steps 63 to 65).** Get both discs from the mod's creative tab, at its end, with Arcane Memories first. The refill chest at `1 4 3` also holds both discs and a jukebox, so you can skip the search. The game test checks the tab, the names, the rarity and the tooltips (step 63), so by hand you only hear the songs and look at how the discs and the "Now playing: Alfie - …" line show. Place the jukebox, put in each disc, and do that.
+
 Anything that looks wrong goes in an issue with its step number.
 
 ## Setting up the by-hand playthrough
@@ -39,7 +41,7 @@ Anything that looks wrong goes in an issue with its step number.
 `scripts/playthrough.sh` sets all of this up, so nothing has to be spawned or placed by hand:
 
 1. `scripts/playthrough.sh start` builds the mod, starts a dedicated server with the mod's own defaults and leaves it running.
-2. `scripts/playthrough.sh client` opens the game as `Developer` (an op) and joins it. The first join stages the world and fills your inventory: a shelf station at `-6 4 8` (one empty shelf, steps 5 to 10), an enchanting station at `6 4 8` (a table with a stocked shelf and an empty one, steps 11 onwards), and a chest at `1 4 3` with the whole kit. Every join sets you to 30 levels.
+2. `scripts/playthrough.sh client` opens the game as `Developer` (an op) and joins it. The first join stages the world and fills your inventory: a shelf station at `-6 4 8` (one empty shelf, steps 5 to 10), an enchanting station at `6 4 8` (a table with a stocked shelf and an empty one, steps 11 onwards), and a chest at `1 4 3` with the whole kit, plus both music discs and a jukebox. Every join sets you to 30 levels. A world staged before the discs were added keeps its old chest, so `scripts/playthrough.sh reset` stages a new one.
 3. The restart steps are one command each: `scripts/playthrough.sh config allowEnchantmentRemoval false` (step 24; use `obfuscateLockedEnchantments` for step 31 and `disableAncientBookRequirement` for step 32) and `scripts/playthrough.sh override on` (step 30; `off` removes it). Each restarts the server. Rejoin from the multiplayer menu: the server is already in the list.
 4. `scripts/playthrough.sh second` opens a second player, for step 33. `scripts/playthrough.sh stop` stops the server, and `scripts/playthrough.sh reset` deletes the playthrough world and folders.
 
@@ -146,4 +148,14 @@ These are checked by the dedicated-server scenarios. Natural generation is cover
 - [ ] 61. Library records survive a server restart, pending and built.
 - [ ] 62. Libraries generate on their own in new chunks of a real seeded world: in desert and jungle cells, never in plains or the Nether, End libraries only beyond 1024 blocks over end stone, and never over a village or other vanilla structure. The server tests check this in a third phase on its own world.
 
-By hand, only the feel is left: do the hover sounds suit their enchantments, and are the costs sensible to gather.
+### Music discs
+
+The game tests check the tab, the names, the tooltips, the sounds, the comparator and the shelf. Hearing the songs and how the discs look are by hand, see item 11 above.
+
+- [ ] 63. Both discs are in the mod's creative tab, at its end, Arcane Memories first. Each is a "Music Disc" in aqua, and its tooltip reads "Alfie - Arcane Memories" or "Alfie - Biblioclasm". The game test checks the tab order, the name, the rarity, the tooltip, and that vanilla's Misc tab does not list them. By hand, only how they look is left, see item 11 above.
+- [ ] 64. A disc in a jukebox starts its song. The game test checks the sound starts for each disc. By hand, hear each song and see the "Now playing: Alfie - …" line.
+- [ ] 65. A comparator behind a jukebox playing either disc reads 15. Checked by the game test.
+- [ ] 66. A disc stocked on a library shelf shows its slot as full, and a click on that slot takes it out into the hand. Checked by the game test.
+- [ ] 67. A disc can't be put into a shelf: a click on an empty slot leaves the disc in the hand. Breaking a shelf that holds a disc drops it. Checked by the game test.
+
+By hand, only the feel is left: do the hover sounds suit their enchantments, are the costs sensible to gather, and do the disc songs and the "Now playing" line feel right.
