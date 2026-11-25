@@ -18,6 +18,7 @@ public final class ServerConfig {
   public static final Bookshelves bookshelves = new Bookshelves();
   public static final EnchantingTable enchantingtable = new EnchantingTable();
   public static final Loot loot = new Loot();
+  public static final Villagers villagers = new Villagers();
 
   private ServerConfig() {}
 
@@ -65,6 +66,14 @@ public final class ServerConfig {
         "What happens to vanilla enchanted books in loot tables. REPLACE turns each one into an Ancient Book per enchantment, with the level dropped. REMOVE deletes them.")
     @Config.LangKey("immersiveenchanting.config.enchanted_book_loot_mode")
     public EnchantedBookLootMode enchantedBookLootMode = EnchantedBookLootMode.REPLACE;
+  }
+
+  public static final class Villagers {
+
+    @Config.Comment(
+        "If enabled, librarians no longer offer enchanted books, neither when they are first given trades nor when they level up. Offers they already have are kept.")
+    @Config.LangKey("immersiveenchanting.config.disable_enchanted_book_trades")
+    public boolean disableEnchantedBookTrades = true;
   }
 
   public enum EnchantedBookLootMode {

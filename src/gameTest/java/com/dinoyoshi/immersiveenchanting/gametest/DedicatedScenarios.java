@@ -69,6 +69,7 @@ final class DedicatedScenarios {
   private static final String ANCIENT_LOOTING = ANCIENT_BOOK + "=minecraft:looting";
   private static final String ANCIENT_UNBREAKING = ANCIENT_BOOK + "=minecraft:unbreaking";
   private static final int DRAIN_TICKS = 150;
+  private static final int LEVEL_UP_TICKS = 200;
 
   private DedicatedScenarios() {}
 
@@ -84,8 +85,110 @@ final class DedicatedScenarios {
         new Scenario("dedicated-table-sync-to-others", DedicatedScenarios::tableSyncToOthers),
         new Scenario(
             "dedicated-remove-replicate-transmute", DedicatedScenarios::removeReplicateTransmute),
+        new Scenario("dedicated-loot-replace-and-remove", DedicatedScenarios::lootReplaceAndRemove),
         new Scenario(
-            "dedicated-loot-replace-and-remove", DedicatedScenarios::lootReplaceAndRemove));
+            "dedicated-librarian-enchanted-book-trades",
+            DedicatedScenarios::librarianEnchantedBookTrades));
+  }
+
+  /**
+   * With the option on, forty new librarians and their level-ups offer no enchanted book. With it
+   * off, enchanted book offers come back. A book already on a villager stays after the option is
+   * on.
+   */
+  private static String librarianEnchantedBookTrades(Harness h) throws Exception {
+    h.teleport(1901.5, 4, 3.5, 180F, 0F);
+    int withVanillaBook;
+    try {
+      setTradeOption(h, true);
+      List<String> fresh = spawnedOffers(h, 40);
+      expectBookCount(h, "40 new librarians with the option on", fresh, 0);
+      List<String> leveled = levelUp(h, fresh, "the option on");
+      expectBookCount(h, "40 librarians after level-up with the option on", leveled, 0);
+
+      setTradeOption(h, false);
+      List<String> vanilla = spawnedOffers(h, 40);
+      withVanillaBook = bookHolders(vanilla);
+      h.check(
+          withVanillaBook >= 10 && withVanillaBook <= 30,
+          "the option off gave "
+              + withVanillaBook
+              + " of 40 librarians an enchanted book, not 10 to 30");
+
+      setTradeOption(h, false);
+      reply(h, "ietesttrade spawn 1", TradeCommand.SPAWN_REPLY);
+      reply(h, "ietesttrade givebook", TradeCommand.SPAWN_REPLY);
+      List<String> given = tokens(h, "ietesttrade report");
+      h.check(bookHolders(given) == 1, "the given book is not offered: " + given);
+      setTradeOption(h, true);
+      List<String> kept = levelUp(h, given, "a kept book");
+      h.check(bookHolders(kept) == 1, "the librarian with a book lost it: " + kept);
+    } finally {
+      reply(h, "ietesttrade clear", TradeCommand.SPAWN_REPLY);
+      setTradeOption(h, true);
+    }
+    return "no enchanted book in 40 new librarians or after level-up, "
+        + withVanillaBook
+        + " of 40 get one with the option off, and a book already held is kept";
+  }
+
+  private static void setTradeOption(Harness h, boolean on) throws Exception {
+    reply(h, "ietesttrade option " + on, TradeCommand.OPTION_REPLY);
+  }
+
+  /** Spawns the librarians and returns one offers:books token for each. */
+  private static List<String> spawnedOffers(Harness h, int count) throws Exception {
+    reply(h, "ietesttrade spawn " + count, TradeCommand.SPAWN_REPLY);
+    return tokens(h, "ietesttrade report");
+  }
+
+  /**
+   * Trades with each villager until each has levelled up, then returns the offers after the wait.
+   */
+  private static List<String> levelUp(Harness h, List<String> before, String what)
+      throws Exception {
+    reply(h, "ietesttrade levelup", TradeCommand.SPAWN_REPLY);
+    h.awaitTicks(LEVEL_UP_TICKS);
+    List<String> after = tokens(h, "ietesttrade report");
+    h.check(
+        after.size() == before.size(),
+        "the villager count changed on level-up with " + what + ": " + after);
+    for (int i = 0; i < after.size(); i++) {
+      h.check(
+          offers(after.get(i)) > offers(before.get(i)),
+          "villager " + i + " did not level up with " + what + ": " + before + " to " + after);
+    }
+    return after;
+  }
+
+  private static List<String> tokens(Harness h, String command) throws Exception {
+    return reply(h, command, TradeCommand.REPORT_REPLY);
+  }
+
+  private static void expectBookCount(Harness h, String what, List<String> tokens, int books) {
+    h.check(
+        bookHolders(tokens) == books,
+        what
+            + " gave "
+            + bookHolders(tokens)
+            + " enchanted book offers, not "
+            + books
+            + ": "
+            + tokens);
+  }
+
+  private static int bookHolders(List<String> tokens) {
+    int count = 0;
+    for (String token : tokens) {
+      if (!token.endsWith(":0")) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  private static int offers(String token) {
+    return Integer.parseInt(token.split(":")[0]);
   }
 
   /**
