@@ -138,6 +138,14 @@ Every template keeps upstream's size (19 x 26 x 21), its 85 chiseled bookshelves
 - **Vanilla structures.** A footprint overlaps a structure when any point of a 4-block grid over it, from y 40 to 160, is inside a village, temple, mansion, ocean monument or stronghold (an End city in the End). Mineshafts are underground and ignored. Upstream has no such check (its structure set has no exclusion zone); the port adds it so a library never cuts into a vanilla structure.
 - **Paste.** A library is pasted whole, in one go, once every chunk under its footprint and a one-chunk ring around it is loaded and terrain-populated. It is never built in slices. Its height is taken once, from the ground at the footprint's centre, and existing chiseled bookshelves are left alone.
 
+## Music discs
+
+The two discs are one class, `MusicDisc`, a subclass of vanilla's `ItemRecord` that takes the song's name and sound. Vanilla fixes the description key of a record, so the tooltip and the "Now playing" line read `item.record.<name>.desc` (`arcane_memories` and `biblioclasm`), not upstream's per-item keys. Both items are named "Music Disc", as upstream. Their textures and songs are upstream's files, unchanged.
+
+1.12.2 has no song length, so each disc plays its stream to the end. Upstream's songs run 156 and 127 seconds, and nothing in the port stops them early.
+
+**Open: comparator in subtract mode.** A jukebox gives a comparator the disc's item id minus disc 13's id. For a mod item that is in the thousands, so the world caps it at 15, and a comparator reading a jukebox that plays either disc gives 15, as upstream's output of 15 does. Upstream's comparator in subtract mode with a side signal gives 15 minus that side signal; the port still gives 15. An exact match needs a patch to vanilla's jukebox, which the port does not make. Acknowledged and open, not dropped.
+
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.
