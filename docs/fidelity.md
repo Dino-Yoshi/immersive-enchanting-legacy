@@ -55,6 +55,10 @@ Metric: differing pixels of 468,120 (percent). Figures are from the final compar
 - **Capture timing.** The search caret blink phase, and the stored toast texts, which are cleared before each capture (advancement toasts are HUD, not the GUI).
 - **Transmute particles.** Upstream spawns a burst of glow particles with the enchanting table particles. 1.12.2 has no glow particle, so the port spawns only the table particles. The screenshots do not cover it.
 
+## Node sounds
+
+- **Resource pack, not datapack.** Upstream reads the node hover sounds from a datapack that the server syncs to the client. The port reads `immersiveenchanting:node_sounds.json` through the client's resource packs instead, so a pack's file replaces the bundled one entirely and a reload (F3+T or a resource pack change) reads it again. Nothing is synced from the server.
+
 ## Loot and villager trades
 
 These differences are checked by the server scenarios, not the screenshots. The loot rules are in `docs/adr/0001-loot-wrapper-over-entry-rewrite.md`.

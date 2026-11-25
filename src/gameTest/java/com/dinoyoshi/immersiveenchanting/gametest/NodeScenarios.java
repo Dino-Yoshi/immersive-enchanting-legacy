@@ -321,9 +321,14 @@ final class NodeScenarios {
 
   /** Builds the reference table at x and leaves the player beside it. */
   static BlockPos setUpReference(Harness h, int x) throws Exception {
-    BlockPos table = new BlockPos(x, 4, 0);
-    BlockPos shelf = new BlockPos(x + 2, 4, 0);
-    BlockPos empty = new BlockPos(x, 4, -2);
+    return setUpReference(h, x, 0);
+  }
+
+  /** The reference setup on the row of tables at this z. */
+  static BlockPos setUpReference(Harness h, int x, int z) throws Exception {
+    BlockPos table = new BlockPos(x, 4, z);
+    BlockPos shelf = new BlockPos(x + 2, 4, z);
+    BlockPos empty = new BlockPos(x, 4, z - 2);
     h.teleport(table.getX() + 0.5, 4, table.getZ() + 3.5, 180F, 0F);
     h.placeBlock(table, net.minecraft.init.Blocks.ENCHANTING_TABLE.getDefaultState());
     Scenarios.placeShelf(h, shelf);
@@ -380,7 +385,7 @@ final class NodeScenarios {
         });
   }
 
-  private static void closeScreen(Harness h) throws Exception {
+  static void closeScreen(Harness h) throws Exception {
     EnchantingScenarios.closeScreen(h);
   }
 
@@ -401,7 +406,7 @@ final class NodeScenarios {
   // Observation.
 
   /** Waits until the server's offer reaches the menu, and the nodes are built from it. */
-  private static void awaitNodes(Harness h) throws Exception {
+  static void awaitNodes(Harness h) throws Exception {
     h.awaitUntil(
         "the table to offer sharpness and unbreaking",
         false,
