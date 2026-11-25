@@ -26,7 +26,13 @@ def report(path):
 
 
 game = report(os.path.join(repo, "build/game-tests/report.txt"))
-server = report(os.path.join(repo, "build/server-tests/report.txt"))
+# The server phases each write their own report. A missing one is not an error, and a FAIL in any
+# phase wins over a PASS of the same scenario.
+server = {}
+for name in ("report.txt", "report-after-restart.txt", "report-worldgen.txt"):
+    for scenario, state in report(os.path.join(repo, "build/server-tests", name)).items():
+        if server.get(scenario) != "FAIL":
+            server[scenario] = state
 unit = {}
 for path in glob.glob(os.path.join(repo, "build/test-results/test/TEST-*.xml")):
     for case in ET.parse(path).getroot().iter("testcase"):
