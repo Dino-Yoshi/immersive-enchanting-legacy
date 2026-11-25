@@ -121,5 +121,5 @@ An addon's hook that adds lines to a node's tooltip each time it is drawn. Addon
 _Avoid_: tooltip plugin, layout hook
 
 **Node payload**:
-The typed value a node carries, which says its type and what a click on it does. Each payload's type selects the description extensions that apply to its node.
+The typed value a node carries. Its type tells the description extensions which nodes are theirs; what a click does is the node data's click handler.
 _Avoid_: node data (for the value alone), node value
