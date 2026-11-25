@@ -130,6 +130,8 @@ final class DedicatedScenarios {
             "dedicated-desert-pyramid-combined-chance",
             DedicatedScenarios::desertPyramidCombinedChance),
         new Scenario(
+            "dedicated-desert-pyramid-chest-opens", DedicatedScenarios::desertPyramidChestOpens),
+        new Scenario(
             "dedicated-injected-books-survive-replace-and-remove",
             DedicatedScenarios::injectedBooksSurviveReplaceAndRemove),
         new Scenario(
@@ -287,6 +289,53 @@ final class DedicatedScenarios {
             expected);
     Report.note(line);
     return line;
+  }
+
+  /**
+   * A desert pyramid chest opened on the server holds the same stacks as a roll of the table with
+   * its seed, which include its own loot and no vanilla enchanted book. The seed is the first one
+   * in the search whose roll gives an Ancient Book, so the injected book is part of the check.
+   */
+  private static String desertPyramidChestOpens(Harness h) throws Exception {
+    BlockPos pyramidChest = new BlockPos(1906, 4, 0);
+    h.teleport(1901.5, 4, 3.5, 180F, 0F);
+    setLootMode(h, "REPLACE");
+    long seed = LOOT_SEED;
+    List<String> rolled = new ArrayList<>();
+    for (int i = 0; i < SURVIVE_SEARCH; i++) {
+      seed = LootCommand.sampleSeed(FLAT_SEED, i);
+      rolled = roll(h, DESERT_PYRAMID, seed);
+      if (!ancientBooks(rolled).isEmpty()) {
+        break;
+      }
+    }
+    h.check(
+        !ancientBooks(rolled).isEmpty(),
+        DESERT_PYRAMID + " gave no Ancient Book in " + SURVIVE_SEARCH + " rolls");
+    List<String> opened = chest(h, pyramidChest, DESERT_PYRAMID, seed);
+    List<String> others = new ArrayList<>(opened);
+    others.removeAll(ancientBooks(opened));
+    h.check(!others.isEmpty(), "the desert pyramid chest has none of its own loot: " + opened);
+    h.check(
+        sorted(opened).equals(sorted(rolled)),
+        "the desert pyramid chest at seed " + seed + " holds " + opened + ", not " + rolled);
+    for (String token : opened) {
+      h.check(
+          !token.startsWith(VANILLA_ID), "the desert pyramid chest has a vanilla book: " + opened);
+    }
+    return "a desert pyramid chest at seed "
+        + seed
+        + " holds the table's loot, "
+        + ancientBooks(opened).size()
+        + " Ancient Book(s) among "
+        + opened.size()
+        + " stacks, and no vanilla enchanted book";
+  }
+
+  private static List<String> sorted(List<String> tokens) {
+    List<String> copy = new ArrayList<>(tokens);
+    Collections.sort(copy);
+    return copy;
   }
 
   /** Stronghold crossing and village blacksmith get no injected books, so none are generated. */
@@ -685,11 +734,17 @@ final class DedicatedScenarios {
 
   /** Opens a new chest at the position with the table's loot, or the prefilled one. */
   private static List<String> chest(Harness h, BlockPos pos, String source) throws Exception {
+    return chest(h, pos, source, LOOT_SEED);
+  }
+
+  /** Opens a new chest at the position with the table's loot rolled from the seed. */
+  private static List<String> chest(Harness h, BlockPos pos, String source, long seed)
+      throws Exception {
     String command =
         String.format(
             Locale.ROOT, "ietestloot chest %d %d %d ", pos.getX(), pos.getY(), pos.getZ());
     String tail =
-        "reopen".equals(source) || "prefilled".equals(source) ? source : source + " " + LOOT_SEED;
+        "reopen".equals(source) || "prefilled".equals(source) ? source : source + " " + seed;
     return reply(h, command + tail, LootCommand.CHEST_REPLY);
   }
 
