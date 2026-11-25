@@ -91,6 +91,7 @@ final class Scenarios {
     scenarios.addAll(CreativeBookshelfScenarios.all());
     scenarios.addAll(DiscScenarios.all());
     scenarios.addAll(ModFilterScenarios.all());
+    scenarios.addAll(ModFilterTooltipScenarios.all());
     return scenarios;
   }
 
