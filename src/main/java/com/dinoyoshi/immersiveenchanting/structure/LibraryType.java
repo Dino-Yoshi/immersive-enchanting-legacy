@@ -33,17 +33,17 @@ public enum LibraryType {
     return id;
   }
 
-  public int salt() {
+  int salt() {
     return salt;
   }
 
   /** Grid cell size in chunks. */
-  public int spacing() {
+  int spacing() {
     return spacing;
   }
 
   /** Upstream's separation in chunks. Candidates are drawn from the window spacing - separation. */
-  public int separation() {
+  int separation() {
     return separation;
   }
 }

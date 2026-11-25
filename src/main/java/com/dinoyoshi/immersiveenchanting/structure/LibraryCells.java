@@ -64,8 +64,7 @@ public final class LibraryCells extends WorldSavedData {
    * Stores the verdict of one candidate of a cell. A verdict that is already known is kept, since
    * it never changes.
    */
-  public void record(
-      LibraryType type, int cellX, int cellZ, int candidate, SiteRules.Verdict verdict) {
+  void record(LibraryType type, int cellX, int cellZ, int candidate, SiteRules.Verdict verdict) {
     Verdicts known =
         cells.computeIfAbsent(key(type, cellX, cellZ), k -> new Verdicts(cellX, cellZ, type));
     if (known.verdicts[candidate] == null) {

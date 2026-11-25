@@ -32,7 +32,7 @@ public final class LibraryGrid {
   }
 
   /** The grid cell that holds a chunk coordinate, rounding towards negative infinity. */
-  public static int cellOf(int chunk, int spacing) {
+  static int cellOf(int chunk, int spacing) {
     return Math.floorDiv(chunk, spacing);
   }
 
@@ -40,7 +40,7 @@ public final class LibraryGrid {
    * The first candidate of the cell whose facts pass the site rules, or empty when none does. The
    * facts function is only called until a candidate passes.
    */
-  public static Optional<LibrarySite> resolve(
+  static Optional<LibrarySite> resolve(
       long seed,
       LibraryType type,
       int cellX,

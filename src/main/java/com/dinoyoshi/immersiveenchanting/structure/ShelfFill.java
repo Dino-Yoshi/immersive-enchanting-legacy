@@ -12,17 +12,17 @@ import net.minecraft.util.math.BlockPos;
  * disc entries stay in the table and yield nothing until disc items exist, which leaves an Ancient
  * Book at 1% of slots and a book at 10%.
  */
-public final class ShelfFill {
+final class ShelfFill {
 
   /** What a slot holds after its roll. */
-  public enum Yield {
+  enum Yield {
     ANCIENT_BOOK,
     BOOK,
     NOTHING
   }
 
   /** One table entry: what it yields and the chance per slot that it fires. */
-  public static final class Entry {
+  static final class Entry {
 
     private final Yield yield;
     private final double chance;
@@ -32,11 +32,11 @@ public final class ShelfFill {
       this.chance = chance;
     }
 
-    public Yield yield() {
+    Yield yield() {
       return yield;
     }
 
-    public double chance() {
+    double chance() {
       return chance;
     }
   }
@@ -58,12 +58,12 @@ public final class ShelfFill {
   private ShelfFill() {}
 
   /** The table's entries, in upstream's order. */
-  public static List<Entry> entries() {
+  static List<Entry> entries() {
     return ENTRIES;
   }
 
   /** Rolls one slot of the table with the given random source. */
-  public static Yield rollSlot(Random random) {
+  static Yield rollSlot(Random random) {
     return roll(ENTRIES, random);
   }
 
@@ -71,7 +71,7 @@ public final class ShelfFill {
    * A random source for one shelf. It is seeded from the world seed and the shelf's position, so
    * the same world and position give the same six rolls on every build.
    */
-  public static Random random(long worldSeed, BlockPos pos) {
+  static Random random(long worldSeed, BlockPos pos) {
     return new Random(worldSeed ^ (pos.toLong() * POSITION_MIX));
   }
 

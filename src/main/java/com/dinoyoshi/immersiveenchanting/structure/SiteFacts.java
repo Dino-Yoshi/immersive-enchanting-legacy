@@ -18,7 +18,7 @@ public final class SiteFacts {
    * @param endStoneUnderCentre whether end stone is under the centre
    * @param structureOverlap whether a vanilla structure overlaps the footprint
    */
-  public SiteFacts(
+  SiteFacts(
       String centreBiome,
       boolean waterOrLava,
       double distanceFromOrigin,
@@ -39,7 +39,7 @@ public final class SiteFacts {
     return waterOrLava;
   }
 
-  public double distanceFromOrigin() {
+  double distanceFromOrigin() {
     return distanceFromOrigin;
   }
 
