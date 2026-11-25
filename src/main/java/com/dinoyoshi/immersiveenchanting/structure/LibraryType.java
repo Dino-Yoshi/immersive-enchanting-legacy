@@ -18,6 +18,16 @@ public enum LibraryType {
     this.separation = separation;
   }
 
+  /** The type with the given id, or null when no type has it. */
+  public static LibraryType byId(String id) {
+    for (LibraryType type : values()) {
+      if (type.id.equals(id)) {
+        return type;
+      }
+    }
+    return null;
+  }
+
   /** Lowercase name used by commands, such as "desert". */
   public String id() {
     return id;
