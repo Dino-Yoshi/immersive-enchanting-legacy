@@ -3,6 +3,7 @@ package com.dinoyoshi.immersiveenchanting.networking;
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.config.ServerSettings;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
+import com.dinoyoshi.immersiveenchanting.datapack.mod_icons.ModIconDatapack;
 import com.dinoyoshi.immersiveenchanting.util.IEnchantingTableInventory;
 import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
 import java.util.List;
@@ -50,9 +51,12 @@ public final class ModPackets {
     CHANNEL.sendTo(new AvailableEnchantmentsPacket(enchantments), player);
   }
 
-  /** Sends the server's cost registry and settings to one player, at login. */
+  /** Sends the server's cost registry, mod icons and settings to one player, at login. */
   public static void sendCostRegistry(EntityPlayerMP player) {
-    CHANNEL.sendTo(new CostRegistryPacket(CostRegistry.server(), ServerSettings.current()), player);
+    CHANNEL.sendTo(
+        new CostRegistryPacket(
+            CostRegistry.server(), ModIconDatapack.server(), ServerSettings.current()),
+        player);
   }
 
   /** Sends the contents of a table to one player. */
