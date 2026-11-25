@@ -20,5 +20,15 @@ public final class ClientModels {
         ModItems.ANCIENT_BOOK,
         0,
         new ModelResourceLocation(ImmersiveEnchanting.MODID + ":ancient_book", "inventory"));
+    ModelLoader.setCustomModelResourceLocation(
+        ModItems.MUSIC_DISC_ARCANE_MEMORIES,
+        0,
+        new ModelResourceLocation(
+            ImmersiveEnchanting.MODID + ":music_disc_arcane_memories", "inventory"));
+    ModelLoader.setCustomModelResourceLocation(
+        ModItems.MUSIC_DISC_BIBLIOCLASM,
+        0,
+        new ModelResourceLocation(
+            ImmersiveEnchanting.MODID + ":music_disc_biblioclasm", "inventory"));
   }
 }

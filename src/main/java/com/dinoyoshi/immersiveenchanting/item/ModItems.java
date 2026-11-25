@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting.item;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.block.ModBlocks;
+import com.dinoyoshi.immersiveenchanting.sound.ModSounds;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraftforge.event.RegistryEvent;
@@ -18,6 +19,10 @@ public final class ModItems {
   public static final Item CREATIVE_BOOKSHELF =
       new ItemBlock(ModBlocks.CREATIVE_BOOKSHELF)
           .setRegistryName(ModBlocks.CREATIVE_BOOKSHELF.getRegistryName());
+  public static final Item MUSIC_DISC_ARCANE_MEMORIES =
+      new MusicDisc("arcane_memories", ModSounds.ARCANE_MEMORIES);
+  public static final Item MUSIC_DISC_BIBLIOCLASM =
+      new MusicDisc("biblioclasm", ModSounds.BIBLIOCLASM);
 
   private ModItems() {}
 
@@ -26,5 +31,7 @@ public final class ModItems {
     event.getRegistry().register(ANCIENT_BOOK);
     event.getRegistry().register(CHISELED_BOOKSHELF);
     event.getRegistry().register(CREATIVE_BOOKSHELF);
+    event.getRegistry().register(MUSIC_DISC_ARCANE_MEMORIES);
+    event.getRegistry().register(MUSIC_DISC_BIBLIOCLASM);
   }
 }

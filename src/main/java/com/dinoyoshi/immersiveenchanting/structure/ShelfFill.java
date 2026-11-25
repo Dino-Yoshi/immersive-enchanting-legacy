@@ -8,9 +8,8 @@ import net.minecraft.util.math.BlockPos;
 
 /**
  * The roll for one slot of a library's chiseled bookshelves, as upstream's fill processor makes it:
- * one entry is picked uniformly from the table, then the entry's chance is rolled. The two music
- * disc entries stay in the table and yield nothing until disc items exist, which leaves an Ancient
- * Book at 1% of slots and a book at 10%.
+ * one entry is picked uniformly from the table, then the entry's chance is rolled. Each music disc
+ * entry is 1 in 4,000 slots, which leaves an Ancient Book at 1% of slots and a book at 10%.
  */
 final class ShelfFill {
 
@@ -18,6 +17,8 @@ final class ShelfFill {
   enum Yield {
     ANCIENT_BOOK,
     BOOK,
+    ARCANE_MEMORIES,
+    BIBLIOCLASM,
     NOTHING
   }
 
@@ -52,8 +53,8 @@ final class ShelfFill {
           Arrays.asList(
               new Entry(Yield.ANCIENT_BOOK, 0.04),
               new Entry(Yield.BOOK, 0.4),
-              new Entry(Yield.NOTHING, 0.001),
-              new Entry(Yield.NOTHING, 0.001)));
+              new Entry(Yield.ARCANE_MEMORIES, 0.001),
+              new Entry(Yield.BIBLIOCLASM, 0.001)));
 
   private ShelfFill() {}
 

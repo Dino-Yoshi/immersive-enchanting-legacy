@@ -25,7 +25,9 @@ public final class ModSounds {
   public static final SoundEvent CHISELED_BOOKSHELF_PLACE =
       create("block.chiseled_bookshelf.place");
   public static final SoundEvent CHISELED_BOOKSHELF_STEP = create("block.chiseled_bookshelf.step");
+  public static final SoundEvent ARCANE_MEMORIES = create("arcane_memories");
   public static final SoundEvent BEACON_POWER_SELECT = create("block.beacon.power_select");
+  public static final SoundEvent BIBLIOCLASM = create("biblioclasm");
   public static final SoundEvent AMBIENT_UNDERWATER_ENTER = create("ambient.underwater.enter");
   public static final SoundEvent BLOCK_AMETHYST_BLOCK_RESONATE =
       create("block.amethyst_block.resonate");
@@ -55,7 +57,9 @@ public final class ModSounds {
   private static SoundEvent[] all() {
     return new SoundEvent[] {
       AMBIENT_UNDERWATER_ENTER,
+      ARCANE_MEMORIES,
       BEACON_POWER_SELECT,
+      BIBLIOCLASM,
       BLOCK_AMETHYST_BLOCK_RESONATE,
       BLOCK_CACTUS_FLOWER_BREAK,
       BLOCK_IRON_BREAK,

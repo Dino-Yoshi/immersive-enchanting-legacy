@@ -460,5 +460,23 @@
       "immersiveenchanting:ui/cartography_table/drawmap3"
     ],
     "subtitle": "subtitles.entity.villager.work_cartographer"
+  },
+  "arcane_memories": {
+    "category": "record",
+    "sounds": [
+      {
+        "name": "immersiveenchanting:arcane_memories",
+        "stream": true
+      }
+    ]
+  },
+  "biblioclasm": {
+    "category": "record",
+    "sounds": [
+      {
+        "name": "immersiveenchanting:biblioclasm",
+        "stream": true
+      }
+    ]
   }
 }

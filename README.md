@@ -7,7 +7,8 @@ bought one level at a time with experience, lapis and materials.
 
 It is a port of Immersive Enchanting 6.0.1 and follows its behaviour and
 look as closely as 1.12.2 allows. Alfie, the original author, gave
-permission for the port.
+permission for the port and for its two songs, "Arcane Memories" and
+"Biblioclasm", which play from the music discs.
 
 ## Features
 

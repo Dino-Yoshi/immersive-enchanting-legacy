@@ -26,20 +26,16 @@ class ShelfFillTest {
     assertEquals(0.04, entries.get(0).chance(), 0.0);
     assertEquals(Yield.BOOK, entries.get(1).yield());
     assertEquals(0.4, entries.get(1).chance(), 0.0);
-    assertEquals(Yield.NOTHING, entries.get(2).yield());
+    assertEquals(Yield.ARCANE_MEMORIES, entries.get(2).yield());
     assertEquals(0.001, entries.get(2).chance(), 0.0);
-    assertEquals(Yield.NOTHING, entries.get(3).yield());
+    assertEquals(Yield.BIBLIOCLASM, entries.get(3).yield());
     assertEquals(0.001, entries.get(3).chance(), 0.0);
   }
 
   @Test
-  void discEntriesYieldNothingEvenWhenTheyAlwaysFire() {
-    List<Entry> discsOnly = new ArrayList<>(ShelfFill.entries().subList(2, 4));
-    Random random = new Random(SAMPLE_SEED);
-
-    for (int i = 0; i < 1000; i++) {
-      assertEquals(Yield.NOTHING, ShelfFill.roll(discsOnly, random));
-    }
+  void discEntriesYieldTheirDisc() {
+    assertEquals(Yield.ARCANE_MEMORIES, ShelfFill.roll(ShelfFill.entries(), landingOn(2)));
+    assertEquals(Yield.BIBLIOCLASM, ShelfFill.roll(ShelfFill.entries(), landingOn(3)));
   }
 
   @Test
@@ -85,6 +81,21 @@ class ShelfFillTest {
       }
     }
     return count;
+  }
+
+  /** A random source whose entry pick is the given index and whose chance roll always fires. */
+  private static Random landingOn(int index) {
+    return new Random() {
+      @Override
+      public int nextInt(int bound) {
+        return index;
+      }
+
+      @Override
+      public double nextDouble() {
+        return 0.0;
+      }
+    };
   }
 
   private static List<Yield> rolls(Random random) {
