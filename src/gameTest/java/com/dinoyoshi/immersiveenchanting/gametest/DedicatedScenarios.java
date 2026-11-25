@@ -136,7 +136,34 @@ final class DedicatedScenarios {
             DedicatedScenarios::injectedBooksSurviveReplaceAndRemove),
         new Scenario(
             "dedicated-librarian-enchanted-book-trades",
-            DedicatedScenarios::librarianEnchantedBookTrades));
+            DedicatedScenarios::librarianEnchantedBookTrades),
+        new Scenario("dedicated-sme-enchantments-registered", DedicatedScenarios::smeRegistered));
+  }
+
+  /**
+   * So Many Enchantments is loaded on both sides: the client's registry has its enchantments, and
+   * the server lists one as disabled, since it has no cost file.
+   */
+  private static String smeRegistered(Harness h) throws Exception {
+    List<String> registered = h.onClient(EnchantmentUtil::registeredIds);
+    long clientCount =
+        registered.stream().filter(id -> id.startsWith(Scenarios.SME_PREFIX)).count();
+    h.check(clientCount > 0, "the client registry has no " + Scenarios.SME_PREFIX + " enchantment");
+
+    h.onClient(
+        () -> {
+          ChatRecorder.clear();
+          return null;
+        });
+    h.runServerCommand("immersiveenchanting disabledEnchantments");
+    h.awaitUntil(
+        "the server to list a " + Scenarios.SME_PREFIX + " enchantment",
+        false,
+        () ->
+            ChatRecorder.texts().stream()
+                .anyMatch(t -> t.startsWith(DISABLED_LINE) && t.contains(Scenarios.SME_PREFIX)),
+        200);
+    return clientCount + " " + Scenarios.SME_PREFIX + " enchantments are on both sides";
   }
 
   /**
@@ -1020,8 +1047,16 @@ final class DedicatedScenarios {
     List<String> registered = h.onClient(EnchantmentUtil::registeredIds);
     Set<String> enabled = new TreeSet<>(registered);
     enabled.removeAll(SHIPPED_DISABLED);
+    // SME ids have no shipped costs, and the test config disables them.
+    Set<String> disabled = new TreeSet<>(SHIPPED_DISABLED);
+    for (String id : registered) {
+      if (Scenarios.isTestMod(id)) {
+        enabled.remove(id);
+        disabled.add(id);
+      }
+    }
     awaitListLine(h, "enabledEnchantments", ENABLED_LINE + String.join(", ", enabled));
-    awaitListLine(h, "disabledEnchantments", DISABLED_LINE + String.join(", ", SHIPPED_DISABLED));
+    awaitListLine(h, "disabledEnchantments", DISABLED_LINE + String.join(", ", disabled));
 
     String player = h.clientPlayerName();
     h.runServerCommand("ietestop deop " + player);
