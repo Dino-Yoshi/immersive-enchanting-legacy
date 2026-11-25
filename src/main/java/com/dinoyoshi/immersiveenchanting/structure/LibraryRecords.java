@@ -13,7 +13,7 @@ import net.minecraft.world.storage.WorldSavedData;
 /** The libraries recorded in one dimension, saved with that dimension's data. */
 public final class LibraryRecords extends WorldSavedData {
 
-  static final String NAME = "immersiveenchanting_libraries";
+  public static final String NAME = "immersiveenchanting_libraries";
 
   private static final String LIBRARIES = "libraries";
 
@@ -35,10 +35,33 @@ public final class LibraryRecords extends WorldSavedData {
     return (LibraryRecords) data;
   }
 
-  /** Records a new library and marks the data for saving. */
-  public void add(LibraryRecord record) {
+  /**
+   * Records a new library and marks the data for saving. A site that already has a record of the
+   * same type keeps that record, so one site never holds two libraries. Returns the record at the
+   * site.
+   */
+  public LibraryRecord add(LibraryRecord record) {
+    LibraryRecord existing = find(record.type(), record.origin());
+    if (existing != null) {
+      return existing;
+    }
     records.add(record);
     markDirty();
+    return record;
+  }
+
+  /**
+   * The record of this type at the origin's x and z, whatever its y, or null when none is recorded
+   * there. The y of a pending record is not final, so it is left out of the match.
+   */
+  public LibraryRecord find(LibraryType type, BlockPos origin) {
+    for (LibraryRecord record : records) {
+      BlockPos at = record.origin();
+      if (record.type() == type && at.getX() == origin.getX() && at.getZ() == origin.getZ()) {
+        return record;
+      }
+    }
+    return null;
   }
 
   /** Every record in the dimension, in the order they were added. */

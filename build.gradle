@@ -132,13 +132,13 @@ tasks.register('runGameTests', JavaExec) {
 // and runs the dedicated scenarios. Kept out of build and check, like runGameTests.
 tasks.register('runServerTests', JavaExec) {
     group = 'verification'
-    description = 'Boots a dedicated server, joins it with a dev client and fails when a scenario or the server fails.'
+    description = 'Boots a dedicated server, joins it with a dev client, restarts the server and runs the after-restart scenarios with a second client. Fails when a scenario or the server fails.'
     dependsOn tasks.named('gameTestClasses')
     dependsOn { tasks.named('runClient').get().dependsOn }
     dependsOn { tasks.named('runServer').get().dependsOn }
     // The client classpath includes the launcher jar, which only this task builds.
     dependsOn tasks.named('packageMcLauncher')
-    // The scenario report decides the result, so the client's exit code does not stop the server cleanup.
+    // The scenario reports decide the result, so the client's exit code does not stop the server cleanup.
     ignoreExitValue = true
     def outputDir = layout.buildDirectory.dir('server-tests')
     def runDir = layout.projectDirectory.dir('run/server-tests').asFile
@@ -187,23 +187,27 @@ enable-query=false
         def serverCmd = [javaExe] + server.calculateJvmArgs() +
                 ['-classpath', (server.classpath + sourceSets.gameTest.output).asPath, server.mainClass.get()] +
                 server.calculateArgs()
-        def serverConsole = new File(outputDir.get().asFile, 'server-console.txt')
-        def process = new ProcessBuilder(serverCmd).directory(serverDir)
-                .redirectErrorStream(true).redirectOutput(serverConsole).start()
-        ext.serverProcess = process
-
-        def latest = new File(serverDir, 'logs/latest.log')
-        def bootDeadline = System.currentTimeMillis() + 300_000L
-        while (!(latest.exists() && latest.text.contains('Done ('))) {
-            if (!process.alive) {
-                throw new GradleException("the dedicated server exited while booting, see ${serverConsole}")
+        // Boots the server on the test world and waits until it is up. Both phases start it this way.
+        def startServer = { String consoleName ->
+            def serverConsole = new File(outputDir.get().asFile, consoleName)
+            def process = new ProcessBuilder(serverCmd).directory(serverDir)
+                    .redirectErrorStream(true).redirectOutput(serverConsole).start()
+            def latest = new File(serverDir, 'logs/latest.log')
+            def bootDeadline = System.currentTimeMillis() + 300_000L
+            while (!(latest.exists() && latest.text.contains('Done ('))) {
+                if (!process.alive) {
+                    throw new GradleException("the dedicated server exited while booting, see ${serverConsole}")
+                }
+                if (System.currentTimeMillis() > bootDeadline) {
+                    process.destroyForcibly()
+                    throw new GradleException("the dedicated server did not finish booting, see ${serverConsole}")
+                }
+                Thread.sleep(1000L)
             }
-            if (System.currentTimeMillis() > bootDeadline) {
-                process.destroyForcibly()
-                throw new GradleException("the dedicated server did not finish booting, see ${serverConsole}")
-            }
-            Thread.sleep(1000L)
+            return process
         }
+        ext.startServer = startServer
+        ext.serverProcess = startServer('server-console.txt')
 
         mainClass.set(client.mainClass.get())
         classpath = client.classpath + sourceSets.gameTest.output
@@ -226,29 +230,89 @@ enable-query=false
             }
         }
         workingDir = clientDir
+
+        // The second client runs the after-restart phase: the same command with its own phase and
+        // report, in the same client folder, so the op player and the server's op file still apply.
+        def clientExecutable = client.javaLauncher.get().executablePath.asFile.absolutePath
+        def clientMain = mainClass.get()
+        def clientClasspath = classpath.asPath
+        def clientJvmArgs = jvmArgs
+        def clientRunArgs = args
+        ext.runAfterRestart = {
+            def phaseJvmArgs = clientJvmArgs.findAll { !it.startsWith('-Dimmersiveenchanting.gameTestReport=') } + [
+                    '-Dimmersiveenchanting.gameTestPhase=after-restart',
+                    "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report-after-restart.txt').asFile.absolutePath}"
+            ]
+            def command = ([clientExecutable] + phaseJvmArgs + ['-classpath', clientClasspath, clientMain] + clientRunArgs)
+                    .collect { it.toString() }
+            return new ProcessBuilder(command).directory(clientDir)
+                    .redirectErrorStream(true)
+                    .redirectOutput(new File(outputDir.get().asFile, 'client-after-restart.txt')).start()
+        }
     }
     doLast {
-        def process = ext.serverProcess
         def problems = []
-        if (!process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) {
-            process.destroyForcibly().waitFor()
-            problems << 'the server did not stop after the client finished'
+        def logs = new File(serverDir, 'logs')
+        def stop = { Process process, String name ->
+            if (!process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly().waitFor()
+                problems << "${name} did not stop after the client finished"
+            }
+            if (process.exitValue() != 0) {
+                problems << "${name} exited with ${process.exitValue()}"
+            }
         }
-        if (process.exitValue() != 0) {
-            problems << "the server exited with ${process.exitValue()}"
+        def checkLog = { File log, String prefix ->
+            if (!log.exists()) {
+                problems << "${prefix}the server wrote no log"
+                return
+            }
+            log.readLines().findAll { line ->
+                ['NoClassDefFoundError', 'ClassNotFoundException', 'invalid side', 'Exception'].any { line.contains(it) }
+            }.each { problems << "${prefix}server log: ${it}" }
         }
-        def report = new File(outputDir.get().asFile, 'report.txt')
-        if (!report.exists()) {
-            problems << 'the client wrote no report'
-        } else {
-            report.readLines().findAll { it.startsWith('FAIL') }.each { problems << it }
+        def checkCrash = { String prefix ->
+            if (new File(serverDir, 'crash-reports').exists()) {
+                problems << "${prefix}the server wrote a crash report, see run/server-tests/server/crash-reports"
+            }
         }
-        if (new File(serverDir, 'crash-reports').exists()) {
-            problems << 'the server wrote a crash report, see run/server-tests/server/crash-reports'
+        def checkReport = { File report, String prefix ->
+            if (!report.exists()) {
+                problems << "${prefix}the client wrote no report"
+            } else {
+                report.readLines().findAll { it.startsWith('FAIL') }.each { problems << prefix + it }
+            }
         }
-        new File(serverDir, 'logs/latest.log').readLines().findAll { line ->
-            ['NoClassDefFoundError', 'ClassNotFoundException', 'invalid side', 'Exception'].any { line.contains(it) }
-        }.each { problems << "server log: ${it}" }
+
+        // Phase one: the server the first client joined. Its log is kept under its own name.
+        stop(ext.serverProcess, 'the server')
+        def beforeRestartLog = new File(logs, 'before-restart.log')
+        new File(logs, 'latest.log').renameTo(beforeRestartLog)
+        checkLog(beforeRestartLog, '')
+        checkCrash('')
+        checkReport(outputDir.get().file('report.txt').asFile, '')
+
+        // Phase two: the same world on a new server process, joined by a second client.
+        def startServer = ext.startServer
+        def restarted = startServer('server-console-after-restart.txt')
+        def runAfterRestart = ext.runAfterRestart
+        try {
+            def afterClient = runAfterRestart()
+            if (!afterClient.waitFor(1000, java.util.concurrent.TimeUnit.SECONDS)) {
+                afterClient.destroyForcibly().waitFor()
+                problems << 'after restart: the client did not finish'
+            }
+            stop(restarted, 'the restarted server')
+        } finally {
+            // A client that fails to start must not leave the server holding the port.
+            if (restarted.alive) {
+                restarted.destroyForcibly().waitFor()
+            }
+        }
+        checkLog(new File(logs, 'latest.log'), 'after restart: ')
+        checkCrash('after restart: ')
+        checkReport(outputDir.get().file('report-after-restart.txt').asFile, 'after restart: ')
+
         if (!problems.isEmpty()) {
             throw new GradleException('runServerTests failed:\n  ' + problems.join('\n  '))
         }

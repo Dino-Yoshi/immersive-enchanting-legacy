@@ -16,6 +16,8 @@ final class Suite {
   private static final String REPEAT_PROPERTY = "immersiveenchanting.gameTestRepeat";
   private static final String WORLD_NAME = "immersiveenchanting-gametest";
   private static final String REPORT_PROPERTY = "immersiveenchanting.gameTestReport";
+  private static final String PHASE_PROPERTY = "immersiveenchanting.gameTestPhase";
+  private static final String AFTER_RESTART = "after-restart";
   private static final String DEFAULT_REPORT = "build/game-tests/report.txt";
   private static final boolean PREVIEW = Boolean.getBoolean("immersiveenchanting.gameTestPreview");
   private static final boolean MAXIMIZED =
@@ -48,9 +50,16 @@ final class Suite {
       List<Scenario> scenarios;
       if (Harness.dedicated()) {
         harness.awaitDedicatedWorld();
-        scenarios = new ArrayList<>(DedicatedScenarios.all());
-        scenarios.addAll(LibraryScenarios.all());
-        scenarios.addAll(LibraryShelfScenarios.all());
+        scenarios = new ArrayList<>();
+        // The default phase runs before the server restarts; the after-restart phase runs only its
+        // own.
+        if (AFTER_RESTART.equals(System.getProperty(PHASE_PROPERTY))) {
+          scenarios.addAll(LibraryScenarios.afterRestart());
+        } else {
+          scenarios.addAll(DedicatedScenarios.all());
+          scenarios.addAll(LibraryScenarios.all());
+          scenarios.addAll(LibraryShelfScenarios.all());
+        }
       } else {
         harness.launchWorld(WORLD_NAME);
         harness.awaitWorld();

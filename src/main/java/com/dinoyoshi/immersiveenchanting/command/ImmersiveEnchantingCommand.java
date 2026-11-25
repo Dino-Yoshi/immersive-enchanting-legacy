@@ -26,7 +26,8 @@ public final class ImmersiveEnchantingCommand extends CommandBase {
           new DisabledEnchantments(),
           new GiveRandomAncientBook(),
           new GenerateEmptyDatapack(),
-          new PlaceLibrary());
+          new PlaceLibrary(),
+          new ListLibraries());
 
   @Override
   public String getName() {

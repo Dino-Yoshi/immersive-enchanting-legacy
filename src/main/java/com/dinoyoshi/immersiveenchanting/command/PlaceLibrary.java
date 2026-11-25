@@ -50,7 +50,17 @@ final class PlaceLibrary implements SubCommand {
             at.getY(),
             at.getZ() - LibrarySite.sizeZ(rotation) / 2);
     World world = sender.getEntityWorld();
-    LibraryRecords.of(world).add(new LibraryRecord(type, origin, rotation));
+    LibraryRecords records = LibraryRecords.of(world);
+    if (records.find(type, origin) != null) {
+      sender.sendMessage(
+          new TextComponentTranslation(
+              "immersiveenchanting.command.library_exists",
+              type.id(),
+              origin.getX(),
+              origin.getZ()));
+      return;
+    }
+    records.add(new LibraryRecord(type, origin, rotation));
     sender.sendMessage(
         new TextComponentTranslation(
             "immersiveenchanting.command.place_library", type.id(), origin.getX(), origin.getZ()));
