@@ -115,3 +115,11 @@ _Avoid_: mod tab, category
 
 **Mod icon**:
 The item drawn on a mod filter node, read from the mod icon file, which maps a mod id to an item id. A mod with no entry shows the Ancient Book.
+
+**Description extension**:
+An addon's hook that adds lines to a node's tooltip each time it is drawn. Addons register one through the tooltip registration event, and it runs after the built-in lines.
+_Avoid_: tooltip plugin, layout hook
+
+**Node payload**:
+The typed value a node carries, which says its type and what a click on it does. Each payload's type selects the description extensions that apply to its node.
+_Avoid_: node data (for the value alone), node value
