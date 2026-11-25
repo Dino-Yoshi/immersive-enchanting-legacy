@@ -50,3 +50,4 @@
 51	/immersiveenchanting disabledEnchantments lists the switched-off and cost-less enchantments, and a non-op gets no list	server:dedicated-enchantment-lists
 52	giveRandomAncientBook gives each op target one book of an enabled enchantment, and refuses a non-op and a missing target	server:dedicated-give-random-book
 53	generateEmptyDatapack writes a stub for every registered enchantment and the special entries, replaces the folder each run, and refuses a level-2 op	server:dedicated-generate-stubs,unit:StubCostFilesTest
+54	a desert pyramid chest opened on the server fills with the table's loot, the same as its roll, and has no vanilla enchanted book	server:dedicated-desert-pyramid-chest-opens

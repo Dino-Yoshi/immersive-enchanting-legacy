@@ -55,6 +55,17 @@ Metric: differing pixels of 468,120 (percent). Figures are from the final compar
 - **Capture timing.** The search caret blink phase, and the stored toast texts, which are cleared before each capture (advancement toasts are HUD, not the GUI).
 - **Transmute particles.** Upstream spawns a burst of glow particles with the enchanting table particles. 1.12.2 has no glow particle, so the port spawns only the table particles. The screenshots do not cover it.
 
+## Loot and villager trades
+
+These differences are checked by the server scenarios, not the screenshots. The loot rules are in `docs/adr/0001-loot-wrapper-over-entry-rewrite.md`.
+
+- **Kept loot tables (10).** Injection targets abandoned mineshaft, desert pyramid, end city treasure, igloo chest, jungle temple, nether bridge, simple dungeon, stronghold corridor, stronghold library and woodland mansion. Stronghold crossing and village blacksmith exist in 1.12.2, and the port does not target them.
+- **Dropped tables (11).** Upstream's tables with no 1.12.2 counterpart are dropped, not remapped to another table: ancient city, the three bastion tables, pillager outpost, ruined portal, trial chambers, buried treasure, shipwreck and both underwater ruins. The flat layer's village temple and cartographer entries are dropped too.
+- **Dropped enchantments.** Lunge, Soul Speed, Multishot, Piercing and Quick Charge are in no themed list, because 1.12.2 has none of them. Other enchantments 1.12.2 lacks are never drawn.
+- **Themed picks are filtered by Enabled.** Upstream's themed layer picks from the full list. The port picks only from the list's enchantments that are Enabled when the chest rolls, so a disabled enchantment is never drawn.
+- **Replace and inject order.** Upstream does not fix the order between injection and replace, since both global loot modifiers have priority 0. The port injects first and then replaces. The result is the same, because injected books are already Ancient Books and replace only converts vanilla enchanted books.
+- **Librarian rule.** With `disableEnchantedBookTrades` on, a librarian whose roll is the enchanted book trade ends with one fewer offer. Upstream's mixin fills that slot with another trade, so each upstream librarian keeps two offers (observed on 6.0.1). Villagers who already hold an enchanted book offer keep it when the option is turned on. Level-up offers follow the option.
+
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.
