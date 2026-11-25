@@ -42,19 +42,27 @@ for path in glob.glob(os.path.join(repo, "build/test-results/test/TEST-*.xml")):
             unit[name] = "FAIL" if failed else "PASS"
 
 
+# So Many Enchantments has no cost file in the playthrough, so the mod reports each of its enchantments.
+# Those reports, and the join warning they cause, are the only ones the playthrough expects.
+SME_MISSING = re.compile(
+    r"ERROR\].*immersiveenchanting\]: enchantment_costs/somanyenchantments/\S+ is missing: "
+    r"no cost file for somanyenchantments:"
+)
+COST_WARNING = "There are invalid or missing enchantment cost files"
+
+
 def warnings():
     """The warning lines the dedicated run produced, or None when it left no logs."""
     client = os.path.join(repo, "run/server-tests/client/logs/latest.log")
     console = os.path.join(repo, "build/server-tests/server-console.txt")
-    found = []
-    for path, pattern in (
-        (client, r"\[CHAT\] \[ImmersiveEnchanting\]"),
-        (console, r"ERROR\].*immersiveenchanting"),
-    ):
-        if not os.path.exists(path):
-            return None
-        found += [l for l in open(path, errors="replace") if re.search(pattern, l, re.I)]
-    return found
+    if not os.path.exists(client) or not os.path.exists(console):
+        return None
+    chat = [l for l in open(client, errors="replace") if re.search(r"\[CHAT\] \[ImmersiveEnchanting\]", l, re.I)]
+    errors = [l for l in open(console, errors="replace") if re.search(r"ERROR\].*immersiveenchanting", l, re.I)]
+    others = [l for l in errors if not SME_MISSING.search(l)]
+    # The join warning is about missing cost files of any id, so it is expected only when all of them are SME's.
+    found = [l for l in chat if not (COST_WARNING in l and not others)]
+    return found + others
 
 
 def check(item):
