@@ -2,9 +2,20 @@ package com.dinoyoshi.immersiveenchanting.structure;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.block.ModBlocks;
+import com.dinoyoshi.immersiveenchanting.block.entity.ChiseledBookshelfBlockEntity;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
+import com.dinoyoshi.immersiveenchanting.item.ModItems;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.Mirror;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.Rotation;
@@ -19,7 +30,8 @@ import net.minecraft.world.gen.structure.template.Template;
 /**
  * Pastes a pending library in one go. The height is the ground at the footprint's centre, and the
  * terrain under and around the footprint is filled as a beard. Chiseled bookshelves that already
- * stand in the footprint are left alone, so their books stay where they are.
+ * stand in the footprint are left alone, so their books stay where they are. The shelves the paste
+ * places are stocked, as {@link ShelfFill} rolls them.
  */
 public final class LibraryBuilder {
 
@@ -73,15 +85,65 @@ public final class LibraryBuilder {
     BlockPos pastePos = template.getZeroPositionWithTransform(floor, Mirror.NONE, rotation);
     PlacementSettings settings =
         new PlacementSettings().setRotation(rotation).setIgnoreEntities(true);
+    List<BlockPos> shelves = new ArrayList<>();
     template.addBlocksToWorld(
         world,
         pastePos,
-        (level, pos, info) ->
-            level.getBlockState(pos).getBlock() == ModBlocks.CHISELED_BOOKSHELF ? null : info,
+        (level, pos, info) -> {
+          if (level.getBlockState(pos).getBlock() == ModBlocks.CHISELED_BOOKSHELF) {
+            return null;
+          }
+          if (info.blockState.getBlock() == ModBlocks.CHISELED_BOOKSHELF) {
+            shelves.add(pos.toImmutable());
+          }
+          return info;
+        },
         settings,
         2);
+    stockShelves(world, shelves);
 
     LibraryRecords.of(world).markBuilt(record, floor);
+  }
+
+  /**
+   * Stocks the shelves the paste placed, and no others. Each shelf rolls its six slots from a
+   * random source seeded by the world and the shelf's position, so a rebuild gives the same books.
+   */
+  private static void stockShelves(WorldServer world, List<BlockPos> shelves) {
+    for (BlockPos pos : shelves) {
+      TileEntity tile = world.getTileEntity(pos);
+      if (!(tile instanceof ChiseledBookshelfBlockEntity)) {
+        continue;
+      }
+      ChiseledBookshelfBlockEntity shelf = (ChiseledBookshelfBlockEntity) tile;
+      Random random = ShelfFill.random(world.getSeed(), pos);
+      for (int slot = 0; slot < ChiseledBookshelfBlockEntity.SLOTS; slot++) {
+        switch (ShelfFill.rollSlot(random)) {
+          case ANCIENT_BOOK:
+            ItemStack book = ancientBook(random);
+            if (!book.isEmpty()) {
+              shelf.stock(slot, book);
+            }
+            break;
+          case BOOK:
+            shelf.stock(slot, new ItemStack(Items.BOOK));
+            break;
+          default:
+            break;
+        }
+      }
+    }
+  }
+
+  /** An Ancient Book holding a random Enabled enchantment, or empty when none is Enabled. */
+  private static ItemStack ancientBook(Random random) {
+    String id = CostRegistry.server().randomEnabledEnchantment(random);
+    if (id == null) {
+      return ItemStack.EMPTY;
+    }
+    ItemStack book = new ItemStack(ModItems.ANCIENT_BOOK, 1);
+    EnchantmentUtil.setStoredEnchantment(book, Enchantment.getEnchantmentByLocation(id));
+    return book;
   }
 
   /**
