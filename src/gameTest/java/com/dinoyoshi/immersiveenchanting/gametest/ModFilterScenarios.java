@@ -32,6 +32,13 @@ final class ModFilterScenarios {
   private static final String GRASS = "minecraft:grass";
   private static final String ANCIENT_BOOK = "immersiveenchanting:ancient_book";
   private static final String CREATIVE_BOOKSHELF = "immersiveenchanting:creative_bookshelf";
+
+  /**
+   * The mod filter scenarios' tables stand in their own row, each at its own x, since a table keeps
+   * the items left in it and other scenarios use the row at z 0.
+   */
+  private static final int TABLE_ROW_Z = -300;
+
   private static final int SETTLE_TICKS = 10;
 
   /** Whether the test holds Tab, read by the screen once per tick in place of the keyboard. */
@@ -186,7 +193,7 @@ final class ModFilterScenarios {
 
   /** Walks next to the table, so the client has its chunk, then sets the table block. */
   static BlockPos placeTable(Harness h, int x) throws Exception {
-    BlockPos table = new BlockPos(x, 4, 0);
+    BlockPos table = new BlockPos(x, 4, TABLE_ROW_Z);
     h.teleport(table.getX() + 0.5, 4, table.getZ() + 3.5, 180F, 0F);
     h.placeBlock(table, Blocks.ENCHANTING_TABLE.getDefaultState());
     clearInventory(h);
