@@ -1,3 +1,4 @@
+import com.gtnewhorizons.retrofuturagradle.mcp.GenSrgMappingsTask
 import com.gtnewhorizons.retrofuturagradle.mcp.InjectTagsTask
 
 plugins {
@@ -42,6 +43,40 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
 }
 
+// Test-only mods for the game runs and the playthrough server. They are never in compile, runtime or the jar.
+// So Many Enchantments is a coremod that bundles Mixin and whose refmap names SRG members, so a dev run needs:
+//   1. the jar on the run classpath, deobfuscated to MCP names by rfg.deobf;
+//   2. its coremod and FermiumBooter (which it calls when it loads) listed in fml.coreMods.load;
+//   3. the Mixin tweaker as a --tweakClass program argument;
+//   4. the refmap remapped SRG to MCP, with the srg-mcp file from generateForgeSrgMappings.
+// The helpers below add these to the run tasks.
+// libs/test holds both jars and their MIT licenses. src/gameTest/resources/sme-costs disables every SME
+// enchantment, so the table keeps its layout. The game and server runs copy it into their config. The
+// playthrough loads both jars but gets no cost files, as a real pack would.
+configurations {
+    testMods {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+}
+
+dependencies {
+    testMods rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
+    testMods files('libs/test/FermiumBooter-1.6.3.jar')
+}
+
+def testModProgramArgs = ['--tweakClass', 'org.spongepowered.asm.launch.MixinTweaker']
+// Cost files for So Many Enchantments, all disabled, copied into the game and server config folders.
+def smeCostDir = 'src/gameTest/resources/sme-costs'
+def testModJvmArgs = {
+    [
+        '-Dfml.coreMods.load=fermiumbooter.FermiumPlugin,com.shultrea.rin.SoManyEnchantmentsPlugin',
+        '-Dmixin.env.remapRefMap=true',
+        '-Dmixin.env.refMapRemappingFile=' +
+                tasks.named('generateForgeSrgMappings', GenSrgMappingsTask).get().srgToMcp.get().asFile.absolutePath
+    ]
+}
+
 processResources {
     inputs.property('version', project.version)
     filesMatching('mcmod.info') {
@@ -76,6 +111,7 @@ tasks.register('runGameTests', JavaExec) {
     description = 'Runs the in-game scenarios in a dev client and fails when one fails.'
     dependsOn tasks.named('gameTestClasses')
     dependsOn { tasks.named('runClient').get().dependsOn }
+    dependsOn tasks.named('generateForgeSrgMappings')
     // The client classpath includes the launcher jar, which only this task builds.
     dependsOn tasks.named('packageMcLauncher')
     ignoreExitValue = false
@@ -91,8 +127,13 @@ tasks.register('runGameTests', JavaExec) {
         overrideTarget.parentFile.mkdirs()
         java.nio.file.Files.copy(overrideSource.toPath(), overrideTarget.toPath(),
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        // Disabled cost files for So Many Enchantments, so its enchantments stay out of the table.
+        project.copy {
+            from layout.projectDirectory.dir(smeCostDir + '/somanyenchantments')
+            into new File(gameDir.asFile, 'config/immersiveenchanting/enchantment_costs/somanyenchantments')
+        }
         mainClass.set(client.mainClass.get())
-        classpath = client.classpath + sourceSets.gameTest.output
+        classpath = client.classpath + sourceSets.gameTest.output + configurations.testMods
         // The game folder is the game-tests folder, so its config and saves stay out of run/.
         def clientArgs = new ArrayList<String>(client.calculateArgs())
         def gameDirArg = clientArgs.indexOf('--gameDir')
@@ -102,6 +143,7 @@ tasks.register('runGameTests', JavaExec) {
         // The frame the reference runner also uses: 940x498 at GUI scale 2, so screenshots compare
         // pixel for pixel. 940x498 is the smallest window the reference's Minecraft allows.
         clientArgs.addAll(['--width', '940', '--height', '498'])
+        clientArgs.addAll(testModProgramArgs)
         def options = new File(gameDir.asFile, 'options.txt')
         def optionLines = options.exists() ? options.readLines() : []
         def pinned = optionLines.collect { it.startsWith('guiScale:') ? 'guiScale:2' : it }
@@ -111,7 +153,7 @@ tasks.register('runGameTests', JavaExec) {
         options.text = pinned.join('\n') + '\n'
         args = clientArgs
         def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
-        jvmArgs = client.calculateJvmArgs() + props + [
+        jvmArgs = client.calculateJvmArgs() + props + testModJvmArgs() + [
             "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
             "-Dimmersiveenchanting.gameTestDir=${outputDir.get().asFile.absolutePath}"
         ]
@@ -138,6 +180,7 @@ tasks.register('runServerTests', JavaExec) {
     dependsOn { tasks.named('runServer').get().dependsOn }
     // The client classpath includes the launcher jar, which only this task builds.
     dependsOn tasks.named('packageMcLauncher')
+    dependsOn tasks.named('generateForgeSrgMappings')
     // The scenario reports decide the result, so the client's exit code does not stop the server cleanup.
     ignoreExitValue = true
     def outputDir = layout.buildDirectory.dir('server-tests')
@@ -188,11 +231,16 @@ enable-query=false
             from layout.projectDirectory.dir('src/gameTest/resources/dedicated/config')
             into new File(serverDir, 'config')
         }
+        project.copy {
+            from layout.projectDirectory.dir(smeCostDir + '/somanyenchantments')
+            into new File(serverDir, 'config/immersiveenchanting/enchantment_costs/somanyenchantments')
+        }
 
         def javaExe = server.javaLauncher.get().executablePath.asFile.absolutePath
-        def serverCmd = [javaExe] + server.calculateJvmArgs() +
-                ['-classpath', (server.classpath + sourceSets.gameTest.output).asPath, server.mainClass.get()] +
-                server.calculateArgs()
+        def serverCmd = [javaExe] + server.calculateJvmArgs() + testModJvmArgs() +
+                ['-classpath', (server.classpath + sourceSets.gameTest.output + configurations.testMods).asPath,
+                 server.mainClass.get()] +
+                server.calculateArgs() + testModProgramArgs
         // Boots the server on the test world and waits until it is up. Both phases start it this way.
         def startServer = { String consoleName ->
             def serverConsole = new File(outputDir.get().asFile, consoleName)
@@ -217,16 +265,17 @@ enable-query=false
         ext.serverProcess = startServer('server-console.txt')
 
         mainClass.set(client.mainClass.get())
-        classpath = client.classpath + sourceSets.gameTest.output
+        classpath = client.classpath + sourceSets.gameTest.output + configurations.testMods
         def clientArgs = new ArrayList<String>(client.calculateArgs())
         def gameDirArg = clientArgs.indexOf('--gameDir')
         if (gameDirArg >= 0) {
             clientArgs[gameDirArg + 1] = clientDir.absolutePath
         }
         clientArgs += ['--server', '127.0.0.1', '--port', "${serverPort}"]
+        clientArgs += testModProgramArgs
         args = clientArgs
         def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
-        jvmArgs = client.calculateJvmArgs() + props + [
+        jvmArgs = client.calculateJvmArgs() + props + testModJvmArgs() + [
             '-Dimmersiveenchanting.gameTestMode=dedicated',
             "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
             "-Dimmersiveenchanting.gameTestDir=${outputDir.get().asFile.absolutePath}"
@@ -275,6 +324,10 @@ enable-query=false
                 return
             }
             log.readLines().findAll { line ->
+                // FermiumBooter logs this for each mixin config it enqueues, and the name has "Exception".
+                if (line.contains('FermiumMixinConfig enqueueing mixin(s)') && line.contains('Exceptions To Crash Reports')) {
+                    return false
+                }
                 ['NoClassDefFoundError', 'ClassNotFoundException', 'invalid side', 'Exception', 'loaded a new chunk'].any { line.contains(it) }
             }.each { problems << "${prefix}server log: ${it}" }
         }
@@ -357,6 +410,7 @@ tasks.register('preparePlaythrough') {
     dependsOn { tasks.named('runClient').get().dependsOn }
     dependsOn { tasks.named('runServer').get().dependsOn }
     dependsOn tasks.named('packageMcLauncher')
+    dependsOn tasks.named('generateForgeSrgMappings')
     doLast {
         def client = tasks.named('runClient').get()
         def server = tasks.named('runServer').get()
@@ -399,8 +453,9 @@ motd=Immersive Enchanting playthrough
         }
 
         def javaExe = server.javaLauncher.get().executablePath.asFile.absolutePath
-        def serverCommand = [javaExe] + server.calculateJvmArgs() +
-                ['-classpath', server.classpath.asPath, server.mainClass.get()] + server.calculateArgs()
+        def serverCommand = [javaExe] + server.calculateJvmArgs() + testModJvmArgs() +
+                ['-classpath', (server.classpath + configurations.testMods).asPath, server.mainClass.get()] +
+                server.calculateArgs() + testModProgramArgs
         new File(root, 'server.sh').text = "#!/bin/sh\ncd ${quote(serverDir.absolutePath)}\nexec " +
                 serverCommand.collect { quote(it.toString()) }.join(' ') + '\n'
 
@@ -419,11 +474,12 @@ motd=Immersive Enchanting playthrough
         }
         def clientProps = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
         def clientCommand = [client.javaLauncher.get().executablePath.asFile.absolutePath] +
-                client.calculateJvmArgs() + clientProps +
-                ['-classpath', client.classpath.asPath, client.mainClass.get()]
+                client.calculateJvmArgs() + clientProps + testModJvmArgs() +
+                ['-classpath', (client.classpath + configurations.testMods).asPath, client.mainClass.get()]
         new File(root, 'client.sh').text = '#!/bin/sh\nmkdir -p "' + root.absolutePath + '/$2"\ncd "' +
                 root.absolutePath + '/$2"\nexec ' + clientCommand.collect { quote(it.toString()) }.join(' ') +
-                ' ' + clientTokens.join(' ') + ' --server 127.0.0.1 --port 25588\n'
+                ' ' + clientTokens.join(' ') + ' --server 127.0.0.1 --port 25588 ' +
+                testModProgramArgs.collect { quote(it) }.join(' ') + '\n'
     }
 }
 

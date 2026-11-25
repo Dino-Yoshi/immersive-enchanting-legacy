@@ -3,6 +3,7 @@ package com.dinoyoshi.immersiveenchanting.gui.canvas;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import com.dinoyoshi.immersiveenchanting.gui.core.ScreenState;
 import com.dinoyoshi.immersiveenchanting.gui.core.Sprite;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.EnchantingTab;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.BranchManager;
 
 /** The tiled background behind the nodes. It dims while a tooltip is open. */
@@ -39,7 +40,10 @@ public class Canvas {
       brightness = FULL_BRIGHTNESS;
     }
 
-    Sprite tile = Sprite.BACKGROUND_TILE;
+    Sprite tile =
+        screen().enchantingTab().isDisplay(EnchantingTab.Display.ENCHANTMENTS)
+            ? Sprite.BACKGROUND_TILE
+            : Sprite.ALT_BACKGROUND_TILE;
     float viewportLeft = screen().camera().VIEWPORT_X;
     float viewportTop = screen().camera().VIEWPORT_Y;
     float viewportRight = viewportLeft + screen().camera().VIEWPORT_WIDTH;

@@ -12,11 +12,14 @@ import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.BranchManager;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.CostRenderer;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.TooltipManager;
+import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.inventory.GuiContainer;
@@ -35,6 +38,9 @@ public final class EnchantingTableScreen extends GuiContainer {
   private static final int VIEWPORT_INSET = 4;
   private static final int WHEEL_NOTCH = 120;
   private static final float TOOLTIP_Z = 300F;
+  private static final BooleanSupplier KEYBOARD_TAB = () -> Keyboard.isKeyDown(Keyboard.KEY_TAB);
+
+  private static BooleanSupplier tabKeyReader = KEYBOARD_TAB;
 
   private final EnchantingTableMenu menu;
   private final Canvas canvas;
@@ -61,12 +67,22 @@ public final class EnchantingTableScreen extends GuiContainer {
     this.tooltipManager = new TooltipManager(this);
   }
 
+  /**
+   * Replaces the reader that says whether Tab is held, once per tick. Game tests replace it to hold
+   * Tab; null restores the keyboard.
+   */
+  public static void setTabKeyReader(@Nullable BooleanSupplier reader) {
+    tabKeyReader = reader == null ? KEYBOARD_TAB : reader;
+  }
+
   @Override
   public void initGui() {
     super.initGui();
     camera = new CanvasCamera(this, guiLeft + VIEWPORT_INSET, guiTop + VIEWPORT_INSET);
     // Size the canvas for the tool first, so the camera centres on the final canvas.
-    refresh();
+    rebuildBranches();
+    // A tool already in the table counts as just placed, so the canvas pans and zooms at once.
+    camera.setDraggingEnabled(!menu.getToolSlot().getStack().isEmpty());
     camera.centerCameraOnCanvas();
   }
 
@@ -76,20 +92,48 @@ public final class EnchantingTableScreen extends GuiContainer {
     ItemStack tool = menu.getToolSlot().getStack();
     List<String> available = menu.getAvailableEnchantments();
     if (!ItemStack.areItemStacksEqual(tool, lastTool) || !available.equals(lastAvailable)) {
-      if (!tool.isEmpty() && !ItemStack.areItemStacksEqual(tool, lastTool)) {
-        FxHelper.playToolSlotChanged();
+      if (!ItemStack.areItemStacksEqual(tool, lastTool)) {
+        enchantingTab.setDisplay(EnchantingTab.Display.ENCHANTMENTS);
+        if (!tool.isEmpty()) {
+          FxHelper.playToolSlotChanged();
+        }
       }
       boolean toolChanged = tool.getItem() != lastTool.getItem();
-      refresh();
+      rebuildBranches();
       if (toolChanged && camera != null) {
         camera.setDraggingEnabled(!tool.isEmpty());
         resetCamera();
       }
     }
+    updateTabDisplay(tool);
+  }
+
+  /**
+   * Holding Tab on a tool shows the mod filters, and letting go returns to the enchantments. The
+   * book tab never switches, and an Ancient Book or an empty slot has no filters to show.
+   */
+  private void updateTabDisplay(ItemStack tool) {
+    if (tabKeyReader.getAsBoolean()) {
+      if (state == ScreenState.ENCHANTING
+          && enchantingTab.isDisplay(EnchantingTab.Display.ENCHANTMENTS)
+          && !tool.isEmpty()
+          && tool.getItem() != ModItems.ANCIENT_BOOK) {
+        enchantingTab.setDisplay(EnchantingTab.Display.MOD_FILTERS);
+        FxHelper.playTabDown();
+        rebuildBranches();
+        resetCamera();
+        tooltipManager.unlockTooltip();
+      }
+    } else if (enchantingTab.isDisplay(EnchantingTab.Display.MOD_FILTERS)) {
+      enchantingTab.setDisplay(EnchantingTab.Display.ENCHANTMENTS);
+      FxHelper.playTabUp();
+      rebuildBranches();
+      resetCamera();
+    }
   }
 
   /** Rebuilds the branches for the tool in the slot, and sizes the canvas to fit them. */
-  private void refresh() {
+  public void rebuildBranches() {
     ItemStack tool = menu.getToolSlot().getStack();
     lastTool = tool.copy();
     lastAvailable = new ArrayList<>(menu.getAvailableEnchantments());

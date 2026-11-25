@@ -6,6 +6,7 @@ import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.Cost;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.CostHolder;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.EnchantingTab;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import com.dinoyoshi.immersiveenchanting.util.IEnchantingTableInventory;
@@ -136,7 +137,56 @@ final class DedicatedScenarios {
             DedicatedScenarios::injectedBooksSurviveReplaceAndRemove),
         new Scenario(
             "dedicated-librarian-enchanted-book-trades",
-            DedicatedScenarios::librarianEnchantedBookTrades));
+            DedicatedScenarios::librarianEnchantedBookTrades),
+        new Scenario("dedicated-sme-enchantments-registered", DedicatedScenarios::smeRegistered),
+        new Scenario("dedicated-mod-icons-synced", DedicatedScenarios::modIconsSynced));
+  }
+
+  /**
+   * The dedicated server's mod icon file decides the icons players see. The override is in the
+   * server's config only, so the joining client draws the Enchanted Book on So Many Enchantments.
+   */
+  private static String modIconsSynced(Harness h) throws Exception {
+    BlockPos table = referenceSetUp(h, 1720);
+    ModFilterScenarios.openWithTool(h, table, "minecraft:diamond_sword", Items.DIAMOND_SWORD);
+    try {
+      ModFilterScenarios.holdTab(h, true);
+      ModFilterScenarios.awaitDisplay(h, EnchantingTab.Display.MOD_FILTERS);
+      h.awaitTicks(10);
+      String icon = ModIconScenarios.iconOf(h, "immersiveenchanting:mod_filter/somanyenchantments");
+      h.check(
+          "minecraft:enchanted_book".equals(icon),
+          "the joining client draws " + icon + " for So Many Enchantments");
+    } finally {
+      ModFilterScenarios.cleanUp(h);
+    }
+    return "the server's mod icon file shows an Enchanted Book on the joining client";
+  }
+
+  /**
+   * So Many Enchantments is loaded on both sides: the client's registry has its enchantments, and
+   * the server lists one as disabled, since it has no cost file.
+   */
+  private static String smeRegistered(Harness h) throws Exception {
+    List<String> registered = h.onClient(EnchantmentUtil::registeredIds);
+    long clientCount =
+        registered.stream().filter(id -> id.startsWith(Scenarios.SME_PREFIX)).count();
+    h.check(clientCount > 0, "the client registry has no " + Scenarios.SME_PREFIX + " enchantment");
+
+    h.onClient(
+        () -> {
+          ChatRecorder.clear();
+          return null;
+        });
+    h.runServerCommand("immersiveenchanting disabledEnchantments");
+    h.awaitUntil(
+        "the server to list a " + Scenarios.SME_PREFIX + " enchantment",
+        false,
+        () ->
+            ChatRecorder.texts().stream()
+                .anyMatch(t -> t.startsWith(DISABLED_LINE) && t.contains(Scenarios.SME_PREFIX)),
+        200);
+    return clientCount + " " + Scenarios.SME_PREFIX + " enchantments are on both sides";
   }
 
   /**
@@ -1020,8 +1070,16 @@ final class DedicatedScenarios {
     List<String> registered = h.onClient(EnchantmentUtil::registeredIds);
     Set<String> enabled = new TreeSet<>(registered);
     enabled.removeAll(SHIPPED_DISABLED);
+    // SME ids have no shipped costs, and the test config disables them.
+    Set<String> disabled = new TreeSet<>(SHIPPED_DISABLED);
+    for (String id : registered) {
+      if (Scenarios.isTestMod(id)) {
+        enabled.remove(id);
+        disabled.add(id);
+      }
+    }
     awaitListLine(h, "enabledEnchantments", ENABLED_LINE + String.join(", ", enabled));
-    awaitListLine(h, "disabledEnchantments", DISABLED_LINE + String.join(", ", SHIPPED_DISABLED));
+    awaitListLine(h, "disabledEnchantments", DISABLED_LINE + String.join(", ", disabled));
 
     String player = h.clientPlayerName();
     h.runServerCommand("ietestop deop " + player);

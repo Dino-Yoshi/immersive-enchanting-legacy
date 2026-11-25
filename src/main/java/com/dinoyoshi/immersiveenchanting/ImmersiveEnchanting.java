@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting;
 
 import com.dinoyoshi.immersiveenchanting.command.ImmersiveEnchantingCommand;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostDatapack;
+import com.dinoyoshi.immersiveenchanting.datapack.mod_icons.ModIconDatapack;
 import com.dinoyoshi.immersiveenchanting.gui.ModGuiHandler;
 import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryGenerator;
@@ -60,6 +61,7 @@ public final class ImmersiveEnchanting {
   @Mod.EventHandler
   public void serverAboutToStart(FMLServerAboutToStartEvent event) {
     CostDatapack.reload();
+    ModIconDatapack.reload();
   }
 
   @Mod.EventHandler

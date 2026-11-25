@@ -146,6 +146,22 @@ The two discs are one class, `MusicDisc`, a subclass of vanilla's `ItemRecord` t
 
 **Open: comparator in subtract mode.** A jukebox gives a comparator the disc's item id minus disc 13's id. For a mod item that is in the thousands, so the world caps it at 15, and a comparator reading a jukebox that plays either disc gives 15, as upstream's output of 15 does. Upstream's comparator in subtract mode with a side signal gives 15 minus that side signal; the port still gives 15. An exact match needs a patch to vanilla's jukebox, which the port does not make. Acknowledged and open, not dropped.
 
+## Branch event
+
+Branch building goes through a `BuildBranchesEvent` on Forge's event bus, as upstream does. The port's branch factory listens to it and adds the Ancient Book and enchantment branches. The event lives in the API package, but it is not documented as public API yet, so addons should not depend on it.
+
+## Mod filter
+
+Holding Tab on a tool shows the mod filters, as upstream does. 1.12.2 has no key-release event, so the enchanting screen reads whether Tab is held once per screen tick and switches when that changes. A switch therefore lands within a tick of the key moving.
+
+The bundled mod icon file gives Minecraft the grass block as `minecraft:grass`, which is 1.12.2's item id for it. Mods with no entry show the Ancient Book, and an entry that names a missing item shows no icon.
+The icon file follows the cost files: a `mod_icons.json` in the config folder replaces the bundled map, is read at server start, and is sent to each client at login, so a dedicated server's file decides what players see.
+
+Against upstream's reference shots 19a to 19e (scenario `19-mod-filters`):
+
+- The port's test runs load So Many Enchantments, so the filter view has an extra "Rin's So Many Enchantments?" node with the Ancient Book icon. Upstream's reference is vanilla only and has no such node. The extra node changes the branch angles and positions in 19b to 19d.
+- The 19a and 19e frames differ in about 0.9% of their pixels: the sky, the hotbar and the inventory edges. The world and HUD differences are the ones the section below excludes. The enchantment tree itself matches.
+
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.
