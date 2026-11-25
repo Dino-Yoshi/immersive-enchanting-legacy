@@ -57,6 +57,36 @@ public final class LibrarySite {
     return ROTATIONS[random.nextInt(ROTATIONS.length)];
   }
 
+  /** The rotation for 0, 90, 180 or 270 degrees, or null for any other value. */
+  public static Rotation rotationOf(int degrees) {
+    switch (degrees) {
+      case 0:
+        return Rotation.NONE;
+      case 90:
+        return Rotation.CLOCKWISE_90;
+      case 180:
+        return Rotation.CLOCKWISE_180;
+      case 270:
+        return Rotation.COUNTERCLOCKWISE_90;
+      default:
+        return null;
+    }
+  }
+
+  /** The degrees, 0, 90, 180 or 270, of a rotation. */
+  public static int degreesOf(Rotation rotation) {
+    switch (rotation) {
+      case CLOCKWISE_90:
+        return 90;
+      case CLOCKWISE_180:
+        return 180;
+      case COUNTERCLOCKWISE_90:
+        return 270;
+      default:
+        return 0;
+    }
+  }
+
   /** The footprint's size along x once rotated. */
   public static int sizeX(Rotation rotation) {
     return swapsAxes(rotation) ? FOOTPRINT_Z : FOOTPRINT_X;

@@ -2,12 +2,12 @@ package com.dinoyoshi.immersiveenchanting.command;
 
 import com.dinoyoshi.immersiveenchanting.structure.LibraryRecord;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryRecords;
+import com.dinoyoshi.immersiveenchanting.structure.LibrarySite;
 import java.util.List;
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Rotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentTranslation;
 
@@ -53,20 +53,7 @@ final class ListLibraries implements SubCommand {
               origin.getX(),
               origin.getY(),
               origin.getZ(),
-              degrees(record.rotation())));
-    }
-  }
-
-  private static int degrees(Rotation rotation) {
-    switch (rotation) {
-      case CLOCKWISE_90:
-        return 90;
-      case CLOCKWISE_180:
-        return 180;
-      case COUNTERCLOCKWISE_90:
-        return 270;
-      default:
-        return 0;
+              LibrarySite.degreesOf(record.rotation())));
     }
   }
 }

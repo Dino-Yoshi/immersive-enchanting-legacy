@@ -67,17 +67,19 @@ final class PlaceLibrary implements SubCommand {
   }
 
   private static Rotation rotation(String degrees) throws CommandException {
-    switch (degrees) {
-      case "0":
-        return Rotation.NONE;
-      case "90":
-        return Rotation.CLOCKWISE_90;
-      case "180":
-        return Rotation.CLOCKWISE_180;
-      case "270":
-        return Rotation.COUNTERCLOCKWISE_90;
-      default:
-        throw new CommandException("immersiveenchanting.command.bad_rotation", degrees);
+    Rotation rotation = null;
+    try {
+      int parsed = Integer.parseInt(degrees);
+      // Only the plain spellings count, so "+90" or "090" stay bad rotations.
+      if (String.valueOf(parsed).equals(degrees)) {
+        rotation = LibrarySite.rotationOf(parsed);
+      }
+    } catch (NumberFormatException e) {
+      // Not a number, so not a rotation either.
     }
+    if (rotation == null) {
+      throw new CommandException("immersiveenchanting.command.bad_rotation", degrees);
+    }
+    return rotation;
   }
 }

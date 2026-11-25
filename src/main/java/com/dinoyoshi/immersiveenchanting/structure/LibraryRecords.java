@@ -73,7 +73,7 @@ public final class LibraryRecords extends WorldSavedData {
    * Replaces a pending record with its built form, at the origin the build chose, and marks the
    * data for saving. Does nothing if the record is not in this dimension.
    */
-  public void markBuilt(LibraryRecord pending, BlockPos origin) {
+  void markBuilt(LibraryRecord pending, BlockPos origin) {
     for (int i = 0; i < records.size(); i++) {
       if (records.get(i) == pending) {
         records.set(i, pending.built(origin));

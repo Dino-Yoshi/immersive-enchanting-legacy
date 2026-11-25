@@ -152,7 +152,7 @@ final class LibraryScenarios {
    * #afterRestart()} checks that the record survives and builds.
    */
   private static String survivesRestart(Harness h) throws Exception {
-    Rotation rotation = rotation(RESTART_DEGREES);
+    Rotation rotation = LibrarySite.rotationOf(RESTART_DEGREES);
     try {
       h.teleport(0.5, FLOOR_Y, 0.5, 0F, 0F);
       query(
@@ -182,7 +182,7 @@ final class LibraryScenarios {
    * built before the restart stays built and is not pasted again.
    */
   private static String afterRestart(Harness h) throws Exception {
-    Rotation rotation = rotation(RESTART_DEGREES);
+    Rotation rotation = LibrarySite.rotationOf(RESTART_DEGREES);
     int sizeX = LibrarySite.sizeX(rotation);
     int sizeZ = LibrarySite.sizeZ(rotation);
     String where = where(LibraryType.DESERT, RESTART_DEGREES, RESTART_X, RESTART_Z, sizeX, sizeZ);
@@ -235,7 +235,7 @@ final class LibraryScenarios {
     int index = 0;
     for (LibraryType type : LibraryType.values()) {
       for (int degrees : DEGREES) {
-        Rotation rotation = rotation(degrees);
+        Rotation rotation = LibrarySite.rotationOf(degrees);
         int sizeX = LibrarySite.sizeX(rotation);
         int sizeZ = LibrarySite.sizeZ(rotation);
         int playerX = 6000 + 80 * index;
@@ -514,7 +514,7 @@ final class LibraryScenarios {
   /** Teleports the player to a spot, places a library at their feet and waits until it is built. */
   private static Record placeAndAwaitBuilt(
       Harness h, LibraryType type, int degrees, int playerX, int playerZ) throws Exception {
-    Rotation rotation = rotation(degrees);
+    Rotation rotation = LibrarySite.rotationOf(degrees);
     int sizeX = LibrarySite.sizeX(rotation);
     int sizeZ = LibrarySite.sizeZ(rotation);
     h.teleport(playerX + 0.5, FLOOR_Y, playerZ + 0.5, 0F, 0F);
@@ -525,7 +525,7 @@ final class LibraryScenarios {
 
   /** Clears the footprint of a built record, in its rotation. */
   private static void clearSite(Harness h, Record record) throws Exception {
-    Rotation rotation = rotation(record.degrees);
+    Rotation rotation = LibrarySite.rotationOf(record.degrees);
     // fill fails in unloaded chunks, so stand at the site first.
     h.teleport(
         record.x + LibrarySite.sizeX(rotation) / 2 + 0.5,
@@ -649,18 +649,5 @@ final class LibraryScenarios {
             "fill %d %d %d %d %d %d minecraft:air", x, y, z, x + dx - 1, y + dy - 1, z + dz - 1));
     h.runServerCommand(
         String.format("kill @e[type=item,x=%d,y=%d,z=%d,dx=%d,dy=%d,dz=%d]", x, y, z, dx, dy, dz));
-  }
-
-  private static Rotation rotation(int degrees) {
-    switch (degrees) {
-      case 90:
-        return Rotation.CLOCKWISE_90;
-      case 180:
-        return Rotation.CLOCKWISE_180;
-      case 270:
-        return Rotation.COUNTERCLOCKWISE_90;
-      default:
-        return Rotation.NONE;
-    }
   }
 }

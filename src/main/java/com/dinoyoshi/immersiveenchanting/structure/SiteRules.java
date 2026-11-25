@@ -31,11 +31,11 @@ public final class SiteRules {
 
   private SiteRules() {}
 
-  public static boolean allows(LibraryType type, SiteFacts facts) {
+  static boolean allows(LibraryType type, SiteFacts facts) {
     return verdict(type, facts) == Verdict.PASS;
   }
 
-  public static Verdict verdict(LibraryType type, SiteFacts facts) {
+  static Verdict verdict(LibraryType type, SiteFacts facts) {
     if (facts.waterOrLava()) {
       return Verdict.WATER_OR_LAVA;
     }

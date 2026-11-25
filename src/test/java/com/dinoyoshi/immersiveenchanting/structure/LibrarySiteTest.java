@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.structure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import net.minecraft.util.Rotation;
 import org.junit.jupiter.api.Test;
@@ -32,5 +33,23 @@ class LibrarySiteTest {
 
     assertEquals(169, site.centreX());
     assertEquals(-38, site.centreZ());
+  }
+
+  @Test
+  void degreesMapToRotationsAndBack() {
+    assertEquals(Rotation.NONE, LibrarySite.rotationOf(0));
+    assertEquals(Rotation.CLOCKWISE_90, LibrarySite.rotationOf(90));
+    assertEquals(Rotation.CLOCKWISE_180, LibrarySite.rotationOf(180));
+    assertEquals(Rotation.COUNTERCLOCKWISE_90, LibrarySite.rotationOf(270));
+
+    assertEquals(0, LibrarySite.degreesOf(Rotation.NONE));
+    assertEquals(90, LibrarySite.degreesOf(Rotation.CLOCKWISE_90));
+    assertEquals(180, LibrarySite.degreesOf(Rotation.CLOCKWISE_180));
+    assertEquals(270, LibrarySite.degreesOf(Rotation.COUNTERCLOCKWISE_90));
+  }
+
+  @Test
+  void anotherAngleHasNoRotation() {
+    assertNull(LibrarySite.rotationOf(45));
   }
 }

@@ -16,7 +16,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Rotation;
 
 /**
  * Scenarios for natural generation on the worldgen server: a default world with a fixed seed, where
@@ -90,8 +89,8 @@ final class NaturalLibraryScenarios {
     h.check(LIBRARY_BIOMES.contains(winner.biome), "the winner is in " + winner.biome);
 
     Record built = awaitBuilt(h, LibraryType.DESERT, winner.chunkX * 16, winner.chunkZ * 16);
-    int sizeX = LibrarySite.sizeX(rotation(built.degrees));
-    int sizeZ = LibrarySite.sizeZ(rotation(built.degrees));
+    int sizeX = LibrarySite.sizeX(LibrarySite.rotationOf(built.degrees));
+    int sizeZ = LibrarySite.sizeZ(LibrarySite.rotationOf(built.degrees));
     int shelves =
         field(query(h, census(built.x, built.y, built.z, sizeX, HEIGHT, sizeZ)), "shelves");
     h.check(shelves == SHELVES, "the library has " + shelves + " shelves, not " + SHELVES);
@@ -291,7 +290,8 @@ final class NaturalLibraryScenarios {
 
   /** The distance from the origin to a candidate's library centre. */
   private static double centreDistance(Site site) {
-    LibrarySite library = new LibrarySite(site.chunkX, site.chunkZ, rotation(site.degrees));
+    LibrarySite library =
+        new LibrarySite(site.chunkX, site.chunkZ, LibrarySite.rotationOf(site.degrees));
     return Math.hypot(library.centreX(), library.centreZ());
   }
 
@@ -476,19 +476,6 @@ final class NaturalLibraryScenarios {
       return Collections.emptyList();
     }
     return Arrays.asList(reply.split(" "));
-  }
-
-  private static Rotation rotation(int degrees) {
-    switch (degrees) {
-      case 90:
-        return Rotation.CLOCKWISE_90;
-      case 180:
-        return Rotation.CLOCKWISE_180;
-      case 270:
-        return Rotation.COUNTERCLOCKWISE_90;
-      default:
-        return Rotation.NONE;
-    }
   }
 
   /** A candidate reported by the natural command: chunk, rotation and biome. */
