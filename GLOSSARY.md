@@ -43,3 +43,24 @@ A registered enchantment that is switched off in its cost file, or that has no c
 
 **Stub**:
 A placeholder cost file written by the generate command: every level costs 1 air and 0 XP (free), to be copied out and edited.
+
+**Vanilla enchanted book**:
+The vanilla `enchanted_book` item. Loot and villager trades stop producing it; a table never reads it.
+_Avoid_: Ancient Book
+
+**Loot wrapper**:
+A loot table that stands in for a loaded vanilla one and post-filters its generated stacks: it injects Ancient Books and replaces or removes vanilla enchanted books. Only loot-table output passes through it; books already stored in a container do not.
+_Avoid_: loot modifier, loot hook
+
+**Loot injection**:
+Adding Ancient Books to a chest's loot. Two independent layers can fire on one chest: the flat layer (any Enabled enchantment) and the themed layer (the structure's own list).
+_Avoid_: book spawning
+
+**Flat layer**:
+The loot injection layer with a chance (0.1, or 0.5 for end city and stronghold library) to add 1 to 2 Ancient Books of any Enabled enchantment.
+
+**Themed layer**:
+The loot injection layer with a chance (0.25) to add Ancient Books from one structure's curated list. End city and stronghold library draw from any Enabled enchantment instead.
+
+**Replace mode**:
+The default `enchantedBookLootMode`. Each vanilla enchanted book in loot becomes one Ancient Book per enchantment, dropping the level. The other mode, remove, deletes the book.
