@@ -5,11 +5,13 @@ import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostDatapack;
 import com.dinoyoshi.immersiveenchanting.gui.ModGuiHandler;
 import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
 import com.dinoyoshi.immersiveenchanting.util.TableInventoryCapability;
+import com.dinoyoshi.immersiveenchanting.villager.EnchantedBookTradeGate;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.ModContainer;
 import net.minecraftforge.fml.common.SidedProxy;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerAboutToStartEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
@@ -45,6 +47,11 @@ public final class ImmersiveEnchanting {
   public void init(FMLInitializationEvent event) {
     NetworkRegistry.INSTANCE.registerGuiHandler(this, new ModGuiHandler());
     proxy.init();
+  }
+
+  @Mod.EventHandler
+  public void postInit(FMLPostInitializationEvent event) {
+    EnchantedBookTradeGate.install();
   }
 
   @Mod.EventHandler
