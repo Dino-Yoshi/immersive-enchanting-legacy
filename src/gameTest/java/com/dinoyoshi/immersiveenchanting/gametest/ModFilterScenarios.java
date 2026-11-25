@@ -185,7 +185,7 @@ final class ModFilterScenarios {
   // Setup.
 
   /** Walks next to the table, so the client has its chunk, then sets the table block. */
-  private static BlockPos placeTable(Harness h, int x) throws Exception {
+  static BlockPos placeTable(Harness h, int x) throws Exception {
     BlockPos table = new BlockPos(x, 4, 0);
     h.teleport(table.getX() + 0.5, 4, table.getZ() + 3.5, 180F, 0F);
     h.placeBlock(table, Blocks.ENCHANTING_TABLE.getDefaultState());
@@ -201,8 +201,7 @@ final class ModFilterScenarios {
    * Gives the player an item, opens the table and moves the item into the tool slot. Installs the
    * Tab reader, which every scenario here relies on.
    */
-  private static void openWithTool(Harness h, BlockPos table, String itemId, Item item)
-      throws Exception {
+  static void openWithTool(Harness h, BlockPos table, String itemId, Item item) throws Exception {
     clearInventory(h);
     EnchantScenarios.give(h, itemId, item, 0, 1);
     EnchantingScenarios.openTable(h, table);
@@ -224,7 +223,7 @@ final class ModFilterScenarios {
   }
 
   /** Restores the keyboard reader and closes any table screen the scenario left open. */
-  private static void cleanUp(Harness h) throws Exception {
+  static void cleanUp(Harness h) throws Exception {
     tabHeld = false;
     h.onClient(
         () -> {
@@ -236,12 +235,12 @@ final class ModFilterScenarios {
         });
   }
 
-  private static void holdTab(Harness h, boolean held) throws Exception {
+  static void holdTab(Harness h, boolean held) throws Exception {
     tabHeld = held;
     h.awaitTicks(1);
   }
 
-  private static void awaitDisplay(Harness h, EnchantingTab.Display display) throws Exception {
+  static void awaitDisplay(Harness h, EnchantingTab.Display display) throws Exception {
     h.awaitUntil(
         "the display to become " + display,
         false,
