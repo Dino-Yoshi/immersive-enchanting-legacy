@@ -43,11 +43,11 @@ public final class LibrarySite {
   }
 
   public int centreX() {
-    return chunkX * 16 + rotatedSizeX() / 2;
+    return chunkX * 16 + sizeX(rotation) / 2;
   }
 
   public int centreZ() {
-    return chunkZ * 16 + rotatedSizeZ() / 2;
+    return chunkZ * 16 + sizeZ(rotation) / 2;
   }
 
   /** The rotation a site gets from its world seed, library type and chunk position. */
@@ -57,15 +57,17 @@ public final class LibrarySite {
     return ROTATIONS[random.nextInt(ROTATIONS.length)];
   }
 
-  private int rotatedSizeX() {
-    return swapsAxes() ? FOOTPRINT_Z : FOOTPRINT_X;
+  /** The footprint's size along x once rotated. */
+  public static int sizeX(Rotation rotation) {
+    return swapsAxes(rotation) ? FOOTPRINT_Z : FOOTPRINT_X;
   }
 
-  private int rotatedSizeZ() {
-    return swapsAxes() ? FOOTPRINT_X : FOOTPRINT_Z;
+  /** The footprint's size along z once rotated. */
+  public static int sizeZ(Rotation rotation) {
+    return swapsAxes(rotation) ? FOOTPRINT_X : FOOTPRINT_Z;
   }
 
-  private boolean swapsAxes() {
+  private static boolean swapsAxes(Rotation rotation) {
     return rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90;
   }
 }

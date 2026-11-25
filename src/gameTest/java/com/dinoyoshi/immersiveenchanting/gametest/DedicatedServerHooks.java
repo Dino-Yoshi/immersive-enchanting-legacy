@@ -41,6 +41,7 @@ public final class DedicatedServerHooks {
     event.registerServerCommand(new OpToggleCommand());
     event.registerServerCommand(new LootCommand());
     event.registerServerCommand(new TradeCommand());
+    event.registerServerCommand(new LibraryTestCommand());
   }
 
   /**

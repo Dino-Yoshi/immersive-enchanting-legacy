@@ -34,6 +34,22 @@ NO_SIDES = {side: "false" for side in SIDES}
 SCALARS = {1: ">b", 2: ">h", 3: ">i", 4: ">q", 5: ">f", 6: ">d"}
 # Flower pot contents, and the item the pot's tile entity holds for each.
 POT_ITEMS = {"cactus": "minecraft:cactus", "dead_bush": "minecraft:deadbush"}
+# 1.12.2 pops a flower pot unless the block under it has a solid top: a top-solid state or a solid
+# face up. These are the 1.12.2 blocks the libraries use that have one. Slabs are checked by half.
+SOLID_TOP_BLOCKS = frozenset(
+    "minecraft:" + name
+    for name in (
+        "planks", "hardened_clay", "stained_hardened_clay", "sandstone", "red_sandstone",
+        "bookshelf", "glowstone", "lapis_block", "sand", "gravel", "stone", "obsidian",
+        "end_stone", "purpur_block", "stonebrick", "cobblestone", "mossy_cobblestone",
+        "prismarine", "sea_lantern", "end_bricks", "mob_spawner", "double_wooden_slab",
+        "double_stone_slab", "double_stone_slab2", "purpur_double_slab",
+    )
+)
+SLABS = frozenset(
+    "minecraft:" + name for name in ("wooden_slab", "stone_slab", "stone_slab2", "purpur_slab")
+)
+FLOWER_POT = "minecraft:flower_pot"
 
 
 class ConversionError(Exception):
@@ -405,6 +421,40 @@ def tile_entity(biome, name, state):
     return None
 
 
+def has_solid_top(name, state):
+    if name in SOLID_TOP_BLOCKS:
+        return True
+    return name in SLABS and state.get("half") == "top"
+
+
+def fix_pot_support(cells):
+    """Makes every block under a flower pot one that holds the pot in 1.12.2.
+
+    A bottom slab takes its top half, which has the same look as a slab on the ground. An empty
+    pot under a pot (upstream's decorated pot) becomes terracotta. Any other block is an error, so
+    a new library cannot ship a pot that pops off.
+    """
+    for pos in sorted(cells):
+        name, state = cells[pos]
+        if name != FLOWER_POT:
+            continue
+        below = (pos[0], pos[1] - 1, pos[2])
+        if below not in cells:
+            raise ConversionError("the flower pot at %s has no block under it" % (pos,))
+        under_name, under_state = cells[below]
+        if under_name == FLOWER_POT:
+            if under_state.get("contents") != "empty":
+                raise ConversionError("a flower pot at %s stands on a pot with contents" % (pos,))
+            cells[below] = ("minecraft:hardened_clay", {})
+        elif under_name in SLABS and under_state.get("half") == "bottom":
+            cells[below] = (under_name, dict(under_state, half="top"))
+        elif not has_solid_top(under_name, under_state):
+            raise ConversionError(
+                "the flower pot at %s stands on %s, which has no solid top in 1.12.2: add a swap"
+                % (pos, under_name)
+            )
+
+
 def convert_library(biome, path):
     root = read_nbt(path)
     upstream_palette = root["palette"]
@@ -428,12 +478,19 @@ def convert_library(biome, path):
             palette.append((name, state))
         return index[key]
 
-    blocks = []
+    cells = {}
     for block in root["blocks"]:
         pos = tuple(block["pos"])
         _, (new_name, state) = states[block["state"]]
         if pos in dropped:
             new_name, state = "minecraft:air", {}
+        cells[pos] = (new_name, state)
+    fix_pot_support(cells)
+
+    blocks = []
+    for block in root["blocks"]:
+        pos = tuple(block["pos"])
+        new_name, state = cells[pos]
         entry = {"pos": int_list(pos), "state": integer(palette_id(new_name, state))}
         nbt = tile_entity(biome, new_name, state)
         if nbt is not None:

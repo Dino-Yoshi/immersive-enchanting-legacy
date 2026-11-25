@@ -11,15 +11,22 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.block.Block;
 import net.minecraft.block.properties.IProperty;
+import net.minecraft.block.state.BlockFaceShape;
 import net.minecraft.block.state.BlockStateContainer;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Bootstrap;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -62,6 +69,37 @@ class ShippedLibraryTemplatesTest {
       for (NBTTagCompound spawner : spawners) {
         String mob = spawner.getCompoundTag("nbt").getCompoundTag("SpawnData").getString("id");
         assertEquals(MOBS.get(i), mob, LIBRARIES.get(i));
+      }
+    }
+  }
+
+  /**
+   * 1.12.2 pops a flower pot off unless the block under it holds the pot: a top-solid state, or a
+   * solid face up (a spawner or a slab top). A bottom slab fails here.
+   */
+  @Test
+  void everyFlowerPotStandsOnABlockThatHoldsIt() throws IOException {
+    for (String library : LIBRARIES) {
+      NBTTagCompound template = read(library);
+      NBTTagList palette = template.getTagList("palette", 10);
+      NBTTagList blocks = template.getTagList("blocks", 10);
+      Map<String, IBlockState> cells = new HashMap<>();
+      for (int i = 0; i < blocks.tagCount(); i++) {
+        NBTTagCompound block = blocks.getCompoundTagAt(i);
+        NBTTagList pos = block.getTagList("pos", 3);
+        String key = pos.getIntAt(0) + "," + pos.getIntAt(1) + "," + pos.getIntAt(2);
+        cells.put(key, stateOf(palette.getCompoundTagAt(block.getInteger("state"))));
+      }
+      for (Map.Entry<String, IBlockState> cell : cells.entrySet()) {
+        if (cell.getValue().getBlock() != Blocks.FLOWER_POT) {
+          continue;
+        }
+        String[] at = cell.getKey().split(",");
+        String below = at[0] + "," + (Integer.parseInt(at[1]) - 1) + "," + at[2];
+        IBlockState floor = cells.get(below);
+        assertNotNull(floor, library + " pot at " + cell.getKey() + " floats");
+        assertTrue(
+            supportsPot(floor), library + " pot at " + cell.getKey() + " stands on " + floor);
       }
     }
   }
@@ -152,6 +190,28 @@ class ShippedLibraryTemplatesTest {
       }
     }
     return found;
+  }
+
+  private static boolean supportsPot(IBlockState state) {
+    return state.isTopSolid()
+        || state.getBlockFaceShape(null, BlockPos.ORIGIN, EnumFacing.UP) == BlockFaceShape.SOLID;
+  }
+
+  private static IBlockState stateOf(NBTTagCompound entry) {
+    IBlockState state = blockFor(entry.getString("Name")).getDefaultState();
+    if (entry.hasKey("Properties")) {
+      NBTTagCompound written = entry.getCompoundTag("Properties");
+      for (String key : written.getKeySet()) {
+        state = withProperty(state, key, written.getString(key));
+      }
+    }
+    return state;
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static IBlockState withProperty(IBlockState state, String key, String value) {
+    IProperty property = state.getBlock().getBlockState().getProperty(key);
+    return state.withProperty(property, (Comparable) property.parseValue(value).get());
   }
 
   private static Block blockFor(String name) {

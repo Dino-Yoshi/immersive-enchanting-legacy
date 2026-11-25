@@ -1,0 +1,386 @@
+package com.dinoyoshi.immersiveenchanting.gametest;
+
+import com.dinoyoshi.immersiveenchanting.block.ModBlocks;
+import com.dinoyoshi.immersiveenchanting.block.entity.ChiseledBookshelfBlockEntity;
+import com.dinoyoshi.immersiveenchanting.command.ImmersiveEnchantingCommand;
+import com.dinoyoshi.immersiveenchanting.structure.LibraryBuilder;
+import com.dinoyoshi.immersiveenchanting.structure.LibraryRecord;
+import com.dinoyoshi.immersiveenchanting.structure.LibraryRecords;
+import com.dinoyoshi.immersiveenchanting.structure.LibraryType;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.command.CommandBase;
+import net.minecraft.command.CommandException;
+import net.minecraft.command.ICommandSender;
+import net.minecraft.command.WrongUsageException;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.Rotation;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
+
+/**
+ * Development-only server command for the library scenarios. It reports what the server holds, so a
+ * scenario can check a build without trusting the client's view of it:
+ *
+ * <pre>
+ * /ietestlibrary records                      each record as type:x,y,z:degrees:STATE
+ * /ietestlibrary pending &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;type&gt; &lt;degrees&gt;  adds a pending record
+ * /ietestlibrary census &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;dx&gt; &lt;dy&gt; &lt;dz&gt;  shelves, spawners, air, items in a box
+ * /ietestlibrary floor &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;dx&gt; &lt;dz&gt;     columns with no solid block under y
+ * /ietestlibrary surface &lt;x&gt; &lt;z&gt;               the height the build would take
+ * /ietestlibrary chunk &lt;cx&gt; &lt;cz&gt;               whether a chunk is loaded, populated or generated
+ * /ietestlibrary set &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;block&gt;      sets a block
+ * /ietestlibrary shelf &lt;x&gt; &lt;y&gt; &lt;z&gt;          a chiseled bookshelf holding one book in slot 0
+ * /ietestlibrary contents &lt;x&gt; &lt;y&gt; &lt;z&gt;        the item in slot 0 of the block there
+ * /ietestlibrary block &lt;x&gt; &lt;y&gt; &lt;z&gt;           the registry name of a block
+ * /ietestlibrary templateshelf &lt;type&gt;          an unrotated template shelf off the centre column
+ * /ietestlibrary refuse                         the place command run by a sender without op
+ * </pre>
+ */
+final class LibraryTestCommand extends CommandBase {
+
+  static final String REPLY = "ietest library: ";
+
+  private static final String NAME = "ietestlibrary";
+  private static final String SHELF = "immersiveenchanting:chiseled_bookshelf";
+
+  @Override
+  public String getName() {
+    return NAME;
+  }
+
+  @Override
+  public String getUsage(ICommandSender sender) {
+    return "/ietestlibrary records | pending <x> <y> <z> <type> <degrees> | census <x> <y> <z> <dx>"
+        + " <dy> <dz> | floor <x> <y> <z> <dx> <dz> | surface <x> <z> | chunk <cx> <cz>"
+        + " | set <x> <y> <z> <block> | shelf <x> <y> <z> | contents <x> <y> <z>"
+        + " | block <x> <y> <z> | templateshelf <type> | refuse";
+  }
+
+  @Override
+  public int getRequiredPermissionLevel() {
+    return 2;
+  }
+
+  @Override
+  public void execute(MinecraftServer server, ICommandSender sender, String[] args)
+      throws CommandException {
+    if (args.length == 0) {
+      throw new WrongUsageException(getUsage(sender));
+    }
+    WorldServer world = server.getWorld(0);
+    switch (args[0]) {
+      case "records":
+        requireArgs(sender, args, 1);
+        reply(sender, "records", records(world));
+        return;
+      case "pending":
+        requireArgs(sender, args, 6);
+        LibraryRecords.of(world)
+            .add(
+                new LibraryRecord(
+                    type(args[4]), parseBlockPos(sender, args, 1, false), rotation(args[5])));
+        reply(sender, "pending", "ok");
+        return;
+      case "census":
+        requireArgs(sender, args, 7);
+        reply(sender, "census", census(world, sender, args));
+        return;
+      case "floor":
+        requireArgs(sender, args, 6);
+        reply(sender, "floor", "gaps=" + floorGaps(world, sender, args));
+        return;
+      case "surface":
+        requireArgs(sender, args, 3);
+        int x = parseInt(args[1]);
+        int z = parseInt(args[2]);
+        reply(sender, "surface", String.valueOf(LibraryBuilder.surfaceY(world, x, z)));
+        return;
+      case "chunk":
+        requireArgs(sender, args, 3);
+        reply(sender, "chunk", chunk(world, parseInt(args[1]), parseInt(args[2])));
+        return;
+      case "set":
+        requireArgs(sender, args, 5);
+        Block block = getBlockByText(sender, args[4]);
+        world.setBlockState(parseBlockPos(sender, args, 1, false), block.getDefaultState(), 2);
+        reply(sender, "set", "ok");
+        return;
+      case "shelf":
+        requireArgs(sender, args, 4);
+        shelf(world, parseBlockPos(sender, args, 1, false));
+        reply(sender, "shelf", "ok");
+        return;
+      case "contents":
+        requireArgs(sender, args, 4);
+        reply(sender, "contents", contents(world, parseBlockPos(sender, args, 1, false)));
+        return;
+      case "block":
+        requireArgs(sender, args, 4);
+        BlockPos at = parseBlockPos(sender, args, 1, false);
+        reply(
+            sender,
+            "block",
+            Block.REGISTRY.getNameForObject(world.getBlockState(at).getBlock()).toString());
+        return;
+      case "refuse":
+        requireArgs(sender, args, 1);
+        reply(sender, "refuse", refuse(server));
+        return;
+      case "templateshelf":
+        requireArgs(sender, args, 2);
+        reply(sender, "templateshelf", templateShelf(type(args[1])));
+        return;
+      default:
+        throw new WrongUsageException(getUsage(sender));
+    }
+  }
+
+  private static void requireArgs(ICommandSender sender, String[] args, int count)
+      throws WrongUsageException {
+    if (args.length != count) {
+      throw new WrongUsageException("/ietestlibrary " + args[0]);
+    }
+  }
+
+  private static void reply(ICommandSender sender, String subcommand, String text) {
+    sender.sendMessage(new TextComponentString(REPLY + subcommand + ": " + text));
+  }
+
+  private static String records(WorldServer world) {
+    List<String> tokens = new ArrayList<>();
+    for (LibraryRecord record : LibraryRecords.of(world).all()) {
+      BlockPos origin = record.origin();
+      tokens.add(
+          String.format(
+              "%s:%d,%d,%d:%d:%s",
+              record.type().id(),
+              origin.getX(),
+              origin.getY(),
+              origin.getZ(),
+              degrees(record.rotation()),
+              record.state()));
+    }
+    return tokens.isEmpty() ? "none" : String.join(" ", tokens);
+  }
+
+  private static String census(WorldServer world, ICommandSender sender, String[] args)
+      throws CommandException {
+    BlockPos min = parseBlockPos(sender, args, 1, false);
+    int sizeX = parseInt(args[4]);
+    int sizeY = parseInt(args[5]);
+    int sizeZ = parseInt(args[6]);
+    int shelves = 0;
+    int spawners = 0;
+    int air = 0;
+    for (int x = min.getX(); x < min.getX() + sizeX; x++) {
+      for (int y = min.getY(); y < min.getY() + sizeY; y++) {
+        for (int z = min.getZ(); z < min.getZ() + sizeZ; z++) {
+          IBlockState state = world.getBlockState(new BlockPos(x, y, z));
+          String name = Block.REGISTRY.getNameForObject(state.getBlock()).toString();
+          if (SHELF.equals(name)) {
+            shelves++;
+          } else if ("minecraft:mob_spawner".equals(name)) {
+            spawners++;
+          } else if (state.getBlock() == Blocks.AIR) {
+            air++;
+          }
+        }
+      }
+    }
+    AxisAlignedBB box =
+        new AxisAlignedBB(
+            min.getX(),
+            min.getY(),
+            min.getZ(),
+            min.getX() + sizeX,
+            min.getY() + sizeY,
+            min.getZ() + sizeZ);
+    List<EntityItem> dropped = world.getEntitiesWithinAABB(EntityItem.class, box);
+    List<String> listed = new ArrayList<>();
+    for (EntityItem item : dropped) {
+      BlockPos at = item.getPosition();
+      listed.add(
+          item.getItem().getItem().getRegistryName()
+              + "@"
+              + at.getX()
+              + ","
+              + at.getY()
+              + ","
+              + at.getZ());
+    }
+    return "shelves="
+        + shelves
+        + " spawners="
+        + spawners
+        + " air="
+        + air
+        + " items="
+        + dropped.size()
+        + " list="
+        + (listed.isEmpty() ? "none" : String.join(";", listed));
+  }
+
+  private static String floorGaps(WorldServer world, ICommandSender sender, String[] args)
+      throws CommandException {
+    BlockPos min = parseBlockPos(sender, args, 1, false);
+    int dx = parseInt(args[4]);
+    int dz = parseInt(args[5]);
+    int gaps = 0;
+    for (int x = min.getX(); x < min.getX() + dx; x++) {
+      for (int z = min.getZ(); z < min.getZ() + dz; z++) {
+        BlockPos below = new BlockPos(x, min.getY() - 1, z);
+        if (!world.getBlockState(below).getMaterial().isSolid()) {
+          gaps++;
+        }
+      }
+    }
+    return String.valueOf(gaps);
+  }
+
+  private static String chunk(WorldServer world, int cx, int cz) {
+    Chunk chunk = world.getChunkProvider().getLoadedChunk(cx, cz);
+    boolean loaded = chunk != null;
+    boolean populated = loaded && chunk.isTerrainPopulated();
+    return "loaded="
+        + loaded
+        + " populated="
+        + populated
+        + " generated="
+        + world.isChunkGeneratedAt(cx, cz);
+  }
+
+  private static void shelf(WorldServer world, BlockPos pos) {
+    world.setBlockState(pos, ModBlocks.CHISELED_BOOKSHELF.getDefaultState(), 2);
+    TileEntity tile = world.getTileEntity(pos);
+    if (tile instanceof ChiseledBookshelfBlockEntity) {
+      ((ChiseledBookshelfBlockEntity) tile).insert(0, new ItemStack(Items.BOOK));
+    }
+  }
+
+  private static String contents(WorldServer world, BlockPos pos) {
+    TileEntity tile = world.getTileEntity(pos);
+    if (!(tile instanceof ChiseledBookshelfBlockEntity)) {
+      return "none";
+    }
+    ItemStack stack = ((ChiseledBookshelfBlockEntity) tile).getStack(0);
+    if (stack.isEmpty()) {
+      return "slot0=empty";
+    }
+    return "slot0=" + stack.getItem().getRegistryName() + "x" + stack.getCount();
+  }
+
+  /** The first shelf in the unrotated template that is off the footprint's centre column. */
+  private static String templateShelf(LibraryType type) throws CommandException {
+    String path = "/assets/immersiveenchanting/structures/ancient_library_" + type.id() + ".nbt";
+    try (InputStream in = LibraryTestCommand.class.getResourceAsStream(path)) {
+      if (in == null) {
+        throw new CommandException("no template at " + path);
+      }
+      NBTTagCompound template = CompressedStreamTools.readCompressed(in);
+      NBTTagList palette = template.getTagList("palette", 10);
+      NBTTagList blocks = template.getTagList("blocks", 10);
+      for (int i = 0; i < blocks.tagCount(); i++) {
+        NBTTagCompound block = blocks.getCompoundTagAt(i);
+        String name = palette.getCompoundTagAt(block.getInteger("state")).getString("Name");
+        NBTTagList pos = block.getTagList("pos", 3);
+        int x = pos.getIntAt(0);
+        int z = pos.getIntAt(2);
+        if (SHELF.equals(name) && !(x == 9 && z == 10)) {
+          return x + " " + pos.getIntAt(1) + " " + z;
+        }
+      }
+    } catch (IOException e) {
+      throw new CommandException("could not read " + path);
+    }
+    throw new CommandException("no shelf in " + path);
+  }
+
+  /**
+   * Runs the place command as a sender without the op level, and names the error it gets. The real
+   * player keeps their op level.
+   */
+  private static String refuse(MinecraftServer server) {
+    ICommandSender nonOp =
+        new ICommandSender() {
+          @Override
+          public String getName() {
+            return "library-test-non-op";
+          }
+
+          @Override
+          public boolean canUseCommand(int permLevel, String commandName) {
+            return false;
+          }
+
+          @Override
+          public World getEntityWorld() {
+            return server.getWorld(0);
+          }
+
+          @Override
+          public MinecraftServer getServer() {
+            return server;
+          }
+        };
+    try {
+      new ImmersiveEnchantingCommand()
+          .execute(server, nonOp, new String[] {"place", LibraryType.DESERT.id(), "0"});
+      return "allowed";
+    } catch (CommandException e) {
+      return e.getMessage();
+    }
+  }
+
+  private static LibraryType type(String id) throws CommandException {
+    LibraryType type = LibraryType.byId(id);
+    if (type == null) {
+      throw new CommandException("no library type " + id);
+    }
+    return type;
+  }
+
+  private static Rotation rotation(String degrees) throws CommandException {
+    switch (degrees) {
+      case "0":
+        return Rotation.NONE;
+      case "90":
+        return Rotation.CLOCKWISE_90;
+      case "180":
+        return Rotation.CLOCKWISE_180;
+      case "270":
+        return Rotation.COUNTERCLOCKWISE_90;
+      default:
+        throw new CommandException("no rotation " + degrees);
+    }
+  }
+
+  private static int degrees(Rotation rotation) {
+    switch (rotation) {
+      case CLOCKWISE_90:
+        return 90;
+      case CLOCKWISE_180:
+        return 180;
+      case COUNTERCLOCKWISE_90:
+        return 270;
+      default:
+        return 0;
+    }
+  }
+}
