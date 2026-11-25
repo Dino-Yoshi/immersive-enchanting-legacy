@@ -1,11 +1,14 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
+import com.dinoyoshi.immersiveenchanting.block.ChiseledBookshelfBlock;
+import com.dinoyoshi.immersiveenchanting.block.entity.ChiseledBookshelfBlockEntity;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.BlockJukebox;
 import net.minecraft.block.BlockRedstoneWire;
+import net.minecraft.client.Minecraft;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
@@ -14,6 +17,7 @@ import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 
 /** Each music disc, put into a jukebox the way a player does, starts its song. */
 final class DiscScenarios {
@@ -26,7 +30,9 @@ final class DiscScenarios {
   private DiscScenarios() {}
 
   static List<Scenario> all() {
-    return Arrays.asList(new Scenario("music-discs-jukebox", DiscScenarios::jukebox));
+    return Arrays.asList(
+        new Scenario("music-discs-jukebox", DiscScenarios::jukebox),
+        new Scenario("music-disc-shelf", DiscScenarios::shelfHoldsDisc));
   }
 
   private static String jukebox(Harness h) throws Exception {
@@ -82,6 +88,107 @@ final class DiscScenarios {
           }
           return null;
         });
+  }
+
+  /**
+   * A disc stocked in a library shelf shows its slot as full. A click with an empty hand takes it
+   * out by the slot aimed at, a disc clicked on an empty slot stays in hand, and breaking the shelf
+   * drops the disc.
+   */
+  private static String shelfHoldsDisc(Harness h) throws Exception {
+    BlockPos shelf = new BlockPos(150, 4, -20);
+    Scenarios.placeShelf(h, shelf);
+
+    stockDisc(h, shelf, 1, ModItems.MUSIC_DISC_ARCANE_MEMORIES);
+    h.awaitUntil(
+        "the server to show slot 1 occupied",
+        true,
+        () -> occupied(Harness.world(), shelf, 1),
+        SETTLE_TICKS);
+    h.awaitUntil(
+        "the client to show slot 1 occupied",
+        false,
+        () -> occupied(Minecraft.getMinecraft().world, shelf, 1),
+        SETTLE_TICKS);
+
+    h.holdOnServer(ItemStack.EMPTY);
+    h.check(
+        Scenarios.useSlot(h, shelf, 1) == EnumActionResult.SUCCESS,
+        "the shelf refused a click on its disc");
+    h.awaitUntil(
+        "the empty hand to get the disc and slot 1 to empty",
+        true,
+        () ->
+            holdsDisc(h, ModItems.MUSIC_DISC_ARCANE_MEMORIES)
+                && !occupied(Harness.world(), shelf, 1),
+        SETTLE_TICKS);
+
+    h.holdOnServer(new ItemStack(ModItems.MUSIC_DISC_BIBLIOCLASM));
+    h.check(
+        Scenarios.useSlot(h, shelf, 4) == EnumActionResult.SUCCESS,
+        "the shelf refused a click on an empty slot");
+    h.awaitTicks(20);
+    h.check(
+        h.onServer(() -> !occupied(Harness.world(), shelf, 4)), "a disc went into an empty slot");
+    h.check(
+        h.onServer(() -> holdsDisc(h, ModItems.MUSIC_DISC_BIBLIOCLASM)),
+        "the disc left the hand after a click on an empty slot");
+
+    h.holdOnServer(ItemStack.EMPTY);
+    stockDisc(h, shelf, 2, ModItems.MUSIC_DISC_ARCANE_MEMORIES);
+    h.awaitUntil(
+        "the server to show slot 2 occupied",
+        true,
+        () -> occupied(Harness.world(), shelf, 2),
+        SETTLE_TICKS);
+    boolean broken = h.onServer(() -> h.serverPlayer().interactionManager.tryHarvestBlock(shelf));
+    h.check(broken, "the survival player could not break the shelf");
+    h.awaitUntil(
+        "the disc to drop beside the shelf",
+        true,
+        () -> droppedDisc(shelf, ModItems.MUSIC_DISC_ARCANE_MEMORIES),
+        40);
+    h.onServer(
+        () -> {
+          for (EntityItem item : droppedItems(shelf)) {
+            item.setDead();
+          }
+          return null;
+        });
+    return "a stocked disc shows its slot full, comes out by a click, and drops with the shelf";
+  }
+
+  private static void stockDisc(Harness h, BlockPos shelf, int slot, Item disc) throws Exception {
+    h.onServer(
+        () -> {
+          ChiseledBookshelfBlockEntity tile =
+              (ChiseledBookshelfBlockEntity) Harness.world().getTileEntity(shelf);
+          tile.stock(slot, new ItemStack(disc));
+          return null;
+        });
+  }
+
+  /** Whether the slot shows a book, as the blockstate reports it for the given world. */
+  private static boolean occupied(World world, BlockPos shelf, int slot) {
+    return world
+        .getBlockState(shelf)
+        .getActualState(world, shelf)
+        .getValue(ChiseledBookshelfBlock.slotOccupied(slot));
+  }
+
+  /** Whether the server player holds one of the disc in the main hand. */
+  private static boolean holdsDisc(Harness h, Item disc) {
+    ItemStack held = h.serverPlayer().getHeldItemMainhand();
+    return held.getItem() == disc && held.getCount() == 1;
+  }
+
+  private static boolean droppedDisc(BlockPos shelf, Item disc) {
+    for (EntityItem item : droppedItems(shelf)) {
+      if (item.getItem().getItem() == disc) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static boolean holdsRecord(BlockPos jukebox) {
