@@ -1,12 +1,15 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
+import com.dinoyoshi.immersiveenchanting.block.ChiseledBookshelfBlock;
 import com.dinoyoshi.immersiveenchanting.block.ModBlocks;
 import com.dinoyoshi.immersiveenchanting.block.entity.ChiseledBookshelfBlockEntity;
 import com.dinoyoshi.immersiveenchanting.command.ImmersiveEnchantingCommand;
+import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryBuilder;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryRecord;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryRecords;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryType;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -17,6 +20,7 @@ import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -51,6 +55,7 @@ import net.minecraft.world.chunk.Chunk;
  * /ietestlibrary block &lt;x&gt; &lt;y&gt; &lt;z&gt;           the registry name of a block
  * /ietestlibrary templateshelf &lt;type&gt;          an unrotated template shelf off the centre column
  * /ietestlibrary refuse                         the place command run by a sender without op
+ * /ietestlibrary shelves &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;dx&gt; &lt;dy&gt; &lt;dz&gt;  each shelf in a box, with its slots
  * </pre>
  */
 final class LibraryTestCommand extends CommandBase {
@@ -70,7 +75,8 @@ final class LibraryTestCommand extends CommandBase {
     return "/ietestlibrary records | pending <x> <y> <z> <type> <degrees> | census <x> <y> <z> <dx>"
         + " <dy> <dz> | floor <x> <y> <z> <dx> <dz> | surface <x> <z> | chunk <cx> <cz>"
         + " | set <x> <y> <z> <block> | shelf <x> <y> <z> | contents <x> <y> <z>"
-        + " | block <x> <y> <z> | templateshelf <type> | refuse";
+        + " | block <x> <y> <z> | templateshelf <type> | refuse"
+        + " | shelves <x> <y> <z> <dx> <dy> <dz>";
   }
 
   @Override
@@ -146,6 +152,10 @@ final class LibraryTestCommand extends CommandBase {
       case "templateshelf":
         requireArgs(sender, args, 2);
         reply(sender, "templateshelf", templateShelf(type(args[1])));
+        return;
+      case "shelves":
+        requireArgs(sender, args, 7);
+        reply(sender, "shelves", shelves(world, sender, args));
         return;
       default:
         throw new WrongUsageException(getUsage(sender));
@@ -252,6 +262,66 @@ final class LibraryTestCommand extends CommandBase {
       }
     }
     return String.valueOf(gaps);
+  }
+
+  /**
+   * Every chiseled bookshelf in a box, in x, y, z order. Each shelf's six slots are listed as "-"
+   * when empty, the item's registry name, or "item/enchantment" for an Ancient Book. A slot whose
+   * occupied state disagrees with its item counts as a mismatch.
+   */
+  private static String shelves(WorldServer world, ICommandSender sender, String[] args)
+      throws CommandException {
+    BlockPos min = parseBlockPos(sender, args, 1, false);
+    int sizeX = parseInt(args[4]);
+    int sizeY = parseInt(args[5]);
+    int sizeZ = parseInt(args[6]);
+    int count = 0;
+    int mismatches = 0;
+    List<String> shelves = new ArrayList<>();
+    for (int x = min.getX(); x < min.getX() + sizeX; x++) {
+      for (int y = min.getY(); y < min.getY() + sizeY; y++) {
+        for (int z = min.getZ(); z < min.getZ() + sizeZ; z++) {
+          BlockPos at = new BlockPos(x, y, z);
+          if (world.getBlockState(at).getBlock() != ModBlocks.CHISELED_BOOKSHELF) {
+            continue;
+          }
+          count++;
+          IBlockState state = world.getBlockState(at).getActualState(world, at);
+          TileEntity tile = world.getTileEntity(at);
+          List<String> slots = new ArrayList<>();
+          for (int slot = 0; slot < ChiseledBookshelfBlockEntity.SLOTS; slot++) {
+            ItemStack stack =
+                tile instanceof ChiseledBookshelfBlockEntity
+                    ? ((ChiseledBookshelfBlockEntity) tile).getStack(slot)
+                    : ItemStack.EMPTY;
+            if (state.getValue(ChiseledBookshelfBlock.slotOccupied(slot)) == stack.isEmpty()) {
+              mismatches++;
+            }
+            slots.add(encodeSlot(stack));
+          }
+          shelves.add(String.join(",", slots));
+        }
+      }
+    }
+    return "shelves="
+        + count
+        + " mismatch="
+        + mismatches
+        + " enc="
+        + (shelves.isEmpty() ? "none" : String.join("|", shelves));
+  }
+
+  private static String encodeSlot(ItemStack stack) {
+    if (stack.isEmpty()) {
+      return "-";
+    }
+    if (stack.getItem() == ModItems.ANCIENT_BOOK) {
+      Enchantment enchantment = EnchantmentUtil.getStoredEnchantment(stack);
+      return stack.getItem().getRegistryName()
+          + "/"
+          + (enchantment == null ? "none" : Enchantment.REGISTRY.getNameForObject(enchantment));
+    }
+    return String.valueOf(stack.getItem().getRegistryName());
   }
 
   private static String chunk(WorldServer world, int cx, int cz) {

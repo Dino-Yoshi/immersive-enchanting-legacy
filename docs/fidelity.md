@@ -125,6 +125,11 @@ Every template keeps upstream's size (19 x 26 x 21), its 85 chiseled bookshelves
 - Desert keeps the husk and the End keeps the endermite.
 - Jungle's bogged becomes a skeleton. 1.12.2 has no bogged, and the skeleton is the closest 1.12.2 mob.
 
+**Contents**
+
+- Music discs are not in the bookshelf fill yet. Upstream's two disc entries (0.001 each) stay in the table and yield nothing, so an Ancient Book is still 1% and a book 10% of slots. A disc is added once disc items exist.
+- Rolls are seeded from the world seed and the shelf's position, so a rebuild gives the same books. Upstream rolls from the level's random source.
+
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.
