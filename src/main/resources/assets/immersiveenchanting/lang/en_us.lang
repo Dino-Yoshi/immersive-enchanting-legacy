@@ -68,6 +68,7 @@ immersiveenchanting.command.no_enabled=No enabled enchantment to give!
 immersiveenchanting.command.place_library=Pending %s library at x %s, z %s. It is built once the ground around it has generated.
 immersiveenchanting.command.unknown_library=Unknown library type %s. Use desert, jungle or end.
 immersiveenchanting.command.bad_rotation=Rotation must be 0, 90, 180 or 270, not %s.
+immersiveenchanting.command.library_exists=A %s library is already recorded at x %s, z %s.
 immersiveenchanting.command.list_empty=No libraries are recorded in this dimension.
 immersiveenchanting.command.list_built=%s at x %s, y %s, z %s, rotation %s degrees, built
 immersiveenchanting.command.list_pending=%s at x %s, y %s, z %s, rotation %s degrees, pending (y is not final until it builds)
