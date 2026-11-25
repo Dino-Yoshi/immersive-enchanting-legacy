@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.structure;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -60,6 +61,26 @@ class SiteRulesTest {
     for (LibraryType type : LibraryType.values()) {
       assertFalse(SiteRules.allows(type, overlapping(type)));
     }
+  }
+
+  @Test
+  void verdictNamesTheReasonForARefusal() {
+    assertEquals(
+        SiteRules.Verdict.PASS, SiteRules.verdict(LibraryType.DESERT, dry("minecraft:desert")));
+    assertEquals(
+        SiteRules.Verdict.WATER_OR_LAVA,
+        SiteRules.verdict(LibraryType.DESERT, wet(LibraryType.DESERT)));
+    assertEquals(
+        SiteRules.Verdict.STRUCTURE,
+        SiteRules.verdict(LibraryType.JUNGLE, overlapping(LibraryType.JUNGLE)));
+    assertEquals(
+        SiteRules.Verdict.WRONG_BIOME,
+        SiteRules.verdict(LibraryType.JUNGLE, dry("minecraft:desert")));
+    assertEquals(
+        SiteRules.Verdict.TOO_CLOSE, SiteRules.verdict(LibraryType.END, endSite(100, true, false)));
+    assertEquals(
+        SiteRules.Verdict.NOT_END_STONE,
+        SiteRules.verdict(LibraryType.END, endSite(2000, false, false)));
   }
 
   private static SiteFacts dry(String biome) {

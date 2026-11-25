@@ -31,23 +31,23 @@ public final class SiteFacts {
     this.structureOverlap = structureOverlap;
   }
 
-  String centreBiome() {
+  public String centreBiome() {
     return centreBiome;
   }
 
-  boolean waterOrLava() {
+  public boolean waterOrLava() {
     return waterOrLava;
   }
 
-  double distanceFromOrigin() {
+  public double distanceFromOrigin() {
     return distanceFromOrigin;
   }
 
-  boolean endStoneUnderCentre() {
+  public boolean endStoneUnderCentre() {
     return endStoneUnderCentre;
   }
 
-  boolean structureOverlap() {
+  public boolean structureOverlap() {
     return structureOverlap;
   }
 }
