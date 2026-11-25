@@ -148,7 +148,7 @@ The two discs are one class, `MusicDisc`, a subclass of vanilla's `ItemRecord` t
 
 1.12.2 has no song length, so each disc plays its stream to the end. Upstream's songs run 156 and 127 seconds, and nothing in the port stops them early.
 
-**Open: comparator in subtract mode.** A jukebox gives a comparator the disc's item id minus disc 13's id. For a mod item that is in the thousands, so the world caps it at 15, and a comparator reading a jukebox that plays either disc gives 15, as upstream's output of 15 does. Upstream's comparator in subtract mode with a side signal gives 15 minus that side signal; the port still gives 15. An exact match needs a patch to vanilla's jukebox, which the port does not make. Acknowledged and open, not dropped.
+**Accepted deviation: comparator in subtract mode.** A jukebox gives a comparator the disc's item id minus disc 13's id. For a mod item that is in the thousands, so the world caps it at 15, and a comparator reading a jukebox that plays either disc gives 15, as upstream's output of 15 does. Upstream's comparator in subtract mode with a side signal gives 15 minus that side signal; the port still gives 15. An exact match would mean replacing vanilla's jukebox block in the registry or patching it. The gap is not worth either, so the port keeps vanilla's behaviour.
 
 ## Branch event
 
