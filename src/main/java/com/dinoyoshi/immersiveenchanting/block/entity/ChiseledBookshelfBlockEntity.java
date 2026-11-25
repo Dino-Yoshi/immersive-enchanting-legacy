@@ -58,6 +58,15 @@ public final class ChiseledBookshelfBlockEntity extends TileEntity {
     changed();
   }
 
+  /**
+   * Puts a book into a slot as a build does. Unlike {@link #insert}, the slot is not recorded as
+   * the last one used, so a freshly built shelf reads as never interacted with.
+   */
+  public void stock(int slot, ItemStack book) {
+    items.set(slot, book);
+    changed();
+  }
+
   /** Takes the book out of a slot and records the slot as the last one used. */
   public ItemStack take(int slot) {
     ItemStack book = items.get(slot);

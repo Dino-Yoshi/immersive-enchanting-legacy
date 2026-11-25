@@ -10,7 +10,7 @@ scripts/playthrough.sh verify
 
 It runs the unit tests, the game tests and the dedicated-server tests on a headless display (nothing opens on your screen, about 6 minutes) and prints one line per checklist step: `PASS`, `FAIL` or `MISSING`, with the scenario behind each. Run this full pass before merging into `feature/mvp` and before a release.
 
-`scripts/playthrough.sh verify --quick` is the shorter pass, about 3 minutes. It leaves out the scenarios that buy every level of every enchantment (steps 37 to 44), and those steps show as `SKIP` instead of failing. The enchantment table check (step 36) and the other steps still run. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 54 is in it except the by-hand looks below.
+`scripts/playthrough.sh verify --quick` is the shorter pass, about 3 minutes. It leaves out the scenarios that buy every level of every enchantment (steps 37 to 44), and those steps show as `SKIP` instead of failing. The enchantment table check (step 36) and the other steps still run. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 62 is in it except the by-hand looks below.
 
 A step is a fail when any scenario behind it fails, so a red line names the exact scenario to look at.
 
@@ -27,6 +27,10 @@ The runner checks counts, items, packets, sounds by name, volume and pitch, and 
 7. **Creative Bookshelf and lists (steps 45 and 50 and 51).** Take a Creative Bookshelf from the Enchanting tab and look at its sides and top, which should match upstream's bookshelf textures. Then run `/immersiveenchanting enabledEnchantments` and `/immersiveenchanting disabledEnchantments` as op: the enabled line should be green and the disabled line red.
 8. **Second player (step 33).** Run `scripts/playthrough.sh second`, then join and stand near the table. With a sword in it, the second window should see it floating above the book, and again after walking away and back.
 9. **Desert pyramid chest (step 54), at `-2 4 3`.** As `Developer`, run `/setblock -2 4 3 minecraft:chest facing=south`, then `/blockdata -2 4 3 {LootTable:"minecraft:chests/desert_pyramid",LootTableSeed:5L}`. Open the chest: it should fill with the desert pyramid's usual loot, and any enchanted book in it should be an Ancient Book whose tooltip names its enchantment, never a plain enchanted book. About one chest in three also holds an Ancient Book from the injected layers, so if the first chest has none, set the same command up again with another seed (for example `LootTableSeed:6L`) before deciding the injection is missing.
+
+10. **Ancient Libraries, at the player's spot.** The flat world has none, so place them yourself. As op, run `/immersiveenchanting place desert`, then `/immersiveenchanting list`, and walk in. Do the same with `/immersiveenchanting place jungle`, and with `/immersiveenchanting place end 90`. A library builds on its own once the chunks around it have loaded, and `list` shows it as `built` when it has. Look for a complete building, the biome's own palette (sandstone and acacia fences in the desert, mossy stone bricks and mossy cobblestone walls in the jungle, obsidian, purpur and end stone bricks with nether brick fences in the End), three spawners (husks in the desert, skeletons in the jungle, endermites in the End), books and some Ancient Books on the shelves, and no items lying around.
+
+For the libraries, the upstream reference photos are in `../ie-reference-runner/build/reference/screenshots/library-*.png`, made by `IE_ONLY_LIBRARIES=1 ./gradlew runReference` in the reference runner. Compare the port's libraries with them by eye. The differences that are known are in `docs/fidelity.md`.
 
 Anything that looks wrong goes in an issue with its step number.
 
@@ -128,5 +132,18 @@ The buy-every-level scenarios use the costs shipped in the jar, not the game tes
 ### Loot
 
 - [ ] 54. A desert pyramid chest opened on the server fills with the table's own loot, the same stacks as a roll of that table with the same seed, and holds no vanilla enchanted book. The runner checks the first seed in a fixed search whose roll gives an Ancient Book, so injection is part of the check. By hand, see item 9 above.
+
+### Ancient Libraries
+
+These are checked by the dedicated-server scenarios. Natural generation is covered by the worldgen phase, not by a step here.
+
+- [ ] 55. `/immersiveenchanting place` builds a desert, jungle or End library whole at the player's spot, at every rotation, and it stays pending until the chunks around it load.
+- [ ] 56. A pending library is pasted in one go once its footprint and the ring of chunks around it are loaded, and the build generates no chunks.
+- [ ] 57. The ground under and around a built library is filled as a beard.
+- [ ] 58. A build leaves an existing chiseled bookshelf, and its books, alone.
+- [ ] 59. Library shelves hold books and Ancient Books at the rolled rates, only Enabled enchantments, and the same seed gives the same contents.
+- [ ] 60. `/immersiveenchanting list` shows each recorded library once and is op only, and `place` refuses a second library on the same spot.
+- [ ] 61. Library records survive a server restart, pending and built.
+- [ ] 62. Libraries generate on their own in new chunks of a real seeded world: in desert and jungle cells, never in plains or the Nether, End libraries only beyond 1024 blocks over end stone, and never over a village or other vanilla structure. The server tests check this in a third phase on its own world.
 
 By hand, only the feel is left: do the hover sounds suit their enchantments, and are the costs sensible to gather.

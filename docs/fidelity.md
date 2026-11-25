@@ -63,8 +63,80 @@ These differences are checked by the server scenarios, not the screenshots. The 
 - **Dropped tables (11).** Upstream's tables with no 1.12.2 counterpart are dropped, not remapped to another table: ancient city, the three bastion tables, pillager outpost, ruined portal, trial chambers, buried treasure, shipwreck and both underwater ruins. The flat layer's village temple and cartographer entries are dropped too.
 - **Dropped enchantments.** Lunge, Soul Speed, Multishot, Piercing and Quick Charge are in no themed list, because 1.12.2 has none of them. Other enchantments 1.12.2 lacks are never drawn.
 - **Themed picks are filtered by Enabled.** Upstream's themed layer picks from the full list. The port picks only from the list's enchantments that are Enabled when the chest rolls, so a disabled enchantment is never drawn.
+- **Replace converts disabled enchantments.** Replace turns every enchantment stored in a vanilla enchanted book into an Ancient Book and does not check Enabled, so a disabled enchantment can still come out as an Ancient Book. Upstream does the same (`RemoveEnchantedBooksModifier`). Only the flat and themed layers filter by Enabled.
+- **World-folder loot tables are not wrapped (Forge 1.12.2 limit).** Forge fires `LootTableLoadEvent` only for tables built into the game or a mod. It skips tables read from a world's `data/loot_tables/` folder (`ForgeHooks.loadLootTable` fires the event only when `custom` is false), so the wrapper never sees them. An enchanted book written directly into such a table stays a vanilla enchanted book, and no Ancient Books are injected into it. A world-folder table that points to a built-in table with a `loot_table` entry is fine: the built-in table is wrapped, so its books are converted. Upstream's global loot modifiers act on every table, so this is a difference only on 1.12.2.
+- **A book with no stored enchantments is dropped.** On a wrapped table, a vanilla enchanted book with nothing stored yields no Ancient Books, so Replace removes it. In 1.12.2, `enchant_randomly` on an `enchanted_book` item writes an `ench` tag, not stored enchantments, so such a book can appear in a hand-written table. Vanilla tables enchant a plain `book` instead, which stores its enchantments.
 - **Replace and inject order.** Upstream does not fix the order between injection and replace, since both global loot modifiers have priority 0. The port injects first and then replaces. The result is the same, because injected books are already Ancient Books and replace only converts vanilla enchanted books.
 - **Librarian rule.** With `disableEnchantedBookTrades` on, a librarian whose roll is the enchanted book trade ends with one fewer offer. Upstream's mixin fills that slot with another trade, so each upstream librarian keeps two offers (observed on 6.0.1). Villagers who already hold an enchanted book offer keep it when the option is turned on. Level-up offers follow the option.
+
+## Ancient Libraries
+
+The three libraries come from upstream's 1.21 templates. `scripts/convert-library-templates.py` converts them to 1.12.2 templates, committed under `src/main/resources/assets/immersiveenchanting/structures/`. Each biome has its own palette. A block 1.12.2 lacks gets a swap from the table below, and the script stops on any block it has no swap for. The shipped templates hold no signs.
+
+Every template keeps upstream's size (19 x 26 x 21), its 85 chiseled bookshelves (this mod's block, facing kept, all slots empty) and its 3 spawners.
+
+**All three**
+
+- Stripped oak, birch and dark oak wood become planks of the same wood. 1.12.2 has no stripped logs.
+- Hanging lanterns become glowstone (Overworld) or an end rod facing up (End). 1.12.2 has no lantern.
+- Candles, cave vines and sculk veins become air. 1.12.2 has no counterpart.
+- Azalea leaves become jungle leaves that do not decay. 1.12.2 has no azalea leaves.
+- Oxidized copper becomes prismarine, except in the desert. 1.12.2 has no copper.
+- Pearlescent froglight becomes sea lantern. 1.12.2 has no froglight.
+- Decorated pots and potted azalea become empty flower pots. 1.12.2 has no decorated pot.
+- Potted cactus stays a cactus pot.
+- Terracotta becomes hardened clay, and blue terracotta becomes blue stained hardened clay. The names differ in 1.12.2.
+- Smooth sandstone becomes sandstone; its stairs become sandstone stairs and its slab becomes a sandstone slab. 1.12.2 has no smooth stairs.
+- Lightning rods and chains become iron bars (chains in the End are end rods, see below). 1.12.2 has no rod or chain.
+- Wooden trapdoors become oak trapdoors, and the waxed copper trapdoor becomes an iron trapdoor. 1.12.2 has only oak wood trapdoors.
+- Fence gates keep their wood where 1.12.2 has it. The oak gate is the 1.12.2 fence gate.
+- Cobblestone and mossy cobblestone slabs become cobblestone slabs, and an end stone brick slab becomes a sandstone slab. 1.12.2 has no mossy slab or end stone brick slab.
+- 1.12.2 flower pots need a solid top under them, or they pop off. A flower pot on a bottom slab takes the slab's top half, so the surface under the pot is half a block higher than upstream's and does not look the same. Where a pot stands on another pot, the lower one is upstream's decorated pot, which becomes hardened clay (decorated pots are terracotta). The converter fails on any other block under a pot that lacks a solid top.
+- End stone bricks become end bricks, and cobweb becomes web. The other blocks in upstream's libraries that share a 1.12.2 name keep it (bookshelf, sand, gravel, lapis block, cobblestone, end stone, vines, chorus plant, ladders, end rods, birch stairs, purpur blocks, stained glass and panes).
+
+**Desert**
+
+- Walls (brick, granite, mud brick, red sandstone) become acacia fences. 1.12.2 walls are stone walls only, so the desert uses its own wood.
+- Mud brick slab becomes red sandstone slab. The desert's own slab.
+- Potted flowering azalea becomes a dead bush pot, the desert's plant.
+- Oxidized copper becomes cyan terracotta, the desert's copper colour.
+
+**Jungle**
+
+- Crimson planks and stripped hyphae become jungle planks. 1.12.2 has no crimson wood.
+- Crimson slabs become jungle slabs, and crimson stairs become jungle stairs. Same reason.
+- Polished blackstone bricks become mossy stone bricks. 1.12.2 has no blackstone.
+- Every wall (mud brick, stone brick, mossy stone brick, tuff brick) becomes a mossy cobblestone wall, the closest 1.12.2 wall to the jungle's stone.
+
+**End**
+
+- Sculk becomes obsidian. 1.12.2 has no sculk.
+- Tinted glass becomes purple stained glass.
+- Amethyst block becomes purpur block.
+- Deepslate bricks become end stone bricks, and the deepslate brick slab becomes a purpur slab.
+- The End's walls and fence gates become nether brick fences, as approved in game.
+- Chains and soul lanterns become end rods facing up.
+- Crimson stairs become purpur stairs.
+- Six wall posts next to a fence gate are dropped, at template positions (6, 6, 8), (6, 6, 10), (8, 6, 6), (10, 6, 6), (12, 6, 8) and (12, 6, 10). They were dropped in the End palette approved in game.
+- The middle post at (9, 6, 8) is dropped, as approved in game.
+
+**Spawners**
+
+- Desert keeps the husk and the End keeps the endermite.
+- Jungle's bogged becomes a skeleton. 1.12.2 has no bogged, and the skeleton is the closest 1.12.2 mob.
+
+**Contents**
+
+- Music discs are not in the bookshelf fill yet. Upstream's two disc entries (0.001 each) stay in the table and yield nothing, so an Ancient Book is still 1% and a book 10% of slots. A disc is added once disc items exist.
+- Rolls are seeded from the world seed and the shelf's position, so a rebuild gives the same books. Upstream rolls from the level's random source.
+
+**Placement and terrain**
+
+- **Positions.** For the same seed, libraries are not at upstream's places. 1.12.2 terrain differs, and the port picks sites with its own grid: each cell tries up to 8 seeded candidates in a fixed order and keeps the first that passes the site rules. The spacing (50 chunks), separation (20) and salts are upstream's, and the first candidate is the vanilla random_spread pick.
+- **Beard.** The terrain beard is an approximation of upstream's `beard_thin`, which is noise-based and not reproduced. The ground under the footprint is filled down to solid ground, at most 16 blocks deep, and a 4-block skirt around it tapers out. The filler is sandstone in the desert, dirt in the jungle and end stone in the End.
+- **Choosing a site.** A cell's candidates are judged one by one as the chunk holding each candidate's centre generates, and the first valid one becomes the library. A candidate whose chunk generated before the mod was added is never judged, so its cell stays empty and old terrain is never changed. Upstream picks one spot per cell and checks its biome only.
+- **Vanilla structures.** A footprint overlaps a structure when any point of a 4-block grid over it, from y 40 to 160, is inside a village, temple, mansion, ocean monument or stronghold (an End city in the End). Mineshafts are underground and ignored. Upstream has no such check (its structure set has no exclusion zone); the port adds it so a library never cuts into a vanilla structure.
+- **Paste.** A library is pasted whole, in one go, once every chunk under its footprint and a one-chunk ring around it is loaded and terrain-populated. It is never built in slices. Its height is taken once, from the ground at the footprint's centre, and existing chiseled bookshelves are left alone.
 
 ## Not in the comparison
 
