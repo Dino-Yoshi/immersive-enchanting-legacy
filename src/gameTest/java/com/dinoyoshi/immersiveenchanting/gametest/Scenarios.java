@@ -90,6 +90,7 @@ final class Scenarios {
     scenarios.addAll(EnchantmentMatrixScenarios.all());
     scenarios.addAll(CreativeBookshelfScenarios.all());
     scenarios.addAll(DiscScenarios.all());
+    scenarios.addAll(ModFilterScenarios.all());
     return scenarios;
   }
 
