@@ -10,6 +10,7 @@ public final class ApiPostEvents {
 
   private ApiPostEvents() {}
 
+  /** Posts {@link RegisterDescriptionLayoutEvent} on Forge's bus. Called once, on the client. */
   public static void postRegisterTooltipDescriptionsEvent(FMLPostInitializationEvent event) {
     MinecraftForge.EVENT_BUS.post(
         new RegisterDescriptionLayoutEvent(TooltipDescriptionExtensions::register));
