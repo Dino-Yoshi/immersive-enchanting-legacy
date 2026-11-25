@@ -1,5 +1,10 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
+import static com.dinoyoshi.immersiveenchanting.gametest.LibraryScenarios.clear;
+import static com.dinoyoshi.immersiveenchanting.gametest.LibraryScenarios.clearChat;
+import static com.dinoyoshi.immersiveenchanting.gametest.LibraryScenarios.field;
+import static com.dinoyoshi.immersiveenchanting.gametest.LibraryScenarios.query;
+
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.structure.LibrarySite;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryType;
@@ -239,7 +244,7 @@ final class LibraryShelfScenarios {
     }
 
     void clear(Harness h) throws Exception {
-      LibraryShelfScenarios.clear(h, originX, FLOOR_Y, originZ, sizeX, HEIGHT + 3, sizeZ);
+      LibraryScenarios.clear(h, originX, FLOOR_Y, originZ, sizeX, HEIGHT + 3, sizeZ);
     }
   }
 
@@ -405,53 +410,5 @@ final class LibraryShelfScenarios {
       z = Integer.parseInt(at[2]);
       built = "BUILT".equals(parts[3]);
     }
-  }
-
-  /** The value of a key=value field in a reply. */
-  private static int field(String reply, String key) {
-    for (String token : reply.split(" ")) {
-      if (token.startsWith(key + "=")) {
-        return Integer.parseInt(token.substring(key.length() + 1));
-      }
-    }
-    throw new ScenarioFailed("no " + key + " in " + reply);
-  }
-
-  /** Sends a test-command query and returns the text of its reply. */
-  private static String query(Harness h, String args) throws Exception {
-    String prefix = LibraryTestCommand.REPLY + args.split(" ")[0] + ": ";
-    clearChat(h);
-    h.runServerCommand("ietestlibrary " + args);
-    h.awaitUntil("the server to answer " + args, false, () -> replyText(prefix) != null, 200);
-    return h.onClient(() -> replyText(prefix));
-  }
-
-  private static String replyText(String prefix) {
-    for (String text : ChatRecorder.texts()) {
-      if (text.startsWith(prefix)) {
-        return text.substring(prefix.length());
-      }
-    }
-    return null;
-  }
-
-  private static void clearChat(Harness h) throws Exception {
-    h.onClient(
-        () -> {
-          ChatRecorder.clear();
-          return null;
-        });
-  }
-
-  /**
-   * Clears the box to air and kills the items in it, so later scenarios start from clean ground.
-   */
-  private static void clear(Harness h, int x, int y, int z, int dx, int dy, int dz)
-      throws Exception {
-    h.runServerCommand(
-        String.format(
-            "fill %d %d %d %d %d %d minecraft:air", x, y, z, x + dx - 1, y + dy - 1, z + dz - 1));
-    h.runServerCommand(
-        String.format("kill @e[type=item,x=%d,y=%d,z=%d,dx=%d,dy=%d,dz=%d]", x, y, z, dx, dy, dz));
   }
 }
