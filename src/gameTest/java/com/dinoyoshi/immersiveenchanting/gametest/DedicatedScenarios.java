@@ -15,10 +15,14 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
@@ -60,7 +64,44 @@ final class DedicatedScenarios {
   private static final String GENERATED_LINE = "Success! The generated folder path is ";
   private static final String NO_TARGET = "immersiveenchanting.command.no_target";
   private static final int GIVE_COUNT = 5;
+  private static final long LOOT_SEED = 7L;
+  private static final String VANILLA_ID = "minecraft:enchanted_book";
+  private static final String VANILLA_BOOK =
+      "minecraft:enchanted_book=minecraft:sharpness+minecraft:looting";
+  private static final String ANCIENT_SHARPNESS = ANCIENT_BOOK + "=minecraft:sharpness";
+  private static final String ANCIENT_LOOTING = ANCIENT_BOOK + "=minecraft:looting";
+  private static final String ANCIENT_UNBREAKING = ANCIENT_BOOK + "=minecraft:unbreaking";
   private static final int DRAIN_TICKS = 150;
+  private static final int LEVEL_UP_TICKS = 200;
+  private static final int FLAT_SAMPLES = 4000;
+  private static final long FLAT_SEED = 1L;
+  private static final int SURVIVE_SEARCH = 200;
+  private static final int SURVIVE_FIRINGS = 3;
+  private static final double FLAT_CHANCE = 0.1;
+  private static final double THEMED_CHANCE = 0.25;
+  private static final String FLAT = "flat";
+  private static final String THEMED = "themed";
+  private static final String DESERT_PYRAMID = "minecraft:chests/desert_pyramid";
+  private static final String END_CITY_TREASURE = "minecraft:chests/end_city_treasure";
+  private static final String STRONGHOLD_LIBRARY = "minecraft:chests/stronghold_library";
+  private static final List<String> FLAT_TABLES =
+      Arrays.asList(
+          "minecraft:chests/abandoned_mineshaft",
+          DESERT_PYRAMID,
+          END_CITY_TREASURE,
+          "minecraft:chests/igloo_chest",
+          "minecraft:chests/jungle_temple",
+          "minecraft:chests/nether_bridge",
+          LootRig.DUNGEON,
+          "minecraft:chests/stronghold_corridor",
+          STRONGHOLD_LIBRARY,
+          "minecraft:chests/woodland_mansion");
+
+  /** The themed lists, after the 1.12.2 filter. The end city and stronghold library have none. */
+  private static final Map<String, List<String>> THEMED_LISTS = themedLists();
+
+  private static final List<String> NO_INJECTION_TABLES =
+      Arrays.asList("minecraft:chests/stronghold_crossing", "minecraft:chests/village_blacksmith");
 
   private DedicatedScenarios() {}
 
@@ -75,7 +116,684 @@ final class DedicatedScenarios {
         new Scenario("dedicated-enchant-pays-override", DedicatedScenarios::enchantPaysOverride),
         new Scenario("dedicated-table-sync-to-others", DedicatedScenarios::tableSyncToOthers),
         new Scenario(
-            "dedicated-remove-replicate-transmute", DedicatedScenarios::removeReplicateTransmute));
+            "dedicated-remove-replicate-transmute", DedicatedScenarios::removeReplicateTransmute),
+        new Scenario("dedicated-loot-replace-and-remove", DedicatedScenarios::lootReplaceAndRemove),
+        new Scenario("dedicated-flat-layer-rates", DedicatedScenarios::flatLayerRates),
+        new Scenario(
+            "dedicated-flat-layer-excludes-disabled",
+            DedicatedScenarios::flatLayerExcludesDisabled),
+        new Scenario(
+            "dedicated-flat-layer-outside-tables", DedicatedScenarios::flatLayerOutsideTables),
+        new Scenario(
+            "dedicated-themed-layer-picks-and-rates", DedicatedScenarios::themedLayerPicksAndRates),
+        new Scenario(
+            "dedicated-desert-pyramid-combined-chance",
+            DedicatedScenarios::desertPyramidCombinedChance),
+        new Scenario(
+            "dedicated-desert-pyramid-chest-opens", DedicatedScenarios::desertPyramidChestOpens),
+        new Scenario(
+            "dedicated-injected-books-survive-replace-and-remove",
+            DedicatedScenarios::injectedBooksSurviveReplaceAndRemove),
+        new Scenario(
+            "dedicated-librarian-enchanted-book-trades",
+            DedicatedScenarios::librarianEnchantedBookTrades));
+  }
+
+  /**
+   * One injection layer's rate and books per firing over seeded rolls of the layer alone. Each
+   * firing's count must be in the layer's range, and every count in the range must come up.
+   */
+  private static String checkLayer(
+      Harness h, String layer, String table, Sample sample, LayerSpec spec) {
+    int firings = 0;
+    double sum = 0;
+    for (int books = spec.minBooks; books <= spec.maxBooks; books++) {
+      int rolls = sample.rolls(books);
+      firings += rolls;
+      sum += (double) books * rolls;
+      h.check(
+          rolls > 0,
+          table + " " + layer + " never gave " + books + " books: " + sample.rollsByBooks);
+    }
+    h.check(
+        sample.rolls(0) + firings == FLAT_SAMPLES,
+        table
+            + " "
+            + layer
+            + " gave a count outside "
+            + spec.minBooks
+            + "-"
+            + spec.maxBooks
+            + ": "
+            + sample.rollsByBooks);
+    double rate = (double) firings / FLAT_SAMPLES;
+    double rateTolerance = 4 * Math.sqrt(spec.chance * (1 - spec.chance) / FLAT_SAMPLES);
+    h.check(
+        Math.abs(rate - spec.chance) <= rateTolerance,
+        table + " " + layer + " fired on " + rate + " of rolls, not " + spec.chance);
+    int range = spec.maxBooks - spec.minBooks + 1;
+    double mean = sum / firings;
+    double expectedMean = (spec.minBooks + spec.maxBooks) / 2.0;
+    double deviation = Math.sqrt((range * range - 1) / 12.0);
+    double meanTolerance = 4 * deviation / Math.sqrt(firings);
+    h.check(
+        Math.abs(mean - expectedMean) <= meanTolerance,
+        table + " " + layer + " gave " + mean + " books a firing, not " + expectedMean);
+    String line =
+        String.format(
+            Locale.ROOT,
+            "%s %s rate %.4f (chance %.2f), books a firing %.3f",
+            table.replace("minecraft:chests/", ""),
+            layer,
+            rate,
+            spec.chance,
+            mean);
+    Report.note(line);
+    return line;
+  }
+
+  /** The flat layer's rate and count per table, over seeded rolls of the layer alone. */
+  private static String flatLayerRates(Harness h) throws Exception {
+    List<String> observed = new ArrayList<>();
+    for (String table : FLAT_TABLES) {
+      Sample sample = sample(h, table, FLAT_SAMPLES, FLAT_SEED, FLAT);
+      observed.add(checkLayer(h, FLAT, table, sample, flatSpec(table)));
+    }
+    return "flat layer over " + FLAT_SAMPLES + " rolls a table, observed: " + observed;
+  }
+
+  /**
+   * Every themed pick lies in its table's list, and no disabled enchantment is ever picked. The end
+   * city and stronghold library draw from any Enabled enchantment. The rates and counts match the
+   * upstream measurements.
+   */
+  private static String themedLayerPicksAndRates(Harness h) throws Exception {
+    Set<String> disabled = disabledEnchantments(h);
+    List<String> enabled = h.onClient(() -> CostRegistry.client().enabledEnchantments());
+    List<String> observed = new ArrayList<>();
+    for (String table : FLAT_TABLES) {
+      Sample sample = sample(h, table, FLAT_SAMPLES, FLAT_SEED, THEMED);
+      List<String> allowed = THEMED_LISTS.get(table);
+      for (String id : sample.enchantments.keySet()) {
+        h.check(
+            allowed == null ? enabled.contains(id) : allowed.contains(id),
+            table + " themed layer gave " + id + ", which is outside its list");
+        h.check(!disabled.contains(id), table + " themed layer gave disabled " + id);
+      }
+      observed.add(checkLayer(h, THEMED, table, sample, themedSpec(table)));
+    }
+    return "themed layer over "
+        + FLAT_SAMPLES
+        + " rolls a table, every pick in its list, observed: "
+        + observed;
+  }
+
+  /** A disabled enchantment never appears in the flat layer, and every enabled one does. */
+  private static String flatLayerExcludesDisabled(Harness h) throws Exception {
+    Set<String> disabled = disabledEnchantments(h);
+    List<String> enabled = h.onClient(() -> CostRegistry.client().enabledEnchantments());
+    Set<String> drawn = new TreeSet<>();
+    for (String table : FLAT_TABLES) {
+      drawn.addAll(sample(h, table, FLAT_SAMPLES, FLAT_SEED, FLAT).enchantments.keySet());
+    }
+    for (String id : disabled) {
+      h.check(!drawn.contains(id), "the flat layer gave disabled " + id);
+    }
+    for (String id : enabled) {
+      h.check(drawn.contains(id), "the flat layer never gave enabled " + id);
+    }
+    return "none of the "
+        + disabled.size()
+        + " disabled enchantments appeared, and all "
+        + enabled.size()
+        + " enabled ones did, over the ten tables";
+  }
+
+  private static Set<String> disabledEnchantments(Harness h) throws Exception {
+    Set<String> disabled =
+        new TreeSet<>(
+            h.onClient(
+                () -> CostRegistry.client().disabledEnchantments(EnchantmentUtil.registeredIds())));
+    h.check(
+        disabled.containsAll(SHIPPED_DISABLED),
+        "the client does not list " + SHIPPED_DISABLED + " as disabled: " + disabled);
+    return disabled;
+  }
+
+  /**
+   * A desert pyramid chest gives at least one injected book on 1 - 0.9 x 0.75 = 32.5% of rolls: the
+   * flat layer and the themed layer each roll their own chance. Checked over the whole table in
+   * remove mode, so nothing but injected books is counted.
+   */
+  private static String desertPyramidCombinedChance(Harness h) throws Exception {
+    Sample sample;
+    setLootMode(h, "REMOVE");
+    try {
+      sample = sample(h, DESERT_PYRAMID, FLAT_SAMPLES, FLAT_SEED);
+    } finally {
+      setLootMode(h, "REPLACE");
+    }
+    int firings = sample.atLeast(1);
+    double expected = 1 - (1 - FLAT_CHANCE) * (1 - THEMED_CHANCE);
+    double rate = (double) firings / FLAT_SAMPLES;
+    double tolerance = 4 * Math.sqrt(expected * (1 - expected) / FLAT_SAMPLES);
+    h.check(
+        Math.abs(rate - expected) <= tolerance,
+        "desert pyramid gave an injected book on " + rate + " of rolls, not " + expected);
+    String line =
+        String.format(
+            Locale.ROOT,
+            "desert pyramid at least one injected book on %.4f of %d rolls (expected %.4f)",
+            rate,
+            FLAT_SAMPLES,
+            expected);
+    Report.note(line);
+    return line;
+  }
+
+  /**
+   * A desert pyramid chest opened on the server holds the same stacks as a roll of the table with
+   * its seed, which include its own loot and no vanilla enchanted book. The seed is the first one
+   * in the search whose roll gives an Ancient Book, so the injected book is part of the check.
+   */
+  private static String desertPyramidChestOpens(Harness h) throws Exception {
+    BlockPos pyramidChest = new BlockPos(1906, 4, 0);
+    h.teleport(1901.5, 4, 3.5, 180F, 0F);
+    setLootMode(h, "REPLACE");
+    long seed = LOOT_SEED;
+    List<String> rolled = new ArrayList<>();
+    for (int i = 0; i < SURVIVE_SEARCH; i++) {
+      seed = LootCommand.sampleSeed(FLAT_SEED, i);
+      rolled = roll(h, DESERT_PYRAMID, seed);
+      if (!ancientBooks(rolled).isEmpty()) {
+        break;
+      }
+    }
+    h.check(
+        !ancientBooks(rolled).isEmpty(),
+        DESERT_PYRAMID + " gave no Ancient Book in " + SURVIVE_SEARCH + " rolls");
+    List<String> opened = chest(h, pyramidChest, DESERT_PYRAMID, seed);
+    List<String> others = new ArrayList<>(opened);
+    others.removeAll(ancientBooks(opened));
+    h.check(!others.isEmpty(), "the desert pyramid chest has none of its own loot: " + opened);
+    h.check(
+        sorted(opened).equals(sorted(rolled)),
+        "the desert pyramid chest at seed " + seed + " holds " + opened + ", not " + rolled);
+    for (String token : opened) {
+      h.check(
+          !token.startsWith(VANILLA_ID), "the desert pyramid chest has a vanilla book: " + opened);
+    }
+    return "a desert pyramid chest at seed "
+        + seed
+        + " holds the table's loot, "
+        + ancientBooks(opened).size()
+        + " Ancient Book(s) among "
+        + opened.size()
+        + " stacks, and no vanilla enchanted book";
+  }
+
+  private static List<String> sorted(List<String> tokens) {
+    List<String> copy = new ArrayList<>(tokens);
+    Collections.sort(copy);
+    return copy;
+  }
+
+  /** Stronghold crossing and village blacksmith get no injected books, so none are generated. */
+  private static String flatLayerOutsideTables(Harness h) throws Exception {
+    setLootMode(h, "REMOVE");
+    try {
+      for (String table : NO_INJECTION_TABLES) {
+        Sample sample = sample(h, table, FLAT_SAMPLES, FLAT_SEED);
+        h.check(
+            sample.rolls(0) == FLAT_SAMPLES, table + " gave Ancient Books: " + sample.rollsByBooks);
+      }
+    } finally {
+      setLootMode(h, "REPLACE");
+    }
+    return "stronghold crossing and village blacksmith gave no Ancient Books over "
+        + FLAT_SAMPLES
+        + " rolls each";
+  }
+
+  /**
+   * Injected books of either layer are not touched by replace or remove: each book of a roll in
+   * remove mode is still there when the same roll runs in replace mode, and in remove mode again.
+   */
+  private static String injectedBooksSurviveReplaceAndRemove(Harness h) throws Exception {
+    for (String table : Arrays.asList(DESERT_PYRAMID, STRONGHOLD_LIBRARY)) {
+      List<Long> seeds = new ArrayList<>();
+      List<List<String>> injected = new ArrayList<>();
+      setLootMode(h, "REMOVE");
+      try {
+        for (int i = 0; i < SURVIVE_SEARCH && seeds.size() < SURVIVE_FIRINGS; i++) {
+          long seed = LootCommand.sampleSeed(FLAT_SEED, i);
+          List<String> books = ancientBooks(roll(h, table, seed));
+          if (!books.isEmpty()) {
+            seeds.add(seed);
+            injected.add(books);
+          }
+        }
+        h.check(
+            seeds.size() == SURVIVE_FIRINGS,
+            table + " injected only " + seeds.size() + " books in " + SURVIVE_SEARCH + " rolls");
+        for (int i = 0; i < seeds.size(); i++) {
+          expectKept(
+              h, table, "remove", injected.get(i), ancientBooks(roll(h, table, seeds.get(i))));
+        }
+      } finally {
+        setLootMode(h, "REPLACE");
+      }
+      for (int i = 0; i < seeds.size(); i++) {
+        expectKept(
+            h, table, "replace", injected.get(i), ancientBooks(roll(h, table, seeds.get(i))));
+      }
+    }
+    return "every injected book of "
+        + SURVIVE_FIRINGS
+        + " rolls per table survived replace and remove mode";
+  }
+
+  private static void expectKept(
+      Harness h, String table, String mode, List<String> injected, List<String> after) {
+    for (String token : new LinkedHashSet<>(injected)) {
+      h.check(
+          Collections.frequency(after, token) >= Collections.frequency(injected, token),
+          table + " lost " + token + " in " + mode + " mode: " + after);
+    }
+  }
+
+  private static List<String> ancientBooks(List<String> tokens) {
+    List<String> books = new ArrayList<>();
+    for (String token : tokens) {
+      if (token.startsWith(ANCIENT_BOOK)) {
+        books.add(token);
+      }
+    }
+    return books;
+  }
+
+  private static Map<String, List<String>> themedLists() {
+    Map<String, List<String>> lists = new TreeMap<>();
+    lists.put(
+        "minecraft:chests/abandoned_mineshaft",
+        Arrays.asList(
+            "minecraft:bane_of_arthropods",
+            "minecraft:blast_protection",
+            "minecraft:knockback",
+            "minecraft:looting",
+            "minecraft:projectile_protection",
+            "minecraft:protection",
+            "minecraft:sharpness",
+            "minecraft:silk_touch",
+            "minecraft:smite",
+            "minecraft:sweeping",
+            "minecraft:unbreaking"));
+    lists.put(
+        DESERT_PYRAMID,
+        Arrays.asList(
+            "minecraft:efficiency",
+            "minecraft:fortune",
+            "minecraft:silk_touch",
+            "minecraft:unbreaking"));
+    lists.put("minecraft:chests/igloo_chest", Arrays.asList("minecraft:frost_walker"));
+    lists.put(
+        "minecraft:chests/jungle_temple",
+        Arrays.asList(
+            "minecraft:efficiency",
+            "minecraft:fortune",
+            "minecraft:silk_touch",
+            "minecraft:unbreaking"));
+    lists.put(
+        "minecraft:chests/nether_bridge",
+        Arrays.asList(
+            "minecraft:bane_of_arthropods",
+            "minecraft:fire_aspect",
+            "minecraft:fire_protection",
+            "minecraft:flame",
+            "minecraft:knockback",
+            "minecraft:looting",
+            "minecraft:sharpness",
+            "minecraft:smite",
+            "minecraft:sweeping"));
+    lists.put(
+        LootRig.DUNGEON,
+        Arrays.asList(
+            "minecraft:bane_of_arthropods",
+            "minecraft:blast_protection",
+            "minecraft:knockback",
+            "minecraft:looting",
+            "minecraft:projectile_protection",
+            "minecraft:protection",
+            "minecraft:sharpness",
+            "minecraft:smite",
+            "minecraft:sweeping",
+            "minecraft:thorns"));
+    lists.put(
+        "minecraft:chests/stronghold_corridor",
+        Arrays.asList(
+            "minecraft:blast_protection",
+            "minecraft:projectile_protection",
+            "minecraft:protection",
+            "minecraft:thorns"));
+    lists.put(
+        "minecraft:chests/woodland_mansion",
+        Arrays.asList("minecraft:infinity", "minecraft:power", "minecraft:punch"));
+    return lists;
+  }
+
+  private static LayerSpec flatSpec(String table) {
+    return new LayerSpec(flatChance(table), 1, 2);
+  }
+
+  private static LayerSpec themedSpec(String table) {
+    if (END_CITY_TREASURE.equals(table)) {
+      return new LayerSpec(THEMED_CHANCE, 1, 2);
+    } else if (STRONGHOLD_LIBRARY.equals(table)) {
+      return new LayerSpec(THEMED_CHANCE, 1, 3);
+    }
+    return new LayerSpec(THEMED_CHANCE, 1, 1);
+  }
+
+  private static double flatChance(String table) {
+    return END_CITY_TREASURE.equals(table) || STRONGHOLD_LIBRARY.equals(table) ? 0.5 : 0.1;
+  }
+
+  /** The chance and the range of books of one layer. */
+  private static final class LayerSpec {
+
+    private final double chance;
+    private final int minBooks;
+    private final int maxBooks;
+
+    LayerSpec(double chance, int minBooks, int maxBooks) {
+      this.chance = chance;
+      this.minBooks = minBooks;
+      this.maxBooks = maxBooks;
+    }
+  }
+
+  /** The reply to one sample command: rolls by Ancient Book count, and the books' enchantments. */
+  private static final class Sample {
+
+    private final Map<Integer, Integer> rollsByBooks = new TreeMap<>();
+    private final Map<String, Integer> enchantments = new TreeMap<>();
+
+    /** The rolls that gave the given number of Ancient Books. */
+    int rolls(int books) {
+      return rollsByBooks.getOrDefault(books, 0);
+    }
+
+    /** The rolls that gave at least the given number of Ancient Books. */
+    int atLeast(int books) {
+      int total = 0;
+      for (Map.Entry<Integer, Integer> entry : rollsByBooks.entrySet()) {
+        if (entry.getKey() >= books) {
+          total += entry.getValue();
+        }
+      }
+      return total;
+    }
+  }
+
+  private static Sample sample(Harness h, String table, int count, long seed) throws Exception {
+    return sample(h, table, count, seed, "");
+  }
+
+  /** Samples the whole table, or only the named injection layer when one is given. */
+  private static Sample sample(Harness h, String table, int count, long seed, String layer)
+      throws Exception {
+    String suffix = layer.isEmpty() ? "" : " " + layer;
+    List<String> tokens =
+        reply(
+            h,
+            String.format(Locale.ROOT, "ietestloot sample %s %d %d%s", table, count, seed, suffix),
+            LootCommand.SAMPLE_REPLY);
+    Sample sample = new Sample();
+    for (String token : tokens) {
+      if (token.startsWith("generations=")) {
+        continue;
+      } else if (token.startsWith("ancient=")) {
+        for (String pair : token.substring("ancient=".length()).split(",")) {
+          String[] parts = pair.split(":");
+          sample.rollsByBooks.put(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+        }
+      } else {
+        int equals = token.lastIndexOf('=');
+        sample.enchantments.put(
+            token.substring(0, equals), Integer.parseInt(token.substring(equals + 1)));
+      }
+    }
+    return sample;
+  }
+
+  /**
+   * With the option on, forty new librarians and their level-ups offer no enchanted book. With it
+   * off, enchanted book offers come back. A book already on a villager stays after the option is
+   * on.
+   */
+  private static String librarianEnchantedBookTrades(Harness h) throws Exception {
+    h.teleport(1901.5, 4, 3.5, 180F, 0F);
+    int withVanillaBook;
+    try {
+      setTradeOption(h, true);
+      List<String> fresh = spawnedOffers(h, 40);
+      expectBookCount(h, "40 new librarians with the option on", fresh, 0);
+      List<String> leveled = levelUp(h, fresh, "the option on");
+      expectBookCount(h, "40 librarians after level-up with the option on", leveled, 0);
+
+      setTradeOption(h, false);
+      List<String> vanilla = spawnedOffers(h, 40);
+      withVanillaBook = bookHolders(vanilla);
+      h.check(
+          withVanillaBook >= 10 && withVanillaBook <= 30,
+          "the option off gave "
+              + withVanillaBook
+              + " of 40 librarians an enchanted book, not 10 to 30");
+
+      setTradeOption(h, false);
+      reply(h, "ietesttrade spawn 1", TradeCommand.SPAWN_REPLY);
+      reply(h, "ietesttrade givebook", TradeCommand.SPAWN_REPLY);
+      List<String> given = tokens(h, "ietesttrade report");
+      h.check(bookHolders(given) == 1, "the given book is not offered: " + given);
+      setTradeOption(h, true);
+      List<String> kept = levelUp(h, given, "a kept book");
+      h.check(bookHolders(kept) == 1, "the librarian with a book lost it: " + kept);
+    } finally {
+      reply(h, "ietesttrade clear", TradeCommand.SPAWN_REPLY);
+      setTradeOption(h, true);
+    }
+    return "no enchanted book in 40 new librarians or after level-up, "
+        + withVanillaBook
+        + " of 40 get one with the option off, and a book already held is kept";
+  }
+
+  private static void setTradeOption(Harness h, boolean on) throws Exception {
+    reply(h, "ietesttrade option " + on, TradeCommand.OPTION_REPLY);
+  }
+
+  /** Spawns the librarians and returns one offers:books token for each. */
+  private static List<String> spawnedOffers(Harness h, int count) throws Exception {
+    reply(h, "ietesttrade spawn " + count, TradeCommand.SPAWN_REPLY);
+    return tokens(h, "ietesttrade report");
+  }
+
+  /**
+   * Trades with each villager until each has levelled up, then returns the offers after the wait.
+   */
+  private static List<String> levelUp(Harness h, List<String> before, String what)
+      throws Exception {
+    reply(h, "ietesttrade levelup", TradeCommand.SPAWN_REPLY);
+    h.awaitTicks(LEVEL_UP_TICKS);
+    List<String> after = tokens(h, "ietesttrade report");
+    h.check(
+        after.size() == before.size(),
+        "the villager count changed on level-up with " + what + ": " + after);
+    for (int i = 0; i < after.size(); i++) {
+      h.check(
+          offers(after.get(i)) > offers(before.get(i)),
+          "villager " + i + " did not level up with " + what + ": " + before + " to " + after);
+    }
+    return after;
+  }
+
+  private static List<String> tokens(Harness h, String command) throws Exception {
+    return reply(h, command, TradeCommand.REPORT_REPLY);
+  }
+
+  private static void expectBookCount(Harness h, String what, List<String> tokens, int books) {
+    h.check(
+        bookHolders(tokens) == books,
+        what
+            + " gave "
+            + bookHolders(tokens)
+            + " enchanted book offers, not "
+            + books
+            + ": "
+            + tokens);
+  }
+
+  private static int bookHolders(List<String> tokens) {
+    int count = 0;
+    for (String token : tokens) {
+      if (!token.endsWith(":0")) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  private static int offers(String token) {
+    return Integer.parseInt(token.split(":")[0]);
+  }
+
+  /**
+   * The rigged book (Sharpness, Looting, Unbreaking) and the rigged Ancient Book, added to the
+   * Simple Dungeon and fishing tables before the mod's wrapper, come out as one Ancient Book per
+   * enchantment in replace mode, and as the Ancient Book alone in remove mode. A vanilla book in a
+   * chest that already holds it stays, and an opened chest keeps its loot when the mode changes.
+   */
+  private static String lootReplaceAndRemove(Harness h) throws Exception {
+    BlockPos dungeonChest = new BlockPos(1900, 4, 0);
+    BlockPos prefilledChest = new BlockPos(1902, 4, 0);
+    BlockPos removeChest = new BlockPos(1904, 4, 0);
+    h.teleport(1901.5, 4, 3.5, 180F, 0F);
+    setLootMode(h, "REPLACE");
+    List<String> opened;
+    List<String> prefilled;
+    try {
+      expectBooks(h, "the Simple Dungeon table", roll(h, LootRig.DUNGEON), 2, 1, 1);
+      expectBooks(h, "the fishing table", roll(h, LootRig.FISHING), 2, 1, 1);
+      opened = chest(h, dungeonChest, LootRig.DUNGEON);
+      expectBooks(h, "the Simple Dungeon chest", opened, 2, 1, 1);
+      expectSame(h, "reopening the Simple Dungeon chest", opened, chest(h, dungeonChest, "reopen"));
+      prefilled = chest(h, prefilledChest, "prefilled");
+      expectHas(h, "the prefilled chest", prefilled, VANILLA_BOOK);
+    } finally {
+      setLootMode(h, "REPLACE");
+    }
+
+    setLootMode(h, "REMOVE");
+    try {
+      expectBooks(h, "the Simple Dungeon table in remove mode", roll(h, LootRig.DUNGEON), 1, 0, 0);
+      expectBooks(h, "the fishing table in remove mode", roll(h, LootRig.FISHING), 1, 0, 0);
+      expectSame(
+          h,
+          "reopening the Simple Dungeon chest in remove mode",
+          opened,
+          chest(h, dungeonChest, "reopen"));
+      expectSame(
+          h,
+          "reopening the prefilled chest in remove mode",
+          prefilled,
+          chest(h, prefilledChest, "reopen"));
+      expectBooks(
+          h,
+          "a new Simple Dungeon chest in remove mode",
+          chest(h, removeChest, LootRig.DUNGEON),
+          1,
+          0,
+          0);
+    } finally {
+      setLootMode(h, "REPLACE");
+    }
+    return "one Ancient Book per enchantment in replace mode, none in remove mode, in the chest and"
+        + " fishing tables, with containers and opened chests unchanged";
+  }
+
+  private static void setLootMode(Harness h, String mode) throws Exception {
+    reply(h, "ietestloot mode " + mode, LootCommand.MODE_REPLY);
+  }
+
+  private static List<String> roll(Harness h, String table) throws Exception {
+    return roll(h, table, LOOT_SEED);
+  }
+
+  private static List<String> roll(Harness h, String table, long seed) throws Exception {
+    return reply(h, "ietestloot table " + table + " " + seed, LootCommand.LOOT_REPLY);
+  }
+
+  /** Opens a new chest at the position with the table's loot, or the prefilled one. */
+  private static List<String> chest(Harness h, BlockPos pos, String source) throws Exception {
+    return chest(h, pos, source, LOOT_SEED);
+  }
+
+  /** Opens a new chest at the position with the table's loot rolled from the seed. */
+  private static List<String> chest(Harness h, BlockPos pos, String source, long seed)
+      throws Exception {
+    String command =
+        String.format(
+            Locale.ROOT, "ietestloot chest %d %d %d ", pos.getX(), pos.getY(), pos.getZ());
+    String tail =
+        "reopen".equals(source) || "prefilled".equals(source) ? source : source + " " + seed;
+    return reply(h, command + tail, LootCommand.CHEST_REPLY);
+  }
+
+  /** Clears the chat, runs the command, and returns the tokens of the reply that has the prefix. */
+  private static List<String> reply(Harness h, String command, String prefix) throws Exception {
+    clearChat(h);
+    h.runServerCommand(command);
+    h.awaitUntil(
+        "the server to reply to " + command,
+        false,
+        () -> ChatRecorder.texts().stream().anyMatch(t -> t.startsWith(prefix)),
+        200);
+    String line =
+        h.onClient(
+            () ->
+                ChatRecorder.texts().stream().filter(t -> t.startsWith(prefix)).findFirst().get());
+    String body = line.substring(prefix.length());
+    List<String> tokens = new ArrayList<>();
+    if (!"none".equals(body)) {
+      tokens.addAll(Arrays.asList(body.split(" ")));
+    }
+    return tokens;
+  }
+
+  /** Each enchantment appears in exactly the given number of Ancient Books, and no vanilla book. */
+  private static void expectBooks(
+      Harness h, String what, List<String> tokens, int sharpness, int looting, int unbreaking) {
+    expectCount(h, what, tokens, ANCIENT_SHARPNESS, sharpness);
+    expectCount(h, what, tokens, ANCIENT_LOOTING, looting);
+    expectCount(h, what, tokens, ANCIENT_UNBREAKING, unbreaking);
+    for (String token : tokens) {
+      h.check(!token.startsWith(VANILLA_ID), what + " still has a vanilla book: " + tokens);
+    }
+  }
+
+  private static void expectCount(
+      Harness h, String what, List<String> tokens, String token, int expected) {
+    int count = Collections.frequency(tokens, token);
+    h.check(
+        count == expected,
+        what + " gave " + count + " of " + token + ", not " + expected + ": " + tokens);
+  }
+
+  private static void expectHas(Harness h, String what, List<String> tokens, String token) {
+    h.check(tokens.contains(token), what + " lost " + token + ": " + tokens);
+  }
+
+  private static void expectSame(Harness h, String what, List<String> before, List<String> after) {
+    h.check(before.equals(after), what + " changed from " + before + " to " + after);
   }
 
   /** The server's sharpness override reaches the client, and locked titles are not obfuscated. */

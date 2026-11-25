@@ -31,4 +31,11 @@ class ServerConfigDefaultsTest {
 
     assertFalse(table.disableAncientBookRequirement);
   }
+
+  @Test
+  void disablesEnchantedBookTradesByDefault() {
+    ServerConfig.Villagers villagers = new ServerConfig.Villagers();
+
+    assertTrue(villagers.disableEnchantedBookTrades);
+  }
 }

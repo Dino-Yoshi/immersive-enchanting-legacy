@@ -1,0 +1,12 @@
+# Loot goes through a wrapper table, not rewritten entries
+
+Upstream post-filters the finished loot list of every loot table with global loot modifiers. 1.12.2 has no such modifiers, and a loot function maps one stack to one stack, so it cannot turn one enchanted book into one Ancient Book per enchantment.
+
+On `LootTableLoadEvent` (lowest priority) the mod calls `setTable` with a `LootTable` subclass that delegates to the original and post-filters `generateLootForPools`. `fillInventory` calls that method, so chests, mobs and fishing are all covered. Injection and replace/remove run in the same place, inject first.
+
+Rejected: rewriting `enchant_*` functions in each table (one-to-many is impossible, `LootEntryItem.functions` is protected), and wrapping each pool entry (needs reflection to list entries, and wraps far more objects than needed).
+
+Consequences:
+- Books stored directly in a container's items, item frames or mob gear are untouched, the same as upstream.
+- Injection tables are hardcoded upstream defaults for now. Upstream targets the same two layers; targets and enchantments that 1.12.2 lacks are dropped, not remapped.
+- Villager offers are handled separately: enchanted-book offers are removed only when generated, as upstream does.
