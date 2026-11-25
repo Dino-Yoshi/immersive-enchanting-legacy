@@ -15,6 +15,7 @@ import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Scanner;
 import java.util.Set;
 import java.util.TreeSet;
 import net.minecraft.enchantment.Enchantment;
@@ -178,7 +180,10 @@ final class EnchantmentMatrixScenarios {
 
     List<String> registered = new ArrayList<>();
     for (ResourceLocation key : Enchantment.REGISTRY.getKeys()) {
-      registered.add(key.toString());
+      // SME is a test-only mod with no shipped costs.
+      if (!Scenarios.isTestMod(key.toString())) {
+        registered.add(key.toString());
+      }
     }
     java.util.Collections.sort(registered);
     CostData fuels = registry.get(CostRegistry.ENCHANTING_FUELS);
@@ -278,9 +283,11 @@ final class EnchantmentMatrixScenarios {
       ids.add(key.toString());
     }
     try {
+      Map<String, String> defaults = CostDefaults.read();
+      addTestModCosts(defaults, ids);
       CostRegistry registry =
           CostRegistry.load(
-              CostDefaults.read(),
+              defaults,
               null,
               new ItemLookup() {
                 @Override
@@ -298,6 +305,27 @@ final class EnchantmentMatrixScenarios {
       return registry;
     } catch (IOException e) {
       throw new IllegalStateException("the default cost files could not be read", e);
+    }
+  }
+
+  /** SME is a test-only mod with no shipped costs, so its disabled test cost files stand in. */
+  private static void addTestModCosts(Map<String, String> defaults, List<String> ids)
+      throws IOException {
+    for (String id : ids) {
+      if (!Scenarios.isTestMod(id)) {
+        continue;
+      }
+      String name = id.substring(id.indexOf(':') + 1);
+      try (InputStream in =
+          EnchantmentMatrixScenarios.class
+              .getClassLoader()
+              .getResourceAsStream("sme-costs/somanyenchantments/" + name + ".json")) {
+        if (in == null) {
+          throw new IOException("no test cost file for " + id);
+        }
+        defaults.put(
+            "somanyenchantments/" + name, new Scanner(in, "UTF-8").useDelimiter("\\A").next());
+      }
     }
   }
 

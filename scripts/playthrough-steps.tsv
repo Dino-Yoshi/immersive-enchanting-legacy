@@ -1,6 +1,6 @@
 # step<TAB>what the step checks<TAB>automated by, comma separated: game:<scenario> server:<scenario> unit:<test class> log:no-warnings
 2	server.cfg defaults: search radius 2/3/2, removal on, locked names obfuscated, ancient books required	unit:ServerConfigDefaultsTest
-3	joining a dedicated server gives no [ImmersiveEnchanting] warnings	server:dedicated-costs-synced,log:no-warnings
+3	joining a dedicated server gives no [ImmersiveEnchanting] warnings, except that So Many Enchantments has no cost files	server:dedicated-costs-synced,log:no-warnings
 5	planks over wooden slabs over planks craft a chiseled bookshelf	game:shelf-recipe
 6	an Ancient Book's tooltip names its enchantment	game:ancient-book-tooltip
 7	right-clicking a slot puts a book in it	game:shelf-insert-remove

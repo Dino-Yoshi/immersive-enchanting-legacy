@@ -48,6 +48,14 @@ import org.lwjgl.opengl.DisplayMode;
 /** The scenario list. */
 final class Scenarios {
 
+  /** The registry namespace of So Many Enchantments, which the test runs load from libs/test. */
+  static final String SME_PREFIX = "somanyenchantments:";
+
+  /** Whether the id belongs to So Many Enchantments, the test-only mod. */
+  static boolean isTestMod(String id) {
+    return id.startsWith(SME_PREFIX);
+  }
+
   private static final String ANCIENT_BOOK = "immersiveenchanting:ancient_book";
   private static final String SHARPNESS_BOOK = "{StoredEnchantments:[{id:16s,lvl:1s}]}";
   private static final String REPLICATED_UNBREAKING_BOOK =
@@ -60,6 +68,7 @@ final class Scenarios {
         new ArrayList<>(
             Arrays.asList(
                 new Scenario("smoke", Scenarios::smoke),
+                new Scenario("sme-enchantments-registered", Scenarios::smeEnchantmentsRegistered),
                 new Scenario("window-sizing", Scenarios::windowSizing),
                 new Scenario("ancient-book-tooltip", Scenarios::ancientBookTooltip),
                 new Scenario("cost-override", Scenarios::costOverride),
@@ -447,6 +456,14 @@ final class Scenarios {
     h.check(type == GameType.SURVIVAL, "the server game type is " + type);
     h.screenshot("smoke");
     return "survival world with " + ImmersiveEnchanting.MODID + " loaded";
+  }
+
+  /** So Many Enchantments is loaded beside the mod, so its enchantments are in the registry. */
+  private static String smeEnchantmentsRegistered(Harness h) throws Exception {
+    List<String> ids = EnchantmentUtil.registeredIds();
+    long count = ids.stream().filter(id -> id.startsWith(SME_PREFIX)).count();
+    h.check(count > 0, "no " + SME_PREFIX + " enchantment is registered, out of " + ids.size());
+    return count + " " + SME_PREFIX + " enchantments are registered";
   }
 
   /** Books from /give show upstream's tooltip lines, and the added-by line follows the config. */

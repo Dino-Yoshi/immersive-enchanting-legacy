@@ -126,6 +126,14 @@ start() {
     fi
     sleep 1
   done
+  # So Many Enchantments has no cost files here, so the server names each of its enchantments.
+  sme=$(grep -c 'no cost file for somanyenchantments:' "$console" || true)
+  if [ "$sme" -eq 0 ]; then
+    echo "So Many Enchantments did not load, see $console" >&2
+    stop_quietly
+    return 1
+  fi
+  echo "So Many Enchantments loaded: $sme enchantments"
   setsid sh "$0" watch > /dev/null 2>&1 &
   echo $! > "$root/watch.pid"
   echo "server up on 127.0.0.1:25588. Now run: scripts/playthrough.sh client"

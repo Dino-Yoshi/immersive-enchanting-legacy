@@ -1,0 +1,14 @@
+{
+  "enabled": false,
+  "levels": {
+    "1": [
+      {
+        "item_cost": {
+          "item": "minecraft:air",
+          "count": 1
+        },
+        "xp_levels": 0
+      }
+    ]
+  }
+}
