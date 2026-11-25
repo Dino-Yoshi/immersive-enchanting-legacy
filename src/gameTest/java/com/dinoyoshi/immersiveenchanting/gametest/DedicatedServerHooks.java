@@ -40,6 +40,7 @@ public final class DedicatedServerHooks {
     event.registerServerCommand(new TablePutCommand());
     event.registerServerCommand(new OpToggleCommand());
     event.registerServerCommand(new LootCommand());
+    event.registerServerCommand(new TradeCommand());
   }
 
   /**
