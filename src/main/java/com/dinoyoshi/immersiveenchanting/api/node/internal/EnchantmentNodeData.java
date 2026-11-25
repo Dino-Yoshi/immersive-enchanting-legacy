@@ -2,13 +2,14 @@ package com.dinoyoshi.immersiveenchanting.api.node.internal;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.api.node.NodeData;
+import com.dinoyoshi.immersiveenchanting.api.node.NodePayload;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeState;
 import com.dinoyoshi.immersiveenchanting.networking.EnchantPacket;
 import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
 import net.minecraft.util.ResourceLocation;
 
 /** The value of an enchantment node: the enchantment id and the level it stands for. */
-public final class EnchantmentNodeData {
+public final class EnchantmentNodeData implements NodePayload {
 
   public static final ResourceLocation TYPE =
       new ResourceLocation(ImmersiveEnchanting.MODID, "enchantment");
@@ -27,15 +28,19 @@ public final class EnchantmentNodeData {
    */
   public static NodeData<EnchantmentNodeData> create(String enchantmentId, int level) {
     return new NodeData<>(
-        TYPE,
         new EnchantmentNodeData(enchantmentId, level),
-        (data, node) -> {
-          if (node.isState(NodeState.OBTAINED) && node.canRemove()) {
-            node.canvas().screen().tooltipManager().startHold(node);
+        (data, context) -> {
+          if (context.node().isState(NodeState.OBTAINED) && context.node().canRemove()) {
+            context.screen().tooltipManager().startHold(context.node());
           } else {
             ModPackets.sendToServer(new EnchantPacket(data.enchantmentId(), data.level()));
           }
         });
+  }
+
+  @Override
+  public ResourceLocation type() {
+    return TYPE;
   }
 
   public String enchantmentId() {

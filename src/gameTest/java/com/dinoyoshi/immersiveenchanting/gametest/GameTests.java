@@ -31,6 +31,7 @@ public final class GameTests {
     MinecraftForge.EVENT_BUS.register(this);
     MinecraftForge.EVENT_BUS.register(new SoundRecorder());
     MinecraftForge.EVENT_BUS.register(new ChatRecorder());
+    MinecraftForge.EVENT_BUS.register(new NodeApiAddon());
   }
 
   @SubscribeEvent

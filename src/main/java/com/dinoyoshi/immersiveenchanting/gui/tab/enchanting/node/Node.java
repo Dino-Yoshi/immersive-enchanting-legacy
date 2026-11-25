@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node;
 
 import com.dinoyoshi.immersiveenchanting.api.node.ItemIcon;
+import com.dinoyoshi.immersiveenchanting.api.node.NodeClickContext;
 import com.dinoyoshi.immersiveenchanting.api.node.NodeData;
 import com.dinoyoshi.immersiveenchanting.api.node.NodeIcon;
 import com.dinoyoshi.immersiveenchanting.api.node.NodeTemplate;
@@ -115,7 +116,7 @@ public class Node extends CanvasRenderable {
 
   /** A left click on the node: the data decides what that means. */
   public void click() {
-    data.onClick(this);
+    data.onClick(new NodeClickContext(canvas().screen(), this));
   }
 
   /**
