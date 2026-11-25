@@ -104,7 +104,7 @@ The terrain filled under and around a library so it blends in: ground under the 
 _Avoid_: foundation, skirt (for the whole thing)
 
 **Shelf fill**:
-The roll that stocks every Chiseled Bookshelf in a library when it is built. Each slot picks one of four entries evenly, then rolls that entry's chance, giving 1% Ancient Book and 10% book per slot.
+The roll that stocks every Chiseled Bookshelf in a library when it is built. Each slot picks one of four entries evenly, then rolls that entry's chance, giving 1% Ancient Book and 10% book per slot. The last two entries give Arcane Memories and Biblioclasm, each in 1 in 4,000 slots.
 
 **Music disc**:
 One of the mod's two jukebox discs, Arcane Memories and Biblioclasm, both by Alfie. A player finds one only in a library's shelf fill or the creative tab.
