@@ -50,6 +50,7 @@ final class Suite {
         harness.awaitDedicatedWorld();
         scenarios = new ArrayList<>(DedicatedScenarios.all());
         scenarios.addAll(LibraryScenarios.all());
+        scenarios.addAll(LibraryShelfScenarios.all());
       } else {
         harness.launchWorld(WORLD_NAME);
         harness.awaitWorld();
