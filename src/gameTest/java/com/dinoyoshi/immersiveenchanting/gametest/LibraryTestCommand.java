@@ -6,9 +6,15 @@ import com.dinoyoshi.immersiveenchanting.block.entity.ChiseledBookshelfBlockEnti
 import com.dinoyoshi.immersiveenchanting.command.ImmersiveEnchantingCommand;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryBuilder;
+import com.dinoyoshi.immersiveenchanting.structure.LibraryCells;
+import com.dinoyoshi.immersiveenchanting.structure.LibraryGrid;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryRecord;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryRecords;
+import com.dinoyoshi.immersiveenchanting.structure.LibrarySite;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryType;
+import com.dinoyoshi.immersiveenchanting.structure.SiteFacts;
+import com.dinoyoshi.immersiveenchanting.structure.SiteFactsReader;
+import com.dinoyoshi.immersiveenchanting.structure.SiteRules;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.io.File;
 import java.io.FileInputStream;
@@ -16,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.command.CommandBase;
@@ -24,6 +31,8 @@ import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Biomes;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -36,6 +45,7 @@ import net.minecraft.util.Rotation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
+import net.minecraft.world.GameType;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
@@ -60,6 +70,14 @@ import net.minecraft.world.chunk.Chunk;
  * /ietestlibrary refuse [place|list]            the command run by a sender without op
  * /ietestlibrary shelves &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;dx&gt; &lt;dy&gt; &lt;dz&gt;  each shelf in a box, with its slots
  * /ietestlibrary rebuild &lt;type&gt; &lt;x&gt; &lt;z&gt;     builds the recorded library at that origin again
+ * /ietestlibrary natural &lt;type&gt; &lt;cx&gt; &lt;cz&gt;      each candidate of a cell: chunk, degrees, biome
+ * /ietestlibrary scan &lt;type&gt; &lt;radius&gt;          cells near the origin with a usable candidate
+ * /ietestlibrary verdicts &lt;type&gt; &lt;cx&gt; &lt;cz&gt; [dim]  each candidate's verdict, resolved index, record
+ * /ietestlibrary facts &lt;type&gt; &lt;cx&gt; &lt;cz&gt; &lt;degrees&gt;  the site facts of a loaded candidate
+ * /ietestlibrary village &lt;x&gt; &lt;z&gt;              the village position the world holds nearest
+ * /ietestlibrary dimension &lt;dim&gt; &lt;x&gt; &lt;z&gt;     moves the player into a dimension, flying
+ * /ietestlibrary hover                        makes the sender creative and flying
+ * /ietestlibrary where                        the sender's position and dimension
  * </pre>
  */
 final class LibraryTestCommand extends CommandBase {
@@ -67,6 +85,10 @@ final class LibraryTestCommand extends CommandBase {
   static final String REPLY = "ietest library: ";
 
   private static final String NAME = "ietestlibrary";
+
+  /** The height a player is moved to, above the ground of every dimension the tests visit. */
+  private static final double MOVE_Y = 128;
+
   private static final String SHELF = "immersiveenchanting:chiseled_bookshelf";
 
   @Override
@@ -94,11 +116,18 @@ final class LibraryTestCommand extends CommandBase {
     if (args.length == 0) {
       throw new WrongUsageException(getUsage(sender));
     }
-    WorldServer world = server.getWorld(0);
+    // Queries read the dimension the sender stands in, so a check in the End reads the End.
+    WorldServer world =
+        sender.getEntityWorld() instanceof WorldServer
+            ? (WorldServer) sender.getEntityWorld()
+            : server.getWorld(0);
     switch (args[0]) {
       case "records":
-        requireArgs(sender, args, 1);
-        reply(sender, "records", describe(LibraryRecords.of(world).all()));
+        if (args.length > 2) {
+          throw new WrongUsageException(getUsage(sender));
+        }
+        WorldServer recordWorld = args.length == 2 ? server.getWorld(parseInt(args[1])) : world;
+        reply(sender, "records", describe(LibraryRecords.of(recordWorld).all()));
         return;
       case "disk":
         requireArgs(sender, args, 1);
@@ -178,6 +207,63 @@ final class LibraryTestCommand extends CommandBase {
         }
         LibraryBuilder.build(world, existing);
         reply(sender, "rebuild", "ok");
+        return;
+      case "natural":
+        requireArgs(sender, args, 4);
+        reply(
+            sender, "natural", natural(world, type(args[1]), parseInt(args[2]), parseInt(args[3])));
+        return;
+      case "scan":
+        requireArgs(sender, args, 3);
+        reply(sender, "scan", scan(world, type(args[1]), parseInt(args[2])));
+        return;
+      case "verdicts":
+        if (args.length != 4 && args.length != 5) {
+          throw new WrongUsageException(getUsage(sender));
+        }
+        WorldServer cellWorld = args.length == 5 ? server.getWorld(parseInt(args[4])) : world;
+        reply(
+            sender,
+            "verdicts",
+            verdicts(cellWorld, type(args[1]), parseInt(args[2]), parseInt(args[3])));
+        return;
+      case "facts":
+        requireArgs(sender, args, 5);
+        reply(
+            sender,
+            "facts",
+            facts(world, type(args[1]), parseInt(args[2]), parseInt(args[3]), rotation(args[4])));
+        return;
+      case "village":
+        requireArgs(sender, args, 3);
+        BlockPos village =
+            world
+                .getChunkProvider()
+                .getNearestStructurePos(
+                    world,
+                    "Village",
+                    new BlockPos(parseInt(args[1]), 64, parseInt(args[2])),
+                    false);
+        reply(sender, "village", village == null ? "none" : village.getX() + " " + village.getZ());
+        return;
+      case "dimension":
+        requireArgs(sender, args, 4);
+        moveToDimension(sender, parseInt(args[1]), parseInt(args[2]), parseInt(args[3]));
+        reply(sender, "dimension", "ok");
+        return;
+      case "where":
+        requireArgs(sender, args, 1);
+        EntityPlayerMP here = getCommandSenderAsPlayer(sender);
+        reply(
+            sender,
+            "where",
+            String.format(
+                "%.1f %.1f %.1f dim=%d", here.posX, here.posY, here.posZ, here.dimension));
+        return;
+      case "hover":
+        requireArgs(sender, args, 1);
+        hover(getCommandSenderAsPlayer(sender));
+        reply(sender, "hover", "ok");
         return;
       default:
         throw new WrongUsageException(getUsage(sender));
@@ -494,5 +580,136 @@ final class LibraryTestCommand extends CommandBase {
       default:
         return 0;
     }
+  }
+
+  /** The candidates of a cell with the biome the biome provider gives each centre. */
+  private static String natural(WorldServer world, LibraryType type, int cellX, int cellZ) {
+    List<String> tokens = new ArrayList<>();
+    for (LibrarySite site : LibraryGrid.candidates(world.getSeed(), type, cellX, cellZ)) {
+      tokens.add(
+          site.chunkX()
+              + ","
+              + site.chunkZ()
+              + ":"
+              + degrees(site.rotation())
+              + ":"
+              + biomeAt(world, site));
+    }
+    return String.join(" ", tokens);
+  }
+
+  /**
+   * The cells within a radius of the origin, in cells, that have a candidate centre the type may
+   * use by biome (by distance for the End). Each cell lists its first such candidate.
+   */
+  private static String scan(WorldServer world, LibraryType type, int radius) {
+    List<String> tokens = new ArrayList<>();
+    for (int cellX = -radius; cellX <= radius; cellX++) {
+      for (int cellZ = -radius; cellZ <= radius; cellZ++) {
+        List<LibrarySite> sites = LibraryGrid.candidates(world.getSeed(), type, cellX, cellZ);
+        for (int k = 0; k < sites.size(); k++) {
+          LibrarySite site = sites.get(k);
+          if (usable(world, type, site)) {
+            tokens.add(
+                cellX
+                    + ","
+                    + cellZ
+                    + ":"
+                    + k
+                    + ":"
+                    + site.chunkX()
+                    + ","
+                    + site.chunkZ()
+                    + ":"
+                    + degrees(site.rotation()));
+            break;
+          }
+        }
+      }
+    }
+    return tokens.isEmpty() ? "none" : String.join(" ", tokens);
+  }
+
+  private static boolean usable(WorldServer world, LibraryType type, LibrarySite site) {
+    if (type == LibraryType.END) {
+      return Math.hypot(site.centreX(), site.centreZ()) >= 1024;
+    }
+    return SiteRules.allowsBiome(type, biomeAt(world, site));
+  }
+
+  private static String biomeAt(WorldServer world, LibrarySite site) {
+    BlockPos centre = new BlockPos(site.centreX(), 64, site.centreZ());
+    return world.getBiomeProvider().getBiome(centre, Biomes.PLAINS).getRegistryName().toString();
+  }
+
+  /** Each candidate's verdict, then the resolved index and the record state at the cell. */
+  private static String verdicts(WorldServer world, LibraryType type, int cellX, int cellZ) {
+    SiteRules.Verdict[] verdicts = LibraryCells.of(world).verdicts(type, cellX, cellZ);
+    List<LibrarySite> sites = LibraryGrid.candidates(world.getSeed(), type, cellX, cellZ);
+    List<String> tokens = new ArrayList<>();
+    for (int k = 0; k < verdicts.length; k++) {
+      tokens.add(k + "=" + (verdicts[k] == null ? "unknown" : verdicts[k].name()));
+    }
+    OptionalInt winner = LibraryCells.firstPassing(verdicts);
+    String record = "none";
+    if (winner.isPresent()) {
+      LibrarySite site = sites.get(winner.getAsInt());
+      LibraryRecord found =
+          LibraryRecords.of(world)
+              .find(type, new BlockPos(site.chunkX() * 16, 0, site.chunkZ() * 16));
+      if (found != null) {
+        record = found.state().name();
+      }
+    }
+    String resolved = winner.isPresent() ? String.valueOf(winner.getAsInt()) : "none";
+    return String.join(" ", tokens) + " resolved=" + resolved + " record=" + record;
+  }
+
+  /** The facts read for a candidate whose centre chunk is loaded and populated. */
+  private static String facts(
+      WorldServer world, LibraryType type, int chunkX, int chunkZ, Rotation rotation) {
+    LibrarySite site = new LibrarySite(chunkX, chunkZ, rotation);
+    Chunk chunk =
+        world
+            .getChunkProvider()
+            .getLoadedChunk(Math.floorDiv(site.centreX(), 16), Math.floorDiv(site.centreZ(), 16));
+    if (chunk == null || !chunk.isTerrainPopulated()) {
+      return "unloaded";
+    }
+    SiteFacts facts = SiteFactsReader.read(world, site, type);
+    return "biome="
+        + facts.centreBiome()
+        + " water="
+        + facts.waterOrLava()
+        + " structure="
+        + facts.structureOverlap()
+        + " endstone="
+        + facts.endStoneUnderCentre();
+  }
+
+  /** Moves the sender, a player, into a dimension and to a column above the ground. */
+  private static void moveToDimension(ICommandSender sender, int dimension, int x, int z)
+      throws CommandException {
+    EntityPlayerMP player = getCommandSenderAsPlayer(sender);
+    double targetX = x + 0.5;
+    double targetZ = z + 0.5;
+    if (player.dimension != dimension) {
+      // Places the player at the target column, without the vanilla portal search or portal build.
+      player.changeDimension(
+          dimension, (target, entity, yaw) -> entity.setPosition(targetX, MOVE_Y, targetZ));
+    }
+    player.setPositionAndUpdate(targetX, MOVE_Y, targetZ);
+    hover(player);
+  }
+
+  /**
+   * Creative and flying. Void damage reaches a creative player who is not flying, and a dimension
+   * change clears the flying flag, so this runs after every move.
+   */
+  private static void hover(EntityPlayerMP player) {
+    player.setGameType(GameType.CREATIVE);
+    player.capabilities.allowFlying = true;
+    player.capabilities.isFlying = true;
+    player.sendPlayerAbilities();
   }
 }

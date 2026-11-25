@@ -449,7 +449,7 @@ final class LibraryScenarios {
   // Helpers.
 
   /** A record as the test command reports it. */
-  private static final class Record {
+  static final class Record {
     final String type;
     final int x;
     final int y;
@@ -474,7 +474,7 @@ final class LibraryScenarios {
     }
   }
 
-  private static Record find(String records, LibraryType type, int x, int z) {
+  static Record find(String records, LibraryType type, int x, int z) {
     if ("none".equals(records)) {
       return null;
     }
@@ -488,7 +488,7 @@ final class LibraryScenarios {
   }
 
   /** Waits until the record at the origin is built, asking the server each few ticks. */
-  private static Record awaitBuilt(Harness h, LibraryType type, int x, int z) throws Exception {
+  static Record awaitBuilt(Harness h, LibraryType type, int x, int z) throws Exception {
     Record last = null;
     for (int attempt = 0; attempt < BUILD_ATTEMPTS; attempt++) {
       last = find(query(h, "records"), type, x, z);
@@ -545,7 +545,7 @@ final class LibraryScenarios {
   }
 
   /** How many records of the type sit at the origin's x and z, in a records reply. */
-  private static int countRecords(String records, LibraryType type, int x, int z) {
+  static int countRecords(String records, LibraryType type, int x, int z) {
     if ("none".equals(records)) {
       return 0;
     }
@@ -559,7 +559,7 @@ final class LibraryScenarios {
     return count;
   }
 
-  private static void awaitChunk(Harness h, int cx, int cz, String expected) throws Exception {
+  static void awaitChunk(Harness h, int cx, int cz, String expected) throws Exception {
     String chunk = "chunk " + cx + " " + cz;
     for (int attempt = 0; attempt < CHUNK_WAIT; attempt++) {
       if (query(h, chunk).contains(expected)) {
@@ -596,7 +596,7 @@ final class LibraryScenarios {
         + dz;
   }
 
-  private static String census(int x, int y, int z, int dx, int dy, int dz) {
+  static String census(int x, int y, int z, int dx, int dy, int dz) {
     return "census " + x + " " + y + " " + z + " " + dx + " " + dy + " " + dz;
   }
 
@@ -605,7 +605,7 @@ final class LibraryScenarios {
   }
 
   /** The value of a key=value field in a reply. */
-  private static int field(String reply, String key) {
+  static int field(String reply, String key) {
     for (String token : reply.split(" ")) {
       if (token.startsWith(key + "=")) {
         return Integer.parseInt(token.substring(key.length() + 1));
@@ -615,7 +615,7 @@ final class LibraryScenarios {
   }
 
   /** Sends a test-command query and returns the text of its reply. */
-  private static String query(Harness h, String args) throws Exception {
+  static String query(Harness h, String args) throws Exception {
     String prefix = LibraryTestCommand.REPLY + args.split(" ")[0] + ": ";
     clearChat(h);
     h.runServerCommand("ietestlibrary " + args);
@@ -632,7 +632,7 @@ final class LibraryScenarios {
     return null;
   }
 
-  private static void clearChat(Harness h) throws Exception {
+  static void clearChat(Harness h) throws Exception {
     h.onClient(
         () -> {
           ChatRecorder.clear();
@@ -643,8 +643,7 @@ final class LibraryScenarios {
   /**
    * Clears the box to air and kills the items in it, so later scenarios start from clean ground.
    */
-  private static void clear(Harness h, int x, int y, int z, int dx, int dy, int dz)
-      throws Exception {
+  static void clear(Harness h, int x, int y, int z, int dx, int dy, int dz) throws Exception {
     h.runServerCommand(
         String.format(
             "fill %d %d %d %d %d %d minecraft:air", x, y, z, x + dx - 1, y + dy - 1, z + dz - 1));
