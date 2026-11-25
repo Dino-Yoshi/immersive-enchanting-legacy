@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.datapack.node_sounds;
 
+import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -12,11 +13,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
+import net.minecraft.client.resources.IResource;
+import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.util.ResourceLocation;
 
-/** Node sounds by enchantment ID, read from the jar's {@code node_sounds.json}. */
+/** Node sounds by enchantment ID, read from the client's {@code node_sounds.json}. */
 public final class NodeSoundMap {
 
-  private static final String RESOURCE = "/assets/immersiveenchanting/node_sounds.json";
+  private static final String FILE_NAME = "node_sounds.json";
+  private static final String RESOURCE = "/assets/immersiveenchanting/" + FILE_NAME;
 
   private final Map<String, NodeSound> sounds;
 
@@ -31,6 +36,32 @@ public final class NodeSoundMap {
       return parse(reader);
     } catch (IOException | NullPointerException e) {
       throw new IllegalStateException("cannot read " + RESOURCE, e);
+    }
+  }
+
+  /**
+   * The file the resource manager picks, which replaces the bundled one entirely. Falls back to the
+   * bundled map when the file cannot be read or does not parse.
+   */
+  public static NodeSoundMap load(IResourceManager resources) {
+    ResourceLocation location = new ResourceLocation(ImmersiveEnchanting.MODID, FILE_NAME);
+    try (IResource resource = resources.getResource(location);
+        Reader reader = new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8)) {
+      return parseOrBundled(reader, location.toString());
+    } catch (IOException e) {
+      ImmersiveEnchanting.LOGGER.error(
+          "Cannot read {}, using the bundled node sounds: {}", location, e.getMessage());
+      return bundled();
+    }
+  }
+
+  static NodeSoundMap parseOrBundled(Reader reader, String name) {
+    try {
+      return parse(reader);
+    } catch (RuntimeException e) {
+      ImmersiveEnchanting.LOGGER.error(
+          "Cannot parse {}, using the bundled node sounds: {}", name, e.getMessage());
+      return bundled();
     }
   }
 

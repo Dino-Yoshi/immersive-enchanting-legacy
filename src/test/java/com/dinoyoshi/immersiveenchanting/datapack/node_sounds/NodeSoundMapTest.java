@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.StringReader;
 import org.junit.jupiter.api.Test;
 
 class NodeSoundMapTest {
@@ -22,6 +23,33 @@ class NodeSoundMapTest {
     assertEquals("immersiveenchanting:item.spear.attack", sound.sound());
     assertEquals(0.5F, sound.volume());
     assertEquals(1.0F, sound.pitch());
+  }
+
+  @Test
+  void brokenFileFallsBackToTheBundledMap() {
+    NodeSoundMap map =
+        NodeSoundMap.parseOrBundled(new StringReader("{\"enchantments\": {"), "broken.json");
+
+    assertEquals(
+        NodeSoundMap.bundled().get("minecraft:sharpness").sound(),
+        map.get("minecraft:sharpness").sound());
+    assertTrue(map.contains("immersiveenchanting:replicate"));
+  }
+
+  @Test
+  void fileWithoutEnchantmentsFallsBackToTheBundledMap() {
+    NodeSoundMap map =
+        NodeSoundMap.parseOrBundled(new StringReader("{\"other\": {}}"), "broken.json");
+
+    assertTrue(map.contains("minecraft:sharpness"));
+  }
+
+  @Test
+  void validFileReplacesTheBundledMapEntirely() {
+    NodeSoundMap map = NodeSoundMap.parseOrBundled(new StringReader(JSON), "pack.json");
+
+    assertEquals("immersiveenchanting:item.spear.attack", map.get("minecraft:sharpness").sound());
+    assertFalse(map.contains("immersiveenchanting:replicate"));
   }
 
   @Test

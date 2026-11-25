@@ -9,6 +9,7 @@ import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeState;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeTier;
 import com.dinoyoshi.immersiveenchanting.sound.ModSounds;
 import java.util.Random;
+import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.init.SoundEvents;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.ResourceLocation;
@@ -130,6 +131,11 @@ public final class FxHelper {
       nodeSounds = NodeSoundMap.bundled();
     }
     return nodeSounds;
+  }
+
+  /** Reads the node sounds again from the resource manager, on load and on every reload. */
+  public static void reloadNodeSounds(IResourceManager resources) {
+    nodeSounds = NodeSoundMap.load(resources);
   }
 
   /** The registered sound with this name, or null when the game has no such sound. */
