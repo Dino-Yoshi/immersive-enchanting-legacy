@@ -3,6 +3,7 @@ package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip;
 import com.dinoyoshi.immersiveenchanting.api.description.DescriptionLayout;
 import com.dinoyoshi.immersiveenchanting.api.description.DescriptionLayoutExtension;
 import com.dinoyoshi.immersiveenchanting.api.description.internal.EnchantLayoutExtension;
+import com.dinoyoshi.immersiveenchanting.api.description.internal.ModFilterLayoutExtension;
 import com.dinoyoshi.immersiveenchanting.api.description.internal.ReplicateLayoutExtension;
 import com.dinoyoshi.immersiveenchanting.api.description.internal.TransmuteLayoutExtension;
 import com.dinoyoshi.immersiveenchanting.gui.core.NineSliceSprite;
@@ -18,7 +19,8 @@ public class TooltipDescription extends TooltipComponent {
       Arrays.<DescriptionLayoutExtension>asList(
           new EnchantLayoutExtension(),
           new TransmuteLayoutExtension(),
-          new ReplicateLayoutExtension());
+          new ReplicateLayoutExtension(),
+          new ModFilterLayoutExtension());
   private static final int TOP_OFFSET = Node.HEIGHT - 10;
   private static final int TEXT_X = 4;
   private static final int TEXT_Y = 12;
