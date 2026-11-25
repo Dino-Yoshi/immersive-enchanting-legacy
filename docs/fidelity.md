@@ -91,6 +91,7 @@ Every template keeps upstream's size (19 x 26 x 21), its 85 chiseled bookshelves
 - Wooden trapdoors become oak trapdoors, and the waxed copper trapdoor becomes an iron trapdoor. 1.12.2 has only oak wood trapdoors.
 - Fence gates keep their wood where 1.12.2 has it. The oak gate is the 1.12.2 fence gate.
 - Cobblestone and mossy cobblestone slabs become cobblestone slabs, and an end stone brick slab becomes a sandstone slab. 1.12.2 has no mossy slab or end stone brick slab.
+- 1.12.2 flower pots need a solid top under them, or they pop off. A flower pot on a bottom slab takes the top half of that slab, which looks the same from the room. An empty pot on a pot (upstream's decorated pot) takes hardened clay under it, since decorated pots are terracotta. The converter fails on any other block under a pot that lacks a solid top.
 - End stone bricks become end bricks, and cobweb becomes web. The other blocks in upstream's libraries that share a 1.12.2 name keep it (bookshelf, sand, gravel, lapis block, cobblestone, end stone, vines, chorus plant, ladders, end rods, birch stairs, purpur blocks, stained glass and panes).
 
 **Desert**
