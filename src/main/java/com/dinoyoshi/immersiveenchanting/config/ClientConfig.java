@@ -7,6 +7,7 @@ import net.minecraftforge.common.config.Config;
     modid = ImmersiveEnchanting.MODID,
     name = ImmersiveEnchanting.MODID + "/client",
     category = "general")
+@Config.LangKey("immersiveenchanting.config.client")
 public final class ClientConfig {
 
   @Config.LangKey("immersiveenchanting.config.show_added_by_tooltip")
