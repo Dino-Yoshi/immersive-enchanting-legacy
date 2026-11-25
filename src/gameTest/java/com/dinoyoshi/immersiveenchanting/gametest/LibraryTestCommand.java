@@ -10,6 +10,8 @@ import com.dinoyoshi.immersiveenchanting.structure.LibraryRecord;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryRecords;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryType;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -44,6 +46,7 @@ import net.minecraft.world.chunk.Chunk;
  *
  * <pre>
  * /ietestlibrary records                      each record as type:x,y,z:degrees:STATE
+ * /ietestlibrary disk                         the records the overworld data file holds, after a save
  * /ietestlibrary pending &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;type&gt; &lt;degrees&gt;  adds a pending record
  * /ietestlibrary census &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;dx&gt; &lt;dy&gt; &lt;dz&gt;  shelves, spawners, air, items in a box
  * /ietestlibrary floor &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;dx&gt; &lt;dz&gt;     columns with no solid block under y
@@ -54,8 +57,9 @@ import net.minecraft.world.chunk.Chunk;
  * /ietestlibrary contents &lt;x&gt; &lt;y&gt; &lt;z&gt;        the item in slot 0 of the block there
  * /ietestlibrary block &lt;x&gt; &lt;y&gt; &lt;z&gt;           the registry name of a block
  * /ietestlibrary templateshelf &lt;type&gt;          an unrotated template shelf off the centre column
- * /ietestlibrary refuse                         the place command run by a sender without op
+ * /ietestlibrary refuse [place|list]            the command run by a sender without op
  * /ietestlibrary shelves &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;dx&gt; &lt;dy&gt; &lt;dz&gt;  each shelf in a box, with its slots
+ * /ietestlibrary rebuild &lt;type&gt; &lt;x&gt; &lt;z&gt;     builds the recorded library at that origin again
  * </pre>
  */
 final class LibraryTestCommand extends CommandBase {
@@ -75,8 +79,8 @@ final class LibraryTestCommand extends CommandBase {
     return "/ietestlibrary records | pending <x> <y> <z> <type> <degrees> | census <x> <y> <z> <dx>"
         + " <dy> <dz> | floor <x> <y> <z> <dx> <dz> | surface <x> <z> | chunk <cx> <cz>"
         + " | set <x> <y> <z> <block> | shelf <x> <y> <z> | contents <x> <y> <z>"
-        + " | block <x> <y> <z> | templateshelf <type> | refuse"
-        + " | shelves <x> <y> <z> <dx> <dy> <dz>";
+        + " | block <x> <y> <z> | templateshelf <type> | disk | refuse [place|list]"
+        + " | shelves <x> <y> <z> <dx> <dy> <dz> | rebuild <type> <x> <z>";
   }
 
   @Override
@@ -94,7 +98,11 @@ final class LibraryTestCommand extends CommandBase {
     switch (args[0]) {
       case "records":
         requireArgs(sender, args, 1);
-        reply(sender, "records", records(world));
+        reply(sender, "records", describe(LibraryRecords.of(world).all()));
+        return;
+      case "disk":
+        requireArgs(sender, args, 1);
+        reply(sender, "disk", savedRecords(world));
         return;
       case "pending":
         requireArgs(sender, args, 6);
@@ -146,8 +154,10 @@ final class LibraryTestCommand extends CommandBase {
             Block.REGISTRY.getNameForObject(world.getBlockState(at).getBlock()).toString());
         return;
       case "refuse":
-        requireArgs(sender, args, 1);
-        reply(sender, "refuse", refuse(server));
+        if (args.length > 2) {
+          throw new WrongUsageException(getUsage(sender));
+        }
+        reply(sender, "refuse", refuse(server, args.length == 2 ? args[1] : "place"));
         return;
       case "templateshelf":
         requireArgs(sender, args, 2);
@@ -156,6 +166,18 @@ final class LibraryTestCommand extends CommandBase {
       case "shelves":
         requireArgs(sender, args, 7);
         reply(sender, "shelves", shelves(world, sender, args));
+        return;
+      case "rebuild":
+        requireArgs(sender, args, 4);
+        LibraryRecord existing =
+            LibraryRecords.of(world)
+                .find(type(args[1]), new BlockPos(parseInt(args[2]), 0, parseInt(args[3])));
+        if (existing == null) {
+          reply(sender, "rebuild", "none");
+          return;
+        }
+        LibraryBuilder.build(world, existing);
+        reply(sender, "rebuild", "ok");
         return;
       default:
         throw new WrongUsageException(getUsage(sender));
@@ -173,9 +195,26 @@ final class LibraryTestCommand extends CommandBase {
     sender.sendMessage(new TextComponentString(REPLY + subcommand + ": " + text));
   }
 
-  private static String records(WorldServer world) {
+  /**
+   * Saves the overworld's data, then reads its file into a new store, so a scenario sees the
+   * records a restart would load.
+   */
+  private static String savedRecords(WorldServer world) throws CommandException {
+    world.getPerWorldStorage().saveAllData();
+    File file = world.getSaveHandler().getMapFileFromName(LibraryRecords.NAME);
+    try (InputStream in = new FileInputStream(file)) {
+      NBTTagCompound root = CompressedStreamTools.readCompressed(in);
+      LibraryRecords loaded = new LibraryRecords(LibraryRecords.NAME);
+      loaded.readFromNBT(root.getCompoundTag("data"));
+      return describe(loaded.all());
+    } catch (IOException e) {
+      throw new CommandException("could not read " + file);
+    }
+  }
+
+  private static String describe(List<LibraryRecord> records) {
     List<String> tokens = new ArrayList<>();
-    for (LibraryRecord record : LibraryRecords.of(world).all()) {
+    for (LibraryRecord record : records) {
       BlockPos origin = record.origin();
       tokens.add(
           String.format(
@@ -386,7 +425,7 @@ final class LibraryTestCommand extends CommandBase {
    * Runs the place command as a sender without the op level, and names the error it gets. The real
    * player keeps their op level.
    */
-  private static String refuse(MinecraftServer server) {
+  private static String refuse(MinecraftServer server, String subcommand) {
     ICommandSender nonOp =
         new ICommandSender() {
           @Override
@@ -410,8 +449,11 @@ final class LibraryTestCommand extends CommandBase {
           }
         };
     try {
-      new ImmersiveEnchantingCommand()
-          .execute(server, nonOp, new String[] {"place", LibraryType.DESERT.id(), "0"});
+      String[] args =
+          "list".equals(subcommand)
+              ? new String[] {"list"}
+              : new String[] {"place", LibraryType.DESERT.id(), "0"};
+      new ImmersiveEnchantingCommand().execute(server, nonOp, args);
       return "allowed";
     } catch (CommandException e) {
       return e.getMessage();

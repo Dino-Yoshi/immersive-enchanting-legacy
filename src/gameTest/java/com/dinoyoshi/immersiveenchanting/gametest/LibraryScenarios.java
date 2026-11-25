@@ -3,6 +3,7 @@ package com.dinoyoshi.immersiveenchanting.gametest;
 import com.dinoyoshi.immersiveenchanting.structure.LibrarySite;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryType;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import net.minecraft.util.Rotation;
 
@@ -17,6 +18,7 @@ final class LibraryScenarios {
   private static final String UNKNOWN_LIBRARY = "immersiveenchanting.command.unknown_library";
   private static final String BAD_ROTATION = "immersiveenchanting.command.bad_rotation";
   private static final String NO_PERMISSION = "commands.generic.permission";
+  private static final String EXISTS = "immersiveenchanting.command.library_exists";
   private static final String BOOK = "minecraft:bookx1";
   private static final int[] DEGREES = {0, 90, 180, 270};
   private static final int FLOOR_Y = 4;
@@ -42,7 +44,137 @@ final class LibraryScenarios {
         new Scenario(
             "dedicated-library-keeps-existing-shelf", LibraryScenarios::keepsExistingShelf),
         new Scenario("dedicated-library-beard-and-skirt", LibraryScenarios::beardAndSkirt),
-        new Scenario("dedicated-library-command-refusals", LibraryScenarios::commandRefusals));
+        new Scenario("dedicated-library-command-refusals", LibraryScenarios::commandRefusals),
+        new Scenario("dedicated-library-list", LibraryScenarios::listShowsRecords),
+        new Scenario("dedicated-library-no-duplicate", LibraryScenarios::noDuplicate),
+        new Scenario("dedicated-library-survives-restart", LibraryScenarios::survivesRestart),
+        new Scenario("dedicated-library-list-needs-op", LibraryScenarios::listNeedsOp));
+  }
+
+  /**
+   * The list command prints a built and a pending record with their type, origin, rotation and
+   * state, and each line once. Records from other scenarios may be listed too.
+   */
+  private static String listShowsRecords(Harness h) throws Exception {
+    int pendingX = 16 * 1700;
+    int pendingZ = 16 * 1700;
+    Record desert = null;
+    Record jungle = null;
+    try {
+      desert = placeAndAwaitBuilt(h, LibraryType.DESERT, 0, 36008, 36008);
+      jungle = placeAndAwaitBuilt(h, LibraryType.JUNGLE, 90, 38008, 38008);
+      query(h, "pending " + pendingX + " " + FLOOR_Y + " " + pendingZ + " end 270");
+      List<String> expected =
+          Arrays.asList(
+              String.format(
+                  "desert at x %d, y %d, z %d, rotation 0 degrees, built",
+                  desert.x, desert.y, desert.z),
+              String.format(
+                  "jungle at x %d, y %d, z %d, rotation 90 degrees, built",
+                  jungle.x, jungle.y, jungle.z),
+              String.format(
+                  "end at x %d, y %d, z %d, rotation 270 degrees, pending (y is not final until"
+                      + " it builds)",
+                  pendingX, FLOOR_Y, pendingZ));
+
+      clearChat(h);
+      h.runServerCommand("immersiveenchanting list");
+      h.awaitUntil(
+          "the server to list the libraries",
+          false,
+          () -> ChatRecorder.texts().containsAll(expected),
+          200);
+      List<String> texts = h.onClient(ChatRecorder::texts);
+      for (String line : expected) {
+        h.check(
+            Collections.frequency(texts, line) == 1,
+            "the list does not show \"" + line + "\" exactly once: " + texts);
+      }
+    } finally {
+      if (desert != null) {
+        clearSite(h, desert);
+      }
+      if (jungle != null) {
+        clearSite(h, jungle);
+      }
+    }
+    return "desert and jungle listed built, the far end pending, each line once";
+  }
+
+  /** Placing at a site that has a record returns that record and adds no other. */
+  private static String noDuplicate(Harness h) throws Exception {
+    int playerX = 44008;
+    int playerZ = 44008;
+    Record first = placeAndAwaitBuilt(h, LibraryType.DESERT, 0, playerX, playerZ);
+    try {
+      String where = where(LibraryType.DESERT, 0, first.x, first.z, FOOTPRINT_X, FOOTPRINT_Z);
+      clearChat(h);
+      h.runServerCommand("immersiveenchanting place desert 0");
+      h.awaitUntil(
+          "the server to say the library exists",
+          false,
+          () -> ChatRecorder.count(EXISTS) >= 1,
+          200);
+      h.check(
+          countRecords(query(h, "records"), LibraryType.DESERT, first.x, first.z) == 1,
+          where + ": a second place added a record");
+
+      query(h, "pending " + first.x + " " + FLOOR_Y + " " + first.z + " desert 0");
+      h.check(
+          countRecords(query(h, "records"), LibraryType.DESERT, first.x, first.z) == 1,
+          where + ": a pending request added a record");
+    } finally {
+      clear(h, first.x, FLOOR_Y, first.z, FOOTPRINT_X, HEIGHT + 3, FOOTPRINT_Z);
+    }
+    return "second place and a pending request at the same site keep one record";
+  }
+
+  /**
+   * A pending record is saved to the overworld's data file and reads back from it with the same
+   * type, origin, rotation and PENDING state, then builds once the player comes near. The server is
+   * not restarted: this checks what a restart would load, and the build after it, in one process.
+   */
+  private static String survivesRestart(Harness h) throws Exception {
+    int originX = 16 * 1600;
+    int originZ = 16 * 1600;
+    Rotation rotation = rotation(90);
+    int sizeX = LibrarySite.sizeX(rotation);
+    int sizeZ = LibrarySite.sizeZ(rotation);
+    try {
+      h.teleport(0.5, FLOOR_Y, 0.5, 0F, 0F);
+      clear(h, originX, FLOOR_Y, originZ, sizeX, HEIGHT + 3, sizeZ);
+      query(h, "pending " + originX + " " + FLOOR_Y + " " + originZ + " desert 90");
+      Record saved = find(query(h, "disk"), LibraryType.DESERT, originX, originZ);
+      h.check(
+          saved != null && !saved.built && saved.degrees == 90 && saved.y == FLOOR_Y,
+          "the pending record was not saved as pending at rotation 90: " + saved);
+      h.awaitTicks(100);
+      Record stillPending = find(query(h, "records"), LibraryType.DESERT, originX, originZ);
+      h.check(
+          stillPending != null && !stillPending.built,
+          "the pending record built while the player was away: " + stillPending);
+
+      h.teleport(originX + sizeX / 2 + 0.5, FLOOR_Y, originZ + sizeZ / 2 + 0.5, 0F, 0F);
+      Record built = awaitBuilt(h, LibraryType.DESERT, originX, originZ);
+      String where = where(LibraryType.DESERT, 90, originX, originZ, sizeX, sizeZ);
+      h.check(built.degrees == 90 && built.y == FLOOR_Y, where + ": built as " + built);
+      Record savedBuilt = find(query(h, "disk"), LibraryType.DESERT, originX, originZ);
+      h.check(
+          savedBuilt != null && savedBuilt.built && savedBuilt.degrees == 90,
+          where + ": the saved record is not built: " + savedBuilt);
+      String census = query(h, census(originX, FLOOR_Y, originZ, sizeX, HEIGHT, sizeZ));
+      h.check(field(census, "shelves") == 85, where + ": " + census);
+    } finally {
+      clear(h, originX, FLOOR_Y, originZ, sizeX, HEIGHT + 3, sizeZ);
+    }
+    return "pending record saved, reloaded as pending, then built once the player came near";
+  }
+
+  /** The list command is op-only: a sender without op is refused and gets no list. */
+  private static String listNeedsOp(Harness h) throws Exception {
+    String reply = query(h, "refuse list");
+    h.check(reply.equals(NO_PERMISSION), "a sender without op was not refused list: " + reply);
+    return "a sender without op was refused the list command";
   }
 
   /** Each type in each rotation: complete, one floor level, and no gap under the floor. */
@@ -317,8 +449,48 @@ final class LibraryScenarios {
     h.awaitUntil(
         "the server to accept the place command",
         false,
-        () -> ChatRecorder.count(PLACED) >= 1,
+        () -> ChatRecorder.count(PLACED) + ChatRecorder.count(EXISTS) >= 1,
         200);
+  }
+
+  /** Teleports the player to a spot, places a library at their feet and waits until it is built. */
+  private static Record placeAndAwaitBuilt(
+      Harness h, LibraryType type, int degrees, int playerX, int playerZ) throws Exception {
+    Rotation rotation = rotation(degrees);
+    int sizeX = LibrarySite.sizeX(rotation);
+    int sizeZ = LibrarySite.sizeZ(rotation);
+    h.teleport(playerX + 0.5, FLOOR_Y, playerZ + 0.5, 0F, 0F);
+    clear(h, playerX - sizeX / 2, FLOOR_Y, playerZ - sizeZ / 2, sizeX, HEIGHT + 3, sizeZ);
+    place(h, type, degrees);
+    return awaitBuilt(h, type, playerX - sizeX / 2, playerZ - sizeZ / 2);
+  }
+
+  /** Clears the footprint of a built record, in its rotation. */
+  private static void clearSite(Harness h, Record record) throws Exception {
+    Rotation rotation = rotation(record.degrees);
+    clear(
+        h,
+        record.x,
+        FLOOR_Y,
+        record.z,
+        LibrarySite.sizeX(rotation),
+        HEIGHT + 3,
+        LibrarySite.sizeZ(rotation));
+  }
+
+  /** How many records of the type sit at the origin's x and z, in a records reply. */
+  private static int countRecords(String records, LibraryType type, int x, int z) {
+    if ("none".equals(records)) {
+      return 0;
+    }
+    int count = 0;
+    for (String token : records.split(" ")) {
+      Record record = new Record(token);
+      if (record.type.equals(type.id()) && record.x == x && record.z == z) {
+        count++;
+      }
+    }
+    return count;
   }
 
   private static void awaitChunk(Harness h, int cx, int cz, String expected) throws Exception {

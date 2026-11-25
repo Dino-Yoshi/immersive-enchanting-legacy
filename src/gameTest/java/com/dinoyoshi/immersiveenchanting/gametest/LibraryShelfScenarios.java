@@ -164,7 +164,7 @@ final class LibraryShelfScenarios {
     try {
       first = build(h, LibraryType.JUNGLE, 90, SAME_SEED_X, Z);
       first.clear(h);
-      second = build(h, LibraryType.JUNGLE, 90, SAME_SEED_X, Z);
+      second = rebuild(h, first);
       h.check(
           first.originY == second.originY,
           "the rebuild took floor y " + second.originY + ", not " + first.originY);
@@ -260,6 +260,45 @@ final class LibraryShelfScenarios {
     int existing = matching(records(h), type, originX, originZ).size();
     place(h, type, degrees);
     Record record = awaitNewBuilt(h, type, originX, originZ, existing);
+    return read(h, type, degrees, originX, record.y, originZ, sizeX, sizeZ, where);
+  }
+
+  /**
+   * Builds the library recorded for an earlier build again, in place, after its area was cleared,
+   * and reads its shelves.
+   */
+  private static Built rebuild(Harness h, Built earlier) throws Exception {
+    String answer =
+        query(h, "rebuild " + earlier.type.id() + " " + earlier.originX + " " + earlier.originZ);
+    if (!answer.equals("ok")) {
+      throw new ScenarioFailed(
+          "no record to rebuild at " + earlier.originX + "," + earlier.originZ);
+    }
+    Record record = matching(records(h), earlier.type, earlier.originX, earlier.originZ).get(0);
+    return read(
+        h,
+        earlier.type,
+        earlier.degrees,
+        earlier.originX,
+        record.y,
+        earlier.originZ,
+        earlier.sizeX,
+        earlier.sizeZ,
+        earlier.type.id() + " rebuild at " + earlier.originX + "," + earlier.originZ);
+  }
+
+  /** Reads a built library's shelves. Every shelf must be there with matching occupied states. */
+  private static Built read(
+      Harness h,
+      LibraryType type,
+      int degrees,
+      int originX,
+      int originY,
+      int originZ,
+      int sizeX,
+      int sizeZ,
+      String where)
+      throws Exception {
     String census =
         query(
             h,
@@ -287,7 +326,7 @@ final class LibraryShelfScenarios {
         type,
         degrees,
         originX,
-        record.y,
+        originY,
         originZ,
         sizeX,
         sizeZ,

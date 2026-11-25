@@ -13,7 +13,7 @@ import net.minecraft.world.storage.WorldSavedData;
 /** The libraries recorded in one dimension, saved with that dimension's data. */
 public final class LibraryRecords extends WorldSavedData {
 
-  static final String NAME = "immersiveenchanting_libraries";
+  public static final String NAME = "immersiveenchanting_libraries";
 
   private static final String LIBRARIES = "libraries";
 
