@@ -65,3 +65,6 @@ immersiveenchanting.command.generate_empty_datapack_failed=Could not write the s
 immersiveenchanting.command.give_random_ancient_book=Gave random Ancient Book to the selected player(s)!
 immersiveenchanting.command.no_target=No target given!
 immersiveenchanting.command.no_enabled=No enabled enchantment to give!
+immersiveenchanting.command.place_library=Pending %s library at x %s, z %s. It is built once the ground around it has generated.
+immersiveenchanting.command.unknown_library=Unknown library type %s. Use desert, jungle or end.
+immersiveenchanting.command.bad_rotation=Rotation must be 0, 90, 180 or 270, not %s.
