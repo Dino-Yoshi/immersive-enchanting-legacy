@@ -157,6 +157,11 @@ Holding Tab on a tool shows the mod filters, as upstream does. 1.12.2 has no key
 The bundled mod icon file gives Minecraft the grass block as `minecraft:grass`, which is 1.12.2's item id for it. Mods with no entry show the Ancient Book, and an entry that names a missing item shows no icon.
 The icon file follows the cost files: a `mod_icons.json` in the config folder replaces the bundled map, is read at server start, and is sent to each client at login, so a dedicated server's file decides what players see.
 
+Against upstream's reference shots 19a to 19e (scenario `19-mod-filters`):
+
+- The port's test runs load So Many Enchantments, so the filter view has an extra "Rin's So Many Enchantments?" node with the Ancient Book icon. Upstream's reference is vanilla only and has no such node. The extra node changes the branch angles and positions in 19b to 19d.
+- The 19a and 19e frames differ in about 0.9% of their pixels: the sky, the hotbar and the inventory edges. The world and HUD differences are the ones the section below excludes. The enchantment tree itself matches.
+
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.
