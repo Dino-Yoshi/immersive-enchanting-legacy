@@ -38,6 +38,10 @@ public class EnchantingTab {
     return filteredModid;
   }
 
+  public void setFilteredModid(@Nullable String modid) {
+    this.filteredModid = modid;
+  }
+
   public void render(int mouseX, int mouseY) {
     for (NodeBranch branch : branchManager.branches()) {
       branch.render(mouseX, mouseY);
