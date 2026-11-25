@@ -92,6 +92,7 @@ final class Scenarios {
     scenarios.addAll(DiscScenarios.all());
     scenarios.addAll(ModFilterScenarios.all());
     scenarios.addAll(ModFilterTooltipScenarios.all());
+    scenarios.addAll(ModFilterClickScenarios.all());
     return scenarios;
   }
 

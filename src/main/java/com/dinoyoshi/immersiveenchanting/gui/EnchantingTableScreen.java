@@ -80,7 +80,7 @@ public final class EnchantingTableScreen extends GuiContainer {
     super.initGui();
     camera = new CanvasCamera(this, guiLeft + VIEWPORT_INSET, guiTop + VIEWPORT_INSET);
     // Size the canvas for the tool first, so the camera centres on the final canvas.
-    refresh();
+    rebuildBranches();
     camera.centerCameraOnCanvas();
   }
 
@@ -97,7 +97,7 @@ public final class EnchantingTableScreen extends GuiContainer {
         }
       }
       boolean toolChanged = tool.getItem() != lastTool.getItem();
-      refresh();
+      rebuildBranches();
       if (toolChanged && camera != null) {
         camera.setDraggingEnabled(!tool.isEmpty());
         resetCamera();
@@ -118,20 +118,20 @@ public final class EnchantingTableScreen extends GuiContainer {
           && tool.getItem() != ModItems.ANCIENT_BOOK) {
         enchantingTab.setDisplay(EnchantingTab.Display.MOD_FILTERS);
         FxHelper.playTabDown();
-        refresh();
+        rebuildBranches();
         resetCamera();
         tooltipManager.unlockTooltip();
       }
     } else if (enchantingTab.isDisplay(EnchantingTab.Display.MOD_FILTERS)) {
       enchantingTab.setDisplay(EnchantingTab.Display.ENCHANTMENTS);
       FxHelper.playTabUp();
-      refresh();
+      rebuildBranches();
       resetCamera();
     }
   }
 
   /** Rebuilds the branches for the tool in the slot, and sizes the canvas to fit them. */
-  private void refresh() {
+  public void rebuildBranches() {
     ItemStack tool = menu.getToolSlot().getStack();
     lastTool = tool.copy();
     lastAvailable = new ArrayList<>(menu.getAvailableEnchantments());

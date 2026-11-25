@@ -32,6 +32,13 @@ final class ModFilterScenarios {
   private static final String GRASS = "minecraft:grass";
   private static final String ANCIENT_BOOK = "immersiveenchanting:ancient_book";
   private static final String CREATIVE_BOOKSHELF = "immersiveenchanting:creative_bookshelf";
+
+  /**
+   * The mod filter scenarios' tables stand in their own row, each at its own x, since a table keeps
+   * the items left in it and other scenarios use the row at z 0.
+   */
+  private static final int TABLE_ROW_Z = -300;
+
   private static final int SETTLE_TICKS = 10;
 
   /** Whether the test holds Tab, read by the screen once per tick in place of the keyboard. */
@@ -186,14 +193,14 @@ final class ModFilterScenarios {
 
   /** Walks next to the table, so the client has its chunk, then sets the table block. */
   static BlockPos placeTable(Harness h, int x) throws Exception {
-    BlockPos table = new BlockPos(x, 4, 0);
+    BlockPos table = new BlockPos(x, 4, TABLE_ROW_Z);
     h.teleport(table.getX() + 0.5, 4, table.getZ() + 3.5, 180F, 0F);
     h.placeBlock(table, Blocks.ENCHANTING_TABLE.getDefaultState());
     clearInventory(h);
     return table;
   }
 
-  private static void clearInventory(Harness h) throws Exception {
+  static void clearInventory(Harness h) throws Exception {
     h.runServerCommand("clear " + h.clientPlayerName());
   }
 
@@ -250,18 +257,18 @@ final class ModFilterScenarios {
 
   // Observation.
 
-  private static EnchantingTableScreen screen() {
+  static EnchantingTableScreen screen() {
     return Minecraft.getMinecraft().currentScreen instanceof EnchantingTableScreen
         ? (EnchantingTableScreen) Minecraft.getMinecraft().currentScreen
         : null;
   }
 
-  private static EnchantingTableMenu menu() {
+  static EnchantingTableMenu menu() {
     Container container = Minecraft.getMinecraft().player.openContainer;
     return container instanceof EnchantingTableMenu ? (EnchantingTableMenu) container : null;
   }
 
-  private static List<String> branchIds() {
+  static List<String> branchIds() {
     List<String> ids = new ArrayList<>();
     for (Node node : nodeList()) {
       if (!ids.contains(node.branchId())) {
@@ -272,7 +279,7 @@ final class ModFilterScenarios {
   }
 
   /** The branch, level and state of every node, in the order the tab lists them. */
-  private static List<String> tree() {
+  static List<String> tree() {
     List<String> tree = new ArrayList<>();
     for (Node node : nodeList()) {
       tree.add(node.branchId() + "@" + node.getPosition() + ":" + node.getState());
@@ -280,11 +287,11 @@ final class ModFilterScenarios {
     return tree;
   }
 
-  private static List<Node> nodeList() {
+  static List<Node> nodeList() {
     return screen().enchantingTab().branchManager().getAllNodes();
   }
 
-  private static List<NodeView> nodes() {
+  static List<NodeView> nodes() {
     List<NodeView> views = new ArrayList<>();
     for (Node node : nodeList()) {
       views.add(new NodeView(node));
@@ -312,7 +319,7 @@ final class ModFilterScenarios {
   }
 
   /** One node as the tests read it. */
-  private static final class NodeView {
+  static final class NodeView {
     final String branch;
     final String title;
     final String tier;
