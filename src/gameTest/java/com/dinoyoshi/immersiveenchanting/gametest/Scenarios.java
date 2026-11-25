@@ -82,6 +82,7 @@ final class Scenarios {
     scenarios.addAll(EnchantingScenarios.all());
     scenarios.addAll(EnchantScenarios.all());
     scenarios.addAll(NodeScenarios.all());
+    scenarios.addAll(NodeSoundScenarios.all());
     scenarios.addAll(BookTabScenarios.all());
     scenarios.addAll(ReplicateScenarios.all());
     scenarios.addAll(RemovalScenarios.all());
