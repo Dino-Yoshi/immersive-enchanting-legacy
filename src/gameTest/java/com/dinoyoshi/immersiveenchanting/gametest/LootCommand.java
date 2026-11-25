@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting.gametest;
 
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
+import com.dinoyoshi.immersiveenchanting.loot.LootInjection;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,7 +37,8 @@ import net.minecraft.world.storage.loot.LootTable;
  *
  * <pre>
  * /ietestloot table &lt;table&gt; &lt;seed&gt;
- * /ietestloot sample &lt;table&gt; &lt;count&gt; &lt;seed&gt;   the Ancient Book counts of many rolls
+ * /ietestloot sample &lt;table&gt; &lt;count&gt; &lt;seed&gt; [flat|themed]   the Ancient Book counts of
+ *     many rolls, or of one injection layer alone
  * /ietestloot mode &lt;REPLACE|REMOVE&gt;
  * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;table&gt; &lt;seed&gt;   a new chest rolled from a table
  * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; prefilled        a new chest holding books
@@ -68,7 +70,8 @@ final class LootCommand extends CommandBase {
 
   @Override
   public String getUsage(ICommandSender sender) {
-    return "/ietestloot table <table> <seed> | sample <table> <count> <seed> | mode <REPLACE|REMOVE>"
+    return "/ietestloot table <table> <seed> | sample <table> <count> <seed> [flat|themed]"
+        + " | mode <REPLACE|REMOVE>"
         + " | chest <x> <y> <z> <table> <seed> | chest <x> <y> <z> prefilled|reopen";
   }
 
@@ -88,7 +91,7 @@ final class LootCommand extends CommandBase {
           table.generateLootForPools(
               new Random(parseLong(args[2])), new LootContext.Builder(world).build());
       reply(sender, LOOT_REPLY + describe(loot));
-    } else if (args.length == 4 && "sample".equals(args[0])) {
+    } else if ((args.length == 4 || args.length == 5) && "sample".equals(args[0])) {
       sample(server, sender, args);
     } else if (args.length == 2 && "mode".equals(args[0])) {
       ServerConfig.loot.enchantedBookLootMode = parseMode(args[1]);
@@ -101,9 +104,10 @@ final class LootCommand extends CommandBase {
   }
 
   /**
-   * Rolls the table many times with the world's loot table manager, each with its own spread seed,
-   * and replies with how many Ancient Books each roll gave (as a histogram) and which enchantments
-   * those books store.
+   * Rolls the table many times, each with its own spread seed, and replies with how many Ancient
+   * Books each roll gave (as a histogram) and which enchantments those books store. The table is
+   * rolled with the world's loot table manager, unless one injection layer is named: then only that
+   * layer rolls, and the table's own loot is left out.
    */
   private static void sample(MinecraftServer server, ICommandSender sender, String[] args)
       throws CommandException {
@@ -116,7 +120,11 @@ final class LootCommand extends CommandBase {
     Map<Integer, Integer> rollsByBooks = new TreeMap<>();
     Map<String, Integer> enchantments = new TreeMap<>();
     for (int i = 0; i < count; i++) {
-      List<ItemStack> loot = table.generateLootForPools(new Random(sampleSeed(seed, i)), context);
+      Random rand = new Random(sampleSeed(seed, i));
+      List<ItemStack> loot =
+          args.length == 5
+              ? LootInjection.sample(args[1], layer(args[4]), rand)
+              : table.generateLootForPools(rand, context);
       int books = 0;
       for (ItemStack stack : loot) {
         if (stack.getItem() != ModItems.ANCIENT_BOOK) {
@@ -141,6 +149,15 @@ final class LootCommand extends CommandBase {
       tokens.add(entry.getKey() + "=" + entry.getValue());
     }
     reply(sender, SAMPLE_REPLY + String.join(" ", tokens));
+  }
+
+  private static LootInjection.Layer layer(String name) throws WrongUsageException {
+    if ("flat".equals(name)) {
+      return LootInjection.Layer.FLAT;
+    } else if ("themed".equals(name)) {
+      return LootInjection.Layer.THEMED;
+    }
+    throw new WrongUsageException("/ietestloot sample <table> <count> <seed> [flat|themed]");
   }
 
   private static ServerConfig.EnchantedBookLootMode parseMode(String name)

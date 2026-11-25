@@ -77,6 +77,10 @@ final class DedicatedScenarios {
   private static final long FLAT_SEED = 1L;
   private static final int SURVIVE_SEARCH = 200;
   private static final int SURVIVE_FIRINGS = 3;
+  private static final double FLAT_CHANCE = 0.1;
+  private static final double THEMED_CHANCE = 0.25;
+  private static final String FLAT = "flat";
+  private static final String THEMED = "themed";
   private static final String DESERT_PYRAMID = "minecraft:chests/desert_pyramid";
   private static final String END_CITY_TREASURE = "minecraft:chests/end_city_treasure";
   private static final String STRONGHOLD_LIBRARY = "minecraft:chests/stronghold_library";
@@ -92,6 +96,10 @@ final class DedicatedScenarios {
           "minecraft:chests/stronghold_corridor",
           STRONGHOLD_LIBRARY,
           "minecraft:chests/woodland_mansion");
+
+  /** The themed lists, after the 1.12.2 filter. The end city and stronghold library have none. */
+  private static final Map<String, List<String>> THEMED_LISTS = themedLists();
+
   private static final List<String> NO_INJECTION_TABLES =
       Arrays.asList("minecraft:chests/stronghold_crossing", "minecraft:chests/village_blacksmith");
 
@@ -117,76 +125,114 @@ final class DedicatedScenarios {
         new Scenario(
             "dedicated-flat-layer-outside-tables", DedicatedScenarios::flatLayerOutsideTables),
         new Scenario(
-            "dedicated-flat-layer-survives-replace", DedicatedScenarios::flatLayerSurvivesReplace),
+            "dedicated-themed-layer-picks-and-rates", DedicatedScenarios::themedLayerPicksAndRates),
+        new Scenario(
+            "dedicated-desert-pyramid-combined-chance",
+            DedicatedScenarios::desertPyramidCombinedChance),
+        new Scenario(
+            "dedicated-injected-books-survive-replace-and-remove",
+            DedicatedScenarios::injectedBooksSurviveReplaceAndRemove),
         new Scenario(
             "dedicated-librarian-enchanted-book-trades",
             DedicatedScenarios::librarianEnchantedBookTrades));
   }
 
   /**
-   * The flat layer's rate and count per table, over many seeded rolls in remove mode, so only
-   * injected books are counted. The simple dungeon's rig adds one Sharpness book to every roll, so
-   * that roll is taken away first.
+   * One injection layer's rate and books per firing over seeded rolls of the layer alone. Each
+   * firing's count must be in the layer's range, and every count in the range must come up.
    */
+  private static String checkLayer(
+      Harness h, String layer, String table, Sample sample, LayerSpec spec) {
+    int firings = 0;
+    double sum = 0;
+    for (int books = spec.minBooks; books <= spec.maxBooks; books++) {
+      int rolls = sample.rolls(books);
+      firings += rolls;
+      sum += (double) books * rolls;
+      h.check(
+          rolls > 0,
+          table + " " + layer + " never gave " + books + " books: " + sample.rollsByBooks);
+    }
+    h.check(
+        sample.rolls(0) + firings == FLAT_SAMPLES,
+        table
+            + " "
+            + layer
+            + " gave a count outside "
+            + spec.minBooks
+            + "-"
+            + spec.maxBooks
+            + ": "
+            + sample.rollsByBooks);
+    double rate = (double) firings / FLAT_SAMPLES;
+    double rateTolerance = 4 * Math.sqrt(spec.chance * (1 - spec.chance) / FLAT_SAMPLES);
+    h.check(
+        Math.abs(rate - spec.chance) <= rateTolerance,
+        table + " " + layer + " fired on " + rate + " of rolls, not " + spec.chance);
+    int range = spec.maxBooks - spec.minBooks + 1;
+    double mean = sum / firings;
+    double expectedMean = (spec.minBooks + spec.maxBooks) / 2.0;
+    double deviation = Math.sqrt((range * range - 1) / 12.0);
+    double meanTolerance = 4 * deviation / Math.sqrt(firings);
+    h.check(
+        Math.abs(mean - expectedMean) <= meanTolerance,
+        table + " " + layer + " gave " + mean + " books a firing, not " + expectedMean);
+    String line =
+        String.format(
+            Locale.ROOT,
+            "%s %s rate %.4f (chance %.2f), books a firing %.3f",
+            table.replace("minecraft:chests/", ""),
+            layer,
+            rate,
+            spec.chance,
+            mean);
+    Report.note(line);
+    return line;
+  }
+
+  /** The flat layer's rate and count per table, over seeded rolls of the layer alone. */
   private static String flatLayerRates(Harness h) throws Exception {
     List<String> observed = new ArrayList<>();
-    setLootMode(h, "REMOVE");
-    try {
-      for (String table : FLAT_TABLES) {
-        Sample sample = sample(h, table, FLAT_SAMPLES, FLAT_SEED);
-        int rig = rigBooks(table);
-        int ones = sample.rolls(1, rig);
-        int twos = sample.rolls(2, rig);
-        int firings = ones + twos;
-        h.check(
-            sample.rolls(0, rig) + firings == FLAT_SAMPLES,
-            table + " gave more than two injected books in one roll: " + sample.rollsByBooks);
-        double chance = flatChance(table);
-        double rate = (double) firings / FLAT_SAMPLES;
-        double rateTolerance = 4 * Math.sqrt(chance * (1 - chance) / FLAT_SAMPLES);
-        h.check(
-            Math.abs(rate - chance) <= rateTolerance,
-            table + " fired on " + rate + " of rolls, not " + chance);
-        double mean = (ones + 2.0 * twos) / firings;
-        double meanTolerance = 4 * 0.5 / Math.sqrt(firings);
-        h.check(
-            ones > 0 && twos > 0 && Math.abs(mean - 1.5) <= meanTolerance,
-            table + " gave " + mean + " books a firing, not 1.5 (1 or 2)");
-        String line =
-            String.format(
-                Locale.ROOT,
-                "%s rate %.4f (chance %.2f), books a firing %.3f",
-                table.replace("minecraft:chests/", ""),
-                rate,
-                chance,
-                mean);
-        Report.note(line);
-        observed.add(line);
-      }
-    } finally {
-      setLootMode(h, "REPLACE");
+    for (String table : FLAT_TABLES) {
+      Sample sample = sample(h, table, FLAT_SAMPLES, FLAT_SEED, FLAT);
+      observed.add(checkLayer(h, FLAT, table, sample, flatSpec(table)));
     }
     return "flat layer over " + FLAT_SAMPLES + " rolls a table, observed: " + observed;
   }
 
+  /**
+   * Every themed pick lies in its table's list, and no disabled enchantment is ever picked. The end
+   * city and stronghold library draw from any Enabled enchantment. The rates and counts match the
+   * upstream measurements.
+   */
+  private static String themedLayerPicksAndRates(Harness h) throws Exception {
+    Set<String> disabled = disabledEnchantments(h);
+    List<String> enabled = h.onClient(() -> CostRegistry.client().enabledEnchantments());
+    List<String> observed = new ArrayList<>();
+    for (String table : FLAT_TABLES) {
+      Sample sample = sample(h, table, FLAT_SAMPLES, FLAT_SEED, THEMED);
+      List<String> allowed = THEMED_LISTS.get(table);
+      for (String id : sample.enchantments.keySet()) {
+        h.check(
+            allowed == null ? enabled.contains(id) : allowed.contains(id),
+            table + " themed layer gave " + id + ", which is outside its list");
+        h.check(!disabled.contains(id), table + " themed layer gave disabled " + id);
+      }
+      observed.add(checkLayer(h, THEMED, table, sample, themedSpec(table)));
+    }
+    return "themed layer over "
+        + FLAT_SAMPLES
+        + " rolls a table, every pick in its list, observed: "
+        + observed;
+  }
+
   /** A disabled enchantment never appears in the flat layer, and every enabled one does. */
   private static String flatLayerExcludesDisabled(Harness h) throws Exception {
-    Set<String> disabled =
-        new TreeSet<>(
-            h.onClient(
-                () -> CostRegistry.client().disabledEnchantments(EnchantmentUtil.registeredIds())));
+    Set<String> disabled = disabledEnchantments(h);
     List<String> enabled = h.onClient(() -> CostRegistry.client().enabledEnchantments());
-    h.check(
-        disabled.containsAll(SHIPPED_DISABLED),
-        "the client does not list " + SHIPPED_DISABLED + " as disabled: " + disabled);
     Set<String> drawn = new TreeSet<>();
-    setLootMode(h, "REMOVE");
-    try {
-      for (String table : FLAT_TABLES) {
-        drawn.addAll(sample(h, table, FLAT_SAMPLES, FLAT_SEED).enchantments.keySet());
-      }
-    } finally {
-      setLootMode(h, "REPLACE");
+    for (String table : FLAT_TABLES) {
+      drawn.addAll(sample(h, table, FLAT_SAMPLES, FLAT_SEED, FLAT).enchantments.keySet());
     }
     for (String id : disabled) {
       h.check(!drawn.contains(id), "the flat layer gave disabled " + id);
@@ -201,6 +247,48 @@ final class DedicatedScenarios {
         + " enabled ones did, over the ten tables";
   }
 
+  private static Set<String> disabledEnchantments(Harness h) throws Exception {
+    Set<String> disabled =
+        new TreeSet<>(
+            h.onClient(
+                () -> CostRegistry.client().disabledEnchantments(EnchantmentUtil.registeredIds())));
+    h.check(
+        disabled.containsAll(SHIPPED_DISABLED),
+        "the client does not list " + SHIPPED_DISABLED + " as disabled: " + disabled);
+    return disabled;
+  }
+
+  /**
+   * A desert pyramid chest gives at least one injected book on 1 - 0.9 x 0.75 = 32.5% of rolls: the
+   * flat layer and the themed layer each roll their own chance. Checked over the whole table in
+   * remove mode, so nothing but injected books is counted.
+   */
+  private static String desertPyramidCombinedChance(Harness h) throws Exception {
+    Sample sample;
+    setLootMode(h, "REMOVE");
+    try {
+      sample = sample(h, DESERT_PYRAMID, FLAT_SAMPLES, FLAT_SEED);
+    } finally {
+      setLootMode(h, "REPLACE");
+    }
+    int firings = sample.atLeast(1);
+    double expected = 1 - (1 - FLAT_CHANCE) * (1 - THEMED_CHANCE);
+    double rate = (double) firings / FLAT_SAMPLES;
+    double tolerance = 4 * Math.sqrt(expected * (1 - expected) / FLAT_SAMPLES);
+    h.check(
+        Math.abs(rate - expected) <= tolerance,
+        "desert pyramid gave an injected book on " + rate + " of rolls, not " + expected);
+    String line =
+        String.format(
+            Locale.ROOT,
+            "desert pyramid at least one injected book on %.4f of %d rolls (expected %.4f)",
+            rate,
+            FLAT_SAMPLES,
+            expected);
+    Report.note(line);
+    return line;
+  }
+
   /** Stronghold crossing and village blacksmith get no injected books, so none are generated. */
   private static String flatLayerOutsideTables(Harness h) throws Exception {
     setLootMode(h, "REMOVE");
@@ -208,8 +296,7 @@ final class DedicatedScenarios {
       for (String table : NO_INJECTION_TABLES) {
         Sample sample = sample(h, table, FLAT_SAMPLES, FLAT_SEED);
         h.check(
-            sample.rolls(0, 0) == FLAT_SAMPLES,
-            table + " gave Ancient Books: " + sample.rollsByBooks);
+            sample.rolls(0) == FLAT_SAMPLES, table + " gave Ancient Books: " + sample.rollsByBooks);
       }
     } finally {
       setLootMode(h, "REPLACE");
@@ -220,13 +307,13 @@ final class DedicatedScenarios {
   }
 
   /**
-   * Each injected book from a roll in remove mode is still there when the same roll runs in replace
-   * mode, so the replace step leaves injected books alone.
+   * Injected books of either layer are not touched by replace or remove: each book of a roll in
+   * remove mode is still there when the same roll runs in replace mode, and in remove mode again.
    */
-  private static String flatLayerSurvivesReplace(Harness h) throws Exception {
+  private static String injectedBooksSurviveReplaceAndRemove(Harness h) throws Exception {
     for (String table : Arrays.asList(DESERT_PYRAMID, STRONGHOLD_LIBRARY)) {
       List<Long> seeds = new ArrayList<>();
-      List<List<String>> removed = new ArrayList<>();
+      List<List<String>> injected = new ArrayList<>();
       setLootMode(h, "REMOVE");
       try {
         for (int i = 0; i < SURVIVE_SEARCH && seeds.size() < SURVIVE_FIRINGS; i++) {
@@ -234,26 +321,36 @@ final class DedicatedScenarios {
           List<String> books = ancientBooks(roll(h, table, seed));
           if (!books.isEmpty()) {
             seeds.add(seed);
-            removed.add(books);
+            injected.add(books);
           }
+        }
+        h.check(
+            seeds.size() == SURVIVE_FIRINGS,
+            table + " injected only " + seeds.size() + " books in " + SURVIVE_SEARCH + " rolls");
+        for (int i = 0; i < seeds.size(); i++) {
+          expectKept(
+              h, table, "remove", injected.get(i), ancientBooks(roll(h, table, seeds.get(i))));
         }
       } finally {
         setLootMode(h, "REPLACE");
       }
-      h.check(
-          seeds.size() == SURVIVE_FIRINGS,
-          table + " injected only " + seeds.size() + " books in " + SURVIVE_SEARCH + " rolls");
       for (int i = 0; i < seeds.size(); i++) {
-        List<String> replaced = ancientBooks(roll(h, table, seeds.get(i)));
-        for (String token : new LinkedHashSet<>(removed.get(i))) {
-          h.check(
-              Collections.frequency(replaced, token)
-                  >= Collections.frequency(removed.get(i), token),
-              table + " lost " + token + " in replace mode: " + replaced);
-        }
+        expectKept(
+            h, table, "replace", injected.get(i), ancientBooks(roll(h, table, seeds.get(i))));
       }
     }
-    return "every injected book of " + SURVIVE_FIRINGS + " rolls per table survived replace mode";
+    return "every injected book of "
+        + SURVIVE_FIRINGS
+        + " rolls per table survived replace and remove mode";
+  }
+
+  private static void expectKept(
+      Harness h, String table, String mode, List<String> injected, List<String> after) {
+    for (String token : new LinkedHashSet<>(injected)) {
+      h.check(
+          Collections.frequency(after, token) >= Collections.frequency(injected, token),
+          table + " lost " + token + " in " + mode + " mode: " + after);
+    }
   }
 
   private static List<String> ancientBooks(List<String> tokens) {
@@ -266,13 +363,104 @@ final class DedicatedScenarios {
     return books;
   }
 
+  private static Map<String, List<String>> themedLists() {
+    Map<String, List<String>> lists = new TreeMap<>();
+    lists.put(
+        "minecraft:chests/abandoned_mineshaft",
+        Arrays.asList(
+            "minecraft:bane_of_arthropods",
+            "minecraft:blast_protection",
+            "minecraft:knockback",
+            "minecraft:looting",
+            "minecraft:projectile_protection",
+            "minecraft:protection",
+            "minecraft:sharpness",
+            "minecraft:silk_touch",
+            "minecraft:smite",
+            "minecraft:sweeping",
+            "minecraft:unbreaking"));
+    lists.put(
+        DESERT_PYRAMID,
+        Arrays.asList(
+            "minecraft:efficiency",
+            "minecraft:fortune",
+            "minecraft:silk_touch",
+            "minecraft:unbreaking"));
+    lists.put("minecraft:chests/igloo_chest", Arrays.asList("minecraft:frost_walker"));
+    lists.put(
+        "minecraft:chests/jungle_temple",
+        Arrays.asList(
+            "minecraft:efficiency",
+            "minecraft:fortune",
+            "minecraft:silk_touch",
+            "minecraft:unbreaking"));
+    lists.put(
+        "minecraft:chests/nether_bridge",
+        Arrays.asList(
+            "minecraft:bane_of_arthropods",
+            "minecraft:fire_aspect",
+            "minecraft:fire_protection",
+            "minecraft:flame",
+            "minecraft:knockback",
+            "minecraft:looting",
+            "minecraft:sharpness",
+            "minecraft:smite",
+            "minecraft:sweeping"));
+    lists.put(
+        LootRig.DUNGEON,
+        Arrays.asList(
+            "minecraft:bane_of_arthropods",
+            "minecraft:blast_protection",
+            "minecraft:knockback",
+            "minecraft:looting",
+            "minecraft:projectile_protection",
+            "minecraft:protection",
+            "minecraft:sharpness",
+            "minecraft:smite",
+            "minecraft:sweeping",
+            "minecraft:thorns"));
+    lists.put(
+        "minecraft:chests/stronghold_corridor",
+        Arrays.asList(
+            "minecraft:blast_protection",
+            "minecraft:projectile_protection",
+            "minecraft:protection",
+            "minecraft:thorns"));
+    lists.put(
+        "minecraft:chests/woodland_mansion",
+        Arrays.asList("minecraft:infinity", "minecraft:power", "minecraft:punch"));
+    return lists;
+  }
+
+  private static LayerSpec flatSpec(String table) {
+    return new LayerSpec(flatChance(table), 1, 2);
+  }
+
+  private static LayerSpec themedSpec(String table) {
+    if (END_CITY_TREASURE.equals(table)) {
+      return new LayerSpec(THEMED_CHANCE, 1, 2);
+    } else if (STRONGHOLD_LIBRARY.equals(table)) {
+      return new LayerSpec(THEMED_CHANCE, 1, 3);
+    }
+    return new LayerSpec(THEMED_CHANCE, 1, 1);
+  }
+
   private static double flatChance(String table) {
     return END_CITY_TREASURE.equals(table) || STRONGHOLD_LIBRARY.equals(table) ? 0.5 : 0.1;
   }
 
-  /** Books the rig adds to a table on every roll, which the flat layer counts do not include. */
-  private static int rigBooks(String table) {
-    return LootRig.DUNGEON.equals(table) ? 1 : 0;
+  /** The chance and the range of books of one layer. */
+  private static final class LayerSpec {
+
+    private final double chance;
+    private final int minBooks;
+    private final int maxBooks;
+
+    LayerSpec(double chance, int minBooks, int maxBooks) {
+      this.chance = chance;
+      this.minBooks = minBooks;
+      this.maxBooks = maxBooks;
+    }
   }
 
   /** The reply to one sample command: rolls by Ancient Book count, and the books' enchantments. */
@@ -281,17 +469,35 @@ final class DedicatedScenarios {
     private final Map<Integer, Integer> rollsByBooks = new TreeMap<>();
     private final Map<String, Integer> enchantments = new TreeMap<>();
 
-    /** The rolls that gave the given number of Ancient Books, not counting the rig's. */
-    int rolls(int books, int rigBooks) {
-      return rollsByBooks.getOrDefault(books + rigBooks, 0);
+    /** The rolls that gave the given number of Ancient Books. */
+    int rolls(int books) {
+      return rollsByBooks.getOrDefault(books, 0);
+    }
+
+    /** The rolls that gave at least the given number of Ancient Books. */
+    int atLeast(int books) {
+      int total = 0;
+      for (Map.Entry<Integer, Integer> entry : rollsByBooks.entrySet()) {
+        if (entry.getKey() >= books) {
+          total += entry.getValue();
+        }
+      }
+      return total;
     }
   }
 
   private static Sample sample(Harness h, String table, int count, long seed) throws Exception {
+    return sample(h, table, count, seed, "");
+  }
+
+  /** Samples the whole table, or only the named injection layer when one is given. */
+  private static Sample sample(Harness h, String table, int count, long seed, String layer)
+      throws Exception {
+    String suffix = layer.isEmpty() ? "" : " " + layer;
     List<String> tokens =
         reply(
             h,
-            String.format(Locale.ROOT, "ietestloot sample %s %d %d", table, count, seed),
+            String.format(Locale.ROOT, "ietestloot sample %s %d %d%s", table, count, seed, suffix),
             LootCommand.SAMPLE_REPLY);
     Sample sample = new Sample();
     for (String token : tokens) {
