@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.TreeMap;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
@@ -35,6 +36,7 @@ import net.minecraft.world.storage.loot.LootTable;
  *
  * <pre>
  * /ietestloot table &lt;table&gt; &lt;seed&gt;
+ * /ietestloot sample &lt;table&gt; &lt;count&gt; &lt;seed&gt;   the Ancient Book counts of many rolls
  * /ietestloot mode &lt;REPLACE|REMOVE&gt;
  * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;table&gt; &lt;seed&gt;   a new chest rolled from a table
  * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; prefilled        a new chest holding books
@@ -46,9 +48,18 @@ final class LootCommand extends CommandBase {
   static final String LOOT_REPLY = "ietest loot: ";
   static final String MODE_REPLY = "ietest loot mode: ";
   static final String CHEST_REPLY = "ietest chest: ";
+  static final String SAMPLE_REPLY = "ietest sample: ";
 
   private static final String NAME = "ietestloot";
   private static final int CHEST_SLOTS = 27;
+
+  /** The seed of the i-th roll in a sample. Consecutive seeds correlate, so they are spread out. */
+  static long sampleSeed(long base, int index) {
+    long z = base + (long) index * 0x9E3779B97F4A7C15L;
+    z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+    z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+    return z ^ (z >>> 31);
+  }
 
   @Override
   public String getName() {
@@ -57,8 +68,8 @@ final class LootCommand extends CommandBase {
 
   @Override
   public String getUsage(ICommandSender sender) {
-    return "/ietestloot table <table> <seed> | mode <REPLACE|REMOVE> | chest <x> <y> <z> <table> <seed>"
-        + " | chest <x> <y> <z> prefilled|reopen";
+    return "/ietestloot table <table> <seed> | sample <table> <count> <seed> | mode <REPLACE|REMOVE>"
+        + " | chest <x> <y> <z> <table> <seed> | chest <x> <y> <z> prefilled|reopen";
   }
 
   @Override
@@ -77,6 +88,8 @@ final class LootCommand extends CommandBase {
           table.generateLootForPools(
               new Random(parseLong(args[2])), new LootContext.Builder(world).build());
       reply(sender, LOOT_REPLY + describe(loot));
+    } else if (args.length == 4 && "sample".equals(args[0])) {
+      sample(server, sender, args);
     } else if (args.length == 2 && "mode".equals(args[0])) {
       ServerConfig.loot.enchantedBookLootMode = parseMode(args[1]);
       reply(sender, MODE_REPLY + ServerConfig.loot.enchantedBookLootMode);
@@ -85,6 +98,49 @@ final class LootCommand extends CommandBase {
     } else {
       throw new WrongUsageException(getUsage(sender));
     }
+  }
+
+  /**
+   * Rolls the table many times with the world's loot table manager, each with its own spread seed,
+   * and replies with how many Ancient Books each roll gave (as a histogram) and which enchantments
+   * those books store.
+   */
+  private static void sample(MinecraftServer server, ICommandSender sender, String[] args)
+      throws CommandException {
+    WorldServer world = server.getWorld(0);
+    LootTable table =
+        world.getLootTableManager().getLootTableFromLocation(new ResourceLocation(args[1]));
+    int count = parseInt(args[2], 1);
+    long seed = parseLong(args[3]);
+    LootContext context = new LootContext.Builder(world).build();
+    Map<Integer, Integer> rollsByBooks = new TreeMap<>();
+    Map<String, Integer> enchantments = new TreeMap<>();
+    for (int i = 0; i < count; i++) {
+      List<ItemStack> loot = table.generateLootForPools(new Random(sampleSeed(seed, i)), context);
+      int books = 0;
+      for (ItemStack stack : loot) {
+        if (stack.getItem() != ModItems.ANCIENT_BOOK) {
+          continue;
+        }
+        books += stack.getCount();
+        Enchantment stored = EnchantmentUtil.getStoredEnchantment(stack);
+        if (stored != null) {
+          enchantments.merge(stored.getRegistryName().toString(), stack.getCount(), Integer::sum);
+        }
+      }
+      rollsByBooks.merge(books, 1, Integer::sum);
+    }
+    List<String> tokens = new ArrayList<>();
+    tokens.add("generations=" + count);
+    List<String> histogram = new ArrayList<>();
+    for (Map.Entry<Integer, Integer> entry : rollsByBooks.entrySet()) {
+      histogram.add(entry.getKey() + ":" + entry.getValue());
+    }
+    tokens.add("ancient=" + String.join(",", histogram));
+    for (Map.Entry<String, Integer> entry : enchantments.entrySet()) {
+      tokens.add(entry.getKey() + "=" + entry.getValue());
+    }
+    reply(sender, SAMPLE_REPLY + String.join(" ", tokens));
   }
 
   private static ServerConfig.EnchantedBookLootMode parseMode(String name)

@@ -9,23 +9,27 @@ import net.minecraft.world.storage.loot.LootPool;
 import net.minecraft.world.storage.loot.LootTable;
 
 /**
- * Stands in for a loaded loot table. It generates the loot of the table it wraps, then converts the
- * vanilla enchanted books in that output. It holds no pools of its own, so the pool methods and the
- * freeze state go to the wrapped table.
+ * Stands in for a loaded loot table. It generates the loot of the table it wraps, injects Ancient
+ * Books for that table, then converts the vanilla enchanted books in the output. It holds no pools
+ * of its own, so the pool methods and the freeze state go to the wrapped table.
  */
 public final class LootTableWrapper extends LootTable {
 
+  private final String table;
   private final LootTable delegate;
 
-  public LootTableWrapper(LootTable delegate) {
+  /** The table is the loot table's id, such as {@code minecraft:chests/desert_pyramid}. */
+  public LootTableWrapper(String table, LootTable delegate) {
     super(new LootPool[0]);
+    this.table = table;
     this.delegate = delegate;
   }
 
   @Override
   public List<ItemStack> generateLootForPools(Random rand, LootContext context) {
-    return EnchantedBookLoot.apply(
-        delegate.generateLootForPools(rand, context), ServerConfig.loot.enchantedBookLootMode);
+    List<ItemStack> generated = delegate.generateLootForPools(rand, context);
+    List<ItemStack> injected = LootInjection.apply(table, generated, rand);
+    return EnchantedBookLoot.apply(injected, ServerConfig.loot.enchantedBookLootMode);
   }
 
   @Override
