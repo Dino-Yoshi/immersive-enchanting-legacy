@@ -309,7 +309,7 @@ final class LibraryTestCommand extends CommandBase {
               origin.getX(),
               origin.getY(),
               origin.getZ(),
-              degrees(record.rotation()),
+              LibrarySite.degreesOf(record.rotation()),
               record.state()));
     }
     return tokens.isEmpty() ? "none" : String.join(" ", tokens);
@@ -555,31 +555,20 @@ final class LibraryTestCommand extends CommandBase {
   }
 
   private static Rotation rotation(String degrees) throws CommandException {
-    switch (degrees) {
-      case "0":
-        return Rotation.NONE;
-      case "90":
-        return Rotation.CLOCKWISE_90;
-      case "180":
-        return Rotation.CLOCKWISE_180;
-      case "270":
-        return Rotation.COUNTERCLOCKWISE_90;
-      default:
-        throw new CommandException("no rotation " + degrees);
+    Rotation rotation = null;
+    try {
+      int parsed = Integer.parseInt(degrees);
+      // Only the plain spellings count, so "+90" or "090" stay bad rotations.
+      if (String.valueOf(parsed).equals(degrees)) {
+        rotation = LibrarySite.rotationOf(parsed);
+      }
+    } catch (NumberFormatException e) {
+      // Not a number, so not a rotation either.
     }
-  }
-
-  private static int degrees(Rotation rotation) {
-    switch (rotation) {
-      case CLOCKWISE_90:
-        return 90;
-      case CLOCKWISE_180:
-        return 180;
-      case COUNTERCLOCKWISE_90:
-        return 270;
-      default:
-        return 0;
+    if (rotation == null) {
+      throw new CommandException("no rotation " + degrees);
     }
+    return rotation;
   }
 
   /** The candidates of a cell with the biome the biome provider gives each centre. */
@@ -591,7 +580,7 @@ final class LibraryTestCommand extends CommandBase {
               + ","
               + site.chunkZ()
               + ":"
-              + degrees(site.rotation())
+              + LibrarySite.degreesOf(site.rotation())
               + ":"
               + biomeAt(world, site));
     }
@@ -621,7 +610,7 @@ final class LibraryTestCommand extends CommandBase {
                     + ","
                     + site.chunkZ()
                     + ":"
-                    + degrees(site.rotation()));
+                    + LibrarySite.degreesOf(site.rotation()));
             break;
           }
         }

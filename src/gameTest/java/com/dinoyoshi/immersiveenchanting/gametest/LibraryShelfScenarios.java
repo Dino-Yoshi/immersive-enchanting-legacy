@@ -249,7 +249,7 @@ final class LibraryShelfScenarios {
    */
   private static Built build(Harness h, LibraryType type, int degrees, int playerX, int playerZ)
       throws Exception {
-    Rotation rotation = rotation(degrees);
+    Rotation rotation = LibrarySite.rotationOf(degrees);
     int sizeX = LibrarySite.sizeX(rotation);
     int sizeZ = LibrarySite.sizeZ(rotation);
     int originX = playerX - sizeX / 2;
@@ -453,18 +453,5 @@ final class LibraryShelfScenarios {
             "fill %d %d %d %d %d %d minecraft:air", x, y, z, x + dx - 1, y + dy - 1, z + dz - 1));
     h.runServerCommand(
         String.format("kill @e[type=item,x=%d,y=%d,z=%d,dx=%d,dy=%d,dz=%d]", x, y, z, dx, dy, dz));
-  }
-
-  private static Rotation rotation(int degrees) {
-    switch (degrees) {
-      case 90:
-        return Rotation.CLOCKWISE_90;
-      case 180:
-        return Rotation.CLOCKWISE_180;
-      case 270:
-        return Rotation.COUNTERCLOCKWISE_90;
-      default:
-        return Rotation.NONE;
-    }
   }
 }
