@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node;
 
 import com.dinoyoshi.immersiveenchanting.api.node.BranchBuilder;
+import com.dinoyoshi.immersiveenchanting.api.node.BuildBranchesEvent;
 import com.dinoyoshi.immersiveenchanting.api.node.NodeTemplate;
 import com.dinoyoshi.immersiveenchanting.api.node.SpriteIcon;
 import com.dinoyoshi.immersiveenchanting.api.node.internal.EnchantmentNodeData;
@@ -22,16 +23,21 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
-/** Builds the branches of nodes for the item in the tool slot. */
+/** Adds the branches of nodes for the item in the tool slot to each {@link BuildBranchesEvent}. */
 public final class BranchFactory {
 
   private BranchFactory() {}
 
-  /** One branch per enchantment that applies to the stack, with evenly spaced angles. */
-  static List<NodeBranch> buildBranches(
-      ItemStack stack, CostRegistry registry, Collection<String> available, Canvas canvas) {
-    List<NodeBranch> branches = new ArrayList<>();
+  /** One branch per enchantment that applies to the stack. */
+  @SubscribeEvent
+  public static void onBuildBranches(BuildBranchesEvent event) {
+    ItemStack stack = event.getStack();
+    CostRegistry registry = event.costRegistry();
+    Collection<String> available = event.getAvailable();
+    Canvas canvas = event.getCanvas();
+    List<NodeBranch> branches = event.getBranches();
     if (stack.getItem() == ModItems.ANCIENT_BOOK) {
       buildAncientBookBranches(branches, registry, stack, available, canvas);
     } else if (!stack.isEmpty()) {
@@ -42,12 +48,6 @@ public final class BranchFactory {
         }
       }
     }
-
-    List<Float> angles = branchAngles(branches.size());
-    for (int i = 0; i < branches.size(); i++) {
-      branches.get(i).setAngle(angles.get(i));
-    }
-    return branches;
   }
 
   /** The branches for an Ancient Book: transmute, then replicate. */

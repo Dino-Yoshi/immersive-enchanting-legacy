@@ -1,11 +1,13 @@
 package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node;
 
+import com.dinoyoshi.immersiveenchanting.api.node.BuildBranchesEvent;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.MinecraftForge;
 
 /** Builds, sizes and places the branches for the item in the tool slot. */
 public final class BranchManager {
@@ -42,14 +44,25 @@ public final class BranchManager {
 
   /** Builds the branches for the stack, then sizes them. Call positionBranches() after. */
   public void buildBranches(ItemStack stack) {
-    cachedBranches.clear();
-    cachedBranches.addAll(
-        BranchFactory.buildBranches(
+    BuildBranchesEvent event =
+        new BuildBranchesEvent(
             stack,
             CostRegistry.client(),
             screen.getMenu().getAvailableEnchantments(),
-            screen.canvas()));
+            screen.canvas());
+    MinecraftForge.EVENT_BUS.post(event);
+    cachedBranches.clear();
+    cachedBranches.addAll(event.getBranches());
+    assignAngles();
     calculateNodeAnglesAndStep();
+  }
+
+  /** Spreads the branches evenly around the circle, in the order the event listed them. */
+  private void assignAngles() {
+    List<Float> angles = BranchFactory.branchAngles(cachedBranches.size());
+    for (int i = 0; i < cachedBranches.size(); i++) {
+      cachedBranches.get(i).setAngle(angles.get(i));
+    }
   }
 
   public void positionBranches() {
