@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -60,6 +61,13 @@ final class DedicatedScenarios {
   private static final String GENERATED_LINE = "Success! The generated folder path is ";
   private static final String NO_TARGET = "immersiveenchanting.command.no_target";
   private static final int GIVE_COUNT = 5;
+  private static final long LOOT_SEED = 7L;
+  private static final String VANILLA_ID = "minecraft:enchanted_book";
+  private static final String VANILLA_BOOK =
+      "minecraft:enchanted_book=minecraft:sharpness+minecraft:looting";
+  private static final String ANCIENT_SHARPNESS = ANCIENT_BOOK + "=minecraft:sharpness";
+  private static final String ANCIENT_LOOTING = ANCIENT_BOOK + "=minecraft:looting";
+  private static final String ANCIENT_UNBREAKING = ANCIENT_BOOK + "=minecraft:unbreaking";
   private static final int DRAIN_TICKS = 150;
 
   private DedicatedScenarios() {}
@@ -75,7 +83,129 @@ final class DedicatedScenarios {
         new Scenario("dedicated-enchant-pays-override", DedicatedScenarios::enchantPaysOverride),
         new Scenario("dedicated-table-sync-to-others", DedicatedScenarios::tableSyncToOthers),
         new Scenario(
-            "dedicated-remove-replicate-transmute", DedicatedScenarios::removeReplicateTransmute));
+            "dedicated-remove-replicate-transmute", DedicatedScenarios::removeReplicateTransmute),
+        new Scenario(
+            "dedicated-loot-replace-and-remove", DedicatedScenarios::lootReplaceAndRemove));
+  }
+
+  /**
+   * The rigged book (Sharpness, Looting, Unbreaking) and the rigged Ancient Book, added to the
+   * Simple Dungeon and fishing tables before the mod's wrapper, come out as one Ancient Book per
+   * enchantment in replace mode, and as the Ancient Book alone in remove mode. A vanilla book in a
+   * chest that already holds it stays, and an opened chest keeps its loot when the mode changes.
+   */
+  private static String lootReplaceAndRemove(Harness h) throws Exception {
+    BlockPos dungeonChest = new BlockPos(1900, 4, 0);
+    BlockPos prefilledChest = new BlockPos(1902, 4, 0);
+    BlockPos removeChest = new BlockPos(1904, 4, 0);
+    h.teleport(1901.5, 4, 3.5, 180F, 0F);
+    setLootMode(h, "REPLACE");
+    List<String> opened;
+    List<String> prefilled;
+    try {
+      expectBooks(h, "the Simple Dungeon table", roll(h, LootRig.DUNGEON), 2, 1, 1);
+      expectBooks(h, "the fishing table", roll(h, LootRig.FISHING), 2, 1, 1);
+      opened = chest(h, dungeonChest, LootRig.DUNGEON);
+      expectBooks(h, "the Simple Dungeon chest", opened, 2, 1, 1);
+      expectSame(h, "reopening the Simple Dungeon chest", opened, chest(h, dungeonChest, "reopen"));
+      prefilled = chest(h, prefilledChest, "prefilled");
+      expectHas(h, "the prefilled chest", prefilled, VANILLA_BOOK);
+    } finally {
+      setLootMode(h, "REPLACE");
+    }
+
+    setLootMode(h, "REMOVE");
+    try {
+      expectBooks(h, "the Simple Dungeon table in remove mode", roll(h, LootRig.DUNGEON), 1, 0, 0);
+      expectBooks(h, "the fishing table in remove mode", roll(h, LootRig.FISHING), 1, 0, 0);
+      expectSame(
+          h,
+          "reopening the Simple Dungeon chest in remove mode",
+          opened,
+          chest(h, dungeonChest, "reopen"));
+      expectSame(
+          h,
+          "reopening the prefilled chest in remove mode",
+          prefilled,
+          chest(h, prefilledChest, "reopen"));
+      expectBooks(
+          h,
+          "a new Simple Dungeon chest in remove mode",
+          chest(h, removeChest, LootRig.DUNGEON),
+          1,
+          0,
+          0);
+    } finally {
+      setLootMode(h, "REPLACE");
+    }
+    return "one Ancient Book per enchantment in replace mode, none in remove mode, in the chest and"
+        + " fishing tables, with containers and opened chests unchanged";
+  }
+
+  private static void setLootMode(Harness h, String mode) throws Exception {
+    reply(h, "ietestloot mode " + mode, LootCommand.MODE_REPLY);
+  }
+
+  private static List<String> roll(Harness h, String table) throws Exception {
+    return reply(h, "ietestloot table " + table + " " + LOOT_SEED, LootCommand.LOOT_REPLY);
+  }
+
+  /** Opens a new chest at the position with the table's loot, or the prefilled one. */
+  private static List<String> chest(Harness h, BlockPos pos, String source) throws Exception {
+    String command =
+        String.format(
+            Locale.ROOT, "ietestloot chest %d %d %d ", pos.getX(), pos.getY(), pos.getZ());
+    String tail =
+        "reopen".equals(source) || "prefilled".equals(source) ? source : source + " " + LOOT_SEED;
+    return reply(h, command + tail, LootCommand.CHEST_REPLY);
+  }
+
+  /** Clears the chat, runs the command, and returns the tokens of the reply that has the prefix. */
+  private static List<String> reply(Harness h, String command, String prefix) throws Exception {
+    clearChat(h);
+    h.runServerCommand(command);
+    h.awaitUntil(
+        "the server to reply to " + command,
+        false,
+        () -> ChatRecorder.texts().stream().anyMatch(t -> t.startsWith(prefix)),
+        200);
+    String line =
+        h.onClient(
+            () ->
+                ChatRecorder.texts().stream().filter(t -> t.startsWith(prefix)).findFirst().get());
+    String body = line.substring(prefix.length());
+    List<String> tokens = new ArrayList<>();
+    if (!"none".equals(body)) {
+      tokens.addAll(Arrays.asList(body.split(" ")));
+    }
+    return tokens;
+  }
+
+  /** Each enchantment appears in exactly the given number of Ancient Books, and no vanilla book. */
+  private static void expectBooks(
+      Harness h, String what, List<String> tokens, int sharpness, int looting, int unbreaking) {
+    expectCount(h, what, tokens, ANCIENT_SHARPNESS, sharpness);
+    expectCount(h, what, tokens, ANCIENT_LOOTING, looting);
+    expectCount(h, what, tokens, ANCIENT_UNBREAKING, unbreaking);
+    for (String token : tokens) {
+      h.check(!token.startsWith(VANILLA_ID), what + " still has a vanilla book: " + tokens);
+    }
+  }
+
+  private static void expectCount(
+      Harness h, String what, List<String> tokens, String token, int expected) {
+    int count = Collections.frequency(tokens, token);
+    h.check(
+        count == expected,
+        what + " gave " + count + " of " + token + ", not " + expected + ": " + tokens);
+  }
+
+  private static void expectHas(Harness h, String what, List<String> tokens, String token) {
+    h.check(tokens.contains(token), what + " lost " + token + ": " + tokens);
+  }
+
+  private static void expectSame(Harness h, String what, List<String> before, List<String> after) {
+    h.check(before.equals(after), what + " changed from " + before + " to " + after);
   }
 
   /** The server's sharpness override reaches the client, and locked titles are not obfuscated. */

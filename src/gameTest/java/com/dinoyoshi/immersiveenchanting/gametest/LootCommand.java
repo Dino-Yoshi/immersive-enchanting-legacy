@@ -1,0 +1,180 @@
+package com.dinoyoshi.immersiveenchanting.gametest;
+
+import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
+import com.dinoyoshi.immersiveenchanting.item.ModItems;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import net.minecraft.command.CommandBase;
+import net.minecraft.command.CommandException;
+import net.minecraft.command.ICommandSender;
+import net.minecraft.command.WrongUsageException;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Enchantments;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.storage.loot.LootContext;
+import net.minecraft.world.storage.loot.LootTable;
+
+/**
+ * Development-only server command. It rolls a loot table with the world's own loot table manager,
+ * or opens a chest, and replies with the stacks it produced. Each stack is one token: its item id,
+ * then an equals sign and its enchantments joined by plus signs. Subcommands:
+ *
+ * <pre>
+ * /ietestloot table &lt;table&gt; &lt;seed&gt;
+ * /ietestloot mode &lt;REPLACE|REMOVE&gt;
+ * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;table&gt; &lt;seed&gt;   a new chest rolled from a table
+ * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; prefilled        a new chest holding books
+ * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; reopen           the chest there, opened again
+ * </pre>
+ */
+final class LootCommand extends CommandBase {
+
+  static final String LOOT_REPLY = "ietest loot: ";
+  static final String MODE_REPLY = "ietest loot mode: ";
+  static final String CHEST_REPLY = "ietest chest: ";
+
+  private static final String NAME = "ietestloot";
+  private static final int CHEST_SLOTS = 27;
+
+  @Override
+  public String getName() {
+    return NAME;
+  }
+
+  @Override
+  public String getUsage(ICommandSender sender) {
+    return "/ietestloot table <table> <seed> | mode <REPLACE|REMOVE> | chest <x> <y> <z> <table> <seed>"
+        + " | chest <x> <y> <z> prefilled|reopen";
+  }
+
+  @Override
+  public int getRequiredPermissionLevel() {
+    return 2;
+  }
+
+  @Override
+  public void execute(MinecraftServer server, ICommandSender sender, String[] args)
+      throws CommandException {
+    if (args.length == 3 && "table".equals(args[0])) {
+      WorldServer world = server.getWorld(0);
+      LootTable table =
+          world.getLootTableManager().getLootTableFromLocation(new ResourceLocation(args[1]));
+      List<ItemStack> loot =
+          table.generateLootForPools(
+              new Random(parseLong(args[2])), new LootContext.Builder(world).build());
+      reply(sender, LOOT_REPLY + describe(loot));
+    } else if (args.length == 2 && "mode".equals(args[0])) {
+      ServerConfig.loot.enchantedBookLootMode = parseMode(args[1]);
+      reply(sender, MODE_REPLY + ServerConfig.loot.enchantedBookLootMode);
+    } else if (args.length >= 5 && "chest".equals(args[0])) {
+      chest(server, sender, args);
+    } else {
+      throw new WrongUsageException(getUsage(sender));
+    }
+  }
+
+  private static ServerConfig.EnchantedBookLootMode parseMode(String name)
+      throws WrongUsageException {
+    for (ServerConfig.EnchantedBookLootMode mode : ServerConfig.EnchantedBookLootMode.values()) {
+      if (mode.name().equals(name)) {
+        return mode;
+      }
+    }
+    throw new WrongUsageException("/ietestloot mode <REPLACE|REMOVE>");
+  }
+
+  private static void chest(MinecraftServer server, ICommandSender sender, String[] args)
+      throws CommandException {
+    BlockPos pos = parseBlockPos(sender, args, 1, false);
+    String source = args[4];
+    WorldServer world = server.getWorld(0);
+    if (!"reopen".equals(source)) {
+      world.setBlockState(pos, Blocks.CHEST.getDefaultState());
+    }
+    TileEntity tile = world.getTileEntity(pos);
+    if (!(tile instanceof TileEntityChest)) {
+      throw new CommandException("no chest at " + pos);
+    }
+    TileEntityChest chest = (TileEntityChest) tile;
+    if ("prefilled".equals(source)) {
+      chest.setInventorySlotContents(0, vanillaBook());
+      chest.setInventorySlotContents(1, ancientBook(Enchantments.SHARPNESS));
+    } else if (!"reopen".equals(source)) {
+      if (args.length != 6) {
+        throw new WrongUsageException("/ietestloot chest <x> <y> <z> <table> <seed>");
+      }
+      chest.setLootTable(new ResourceLocation(source), parseLong(args[5]));
+    }
+
+    EntityPlayerMP player = getCommandSenderAsPlayer(sender);
+    player.displayGUIChest(chest);
+    List<ItemStack> contents = new ArrayList<>();
+    for (int slot = 0; slot < CHEST_SLOTS; slot++) {
+      contents.add(chest.getStackInSlot(slot));
+    }
+    player.closeScreen();
+    reply(sender, CHEST_REPLY + describe(contents));
+  }
+
+  private static ItemStack vanillaBook() {
+    Map<Enchantment, Integer> enchantments = new LinkedHashMap<>();
+    enchantments.put(Enchantments.SHARPNESS, 2);
+    enchantments.put(Enchantments.LOOTING, 1);
+    ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+    EnchantmentUtil.setEnchantments(book, enchantments);
+    return book;
+  }
+
+  private static ItemStack ancientBook(Enchantment enchantment) {
+    ItemStack book = new ItemStack(ModItems.ANCIENT_BOOK);
+    EnchantmentUtil.setStoredEnchantment(book, enchantment);
+    return book;
+  }
+
+  private static String describe(List<ItemStack> stacks) {
+    List<String> tokens = new ArrayList<>();
+    for (ItemStack stack : stacks) {
+      if (stack.isEmpty()) {
+        continue;
+      }
+      for (int i = 0; i < stack.getCount(); i++) {
+        tokens.add(token(stack));
+      }
+    }
+    return tokens.isEmpty() ? "none" : String.join(" ", tokens);
+  }
+
+  private static String token(ItemStack stack) {
+    String id = stack.getItem().getRegistryName().toString();
+    List<String> enchantments = new ArrayList<>();
+    if (stack.getItem() == ModItems.ANCIENT_BOOK) {
+      Enchantment stored = EnchantmentUtil.getStoredEnchantment(stack);
+      if (stored != null) {
+        enchantments.add(stored.getRegistryName().toString());
+      }
+    } else {
+      for (Enchantment enchantment : EnchantmentUtil.getEnchantments(stack).keySet()) {
+        enchantments.add(enchantment.getRegistryName().toString());
+      }
+    }
+    return enchantments.isEmpty() ? id : id + "=" + String.join("+", enchantments);
+  }
+
+  private static void reply(ICommandSender sender, String text) {
+    sender.sendMessage(new TextComponentString(text));
+  }
+}

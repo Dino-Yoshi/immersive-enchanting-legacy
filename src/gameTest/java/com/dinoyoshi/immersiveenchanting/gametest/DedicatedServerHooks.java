@@ -14,7 +14,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.management.UserListOpsEntry;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 
 /**
@@ -29,9 +31,15 @@ import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 public final class DedicatedServerHooks {
 
   @Mod.EventHandler
+  public void preInit(FMLPreInitializationEvent event) {
+    MinecraftForge.EVENT_BUS.register(new LootRig());
+  }
+
+  @Mod.EventHandler
   public void serverStarting(FMLServerStartingEvent event) {
     event.registerServerCommand(new TablePutCommand());
     event.registerServerCommand(new OpToggleCommand());
+    event.registerServerCommand(new LootCommand());
   }
 
   /**
