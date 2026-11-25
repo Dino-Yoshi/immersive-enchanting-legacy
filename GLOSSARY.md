@@ -64,3 +64,44 @@ The loot injection layer with a chance (0.25) to add Ancient Books from one stru
 
 **Replace mode**:
 The default `enchantedBookLootMode`. Each vanilla enchanted book in loot becomes one Ancient Book per enchantment, dropping the level. The other mode, remove, deletes the book.
+
+**Ancient Library**:
+A generated building in the desert, the jungle or the End, packed with Chiseled Bookshelves that hold books and Ancient Books. Each variant is 19 by 26 by 21 blocks, rotates at random and has three spawners.
+_Avoid_: structure (too general), temple
+
+**Template**:
+The converted block layout of one Ancient Library variant, in vanilla 1.12.2 template format. Converted once from upstream's file and committed.
+_Avoid_: schematic, blueprint
+
+**Theme palette**:
+The blocks a library variant uses in place of upstream's blocks that 1.12.2 lacks, chosen to suit the biome (for example obsidian for sculk in the End), not the nearest look-alike.
+_Avoid_: texture pack, skin
+
+**Grid cell**:
+One square of a library type's placement grid (50 chunks wide). A cell yields at most one library.
+_Avoid_: region, sector
+
+**Candidate**:
+One of the up to 8 seeded spots tried in a grid cell, in a fixed order. The first valid one becomes the library's site.
+_Avoid_: attempt, roll
+
+**Library site**:
+The chosen spot of a library: its centre, its rotation and its type. Valid means the centre biome is allowed, the surface is not liquid and no vanilla structure overlaps the footprint.
+_Avoid_: spawn point
+
+**Footprint**:
+The area a library covers on the ground, rotated with it.
+
+**Library record**:
+The saved entry for one library in a dimension: type, position, rotation and state. It is what makes a library stay where it was first chosen.
+_Avoid_: structure data, map data
+
+**Pending / Built**:
+The two states of a library record. Pending means the site is chosen but the ground under the footprint and the chunks around it are not all generated yet. Built means the library has been pasted.
+
+**Beard**:
+The terrain filled under and around a library so it blends in: ground under the footprint (at most 16 deep) and a 4-block tapered skirt. An approximation of upstream's `beard_thin`.
+_Avoid_: foundation, skirt (for the whole thing)
+
+**Shelf fill**:
+The roll that stocks every Chiseled Bookshelf in a library when it is built. Each slot picks one of four entries evenly, then rolls that entry's chance, giving 1% Ancient Book and 10% book per slot.
