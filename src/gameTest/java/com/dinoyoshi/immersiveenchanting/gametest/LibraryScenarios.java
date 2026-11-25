@@ -29,6 +29,17 @@ final class LibraryScenarios {
   private static final int CHUNK_WAIT = 300;
   private static final int BUILD_TICKS = 20;
 
+  /** Site of the pending record that survives the restart, a far chunk nothing else touches. */
+  private static final int RESTART_X = 16 * 1600;
+
+  private static final int RESTART_Z = 16 * 1600;
+  private static final int RESTART_DEGREES = 90;
+
+  /** Site of the desert library the list scenario builds before the restart (rotation 0). */
+  private static final int LISTED_X = 35999;
+
+  private static final int LISTED_Z = 35998;
+
   private LibraryScenarios() {}
 
   static List<Scenario> all() {
@@ -49,6 +60,12 @@ final class LibraryScenarios {
         new Scenario("dedicated-library-no-duplicate", LibraryScenarios::noDuplicate),
         new Scenario("dedicated-library-survives-restart", LibraryScenarios::survivesRestart),
         new Scenario("dedicated-library-list-needs-op", LibraryScenarios::listNeedsOp));
+  }
+
+  /** The scenarios that run after the server restarts, in the second phase only. */
+  static List<Scenario> afterRestart() {
+    return Arrays.asList(
+        new Scenario("dedicated-library-after-restart", LibraryScenarios::afterRestart));
   }
 
   /**
@@ -130,44 +147,80 @@ final class LibraryScenarios {
   }
 
   /**
-   * A pending record is saved to the overworld's data file and reads back from it with the same
-   * type, origin, rotation and PENDING state, then builds once the player comes near. The server is
-   * not restarted: this checks what a restart would load, and the build after it, in one process.
+   * Phase one of the restart check. A pending record in never-loaded chunks is saved to the
+   * overworld's data file and reads back from it as pending. The server then restarts, and {@link
+   * #afterRestart()} checks that the record survives and builds.
    */
   private static String survivesRestart(Harness h) throws Exception {
-    int originX = 16 * 1600;
-    int originZ = 16 * 1600;
-    Rotation rotation = rotation(90);
-    int sizeX = LibrarySite.sizeX(rotation);
-    int sizeZ = LibrarySite.sizeZ(rotation);
+    Rotation rotation = rotation(RESTART_DEGREES);
     try {
       h.teleport(0.5, FLOOR_Y, 0.5, 0F, 0F);
-      clear(h, originX, FLOOR_Y, originZ, sizeX, HEIGHT + 3, sizeZ);
-      query(h, "pending " + originX + " " + FLOOR_Y + " " + originZ + " desert 90");
-      Record saved = find(query(h, "disk"), LibraryType.DESERT, originX, originZ);
+      query(
+          h,
+          "pending " + RESTART_X + " " + FLOOR_Y + " " + RESTART_Z + " desert " + RESTART_DEGREES);
+      Record saved = find(query(h, "disk"), LibraryType.DESERT, RESTART_X, RESTART_Z);
       h.check(
-          saved != null && !saved.built && saved.degrees == 90 && saved.y == FLOOR_Y,
-          "the pending record was not saved as pending at rotation 90: " + saved);
+          saved != null && !saved.built && saved.degrees == RESTART_DEGREES && saved.y == FLOOR_Y,
+          "the pending record was not saved as pending at rotation "
+              + RESTART_DEGREES
+              + ": "
+              + saved);
       h.awaitTicks(100);
-      Record stillPending = find(query(h, "records"), LibraryType.DESERT, originX, originZ);
+      Record stillPending = find(query(h, "records"), LibraryType.DESERT, RESTART_X, RESTART_Z);
       h.check(
           stillPending != null && !stillPending.built,
           "the pending record built while the player was away: " + stillPending);
-
-      h.teleport(originX + sizeX / 2 + 0.5, FLOOR_Y, originZ + sizeZ / 2 + 0.5, 0F, 0F);
-      Record built = awaitBuilt(h, LibraryType.DESERT, originX, originZ);
-      String where = where(LibraryType.DESERT, 90, originX, originZ, sizeX, sizeZ);
-      h.check(built.degrees == 90 && built.y == FLOOR_Y, where + ": built as " + built);
-      Record savedBuilt = find(query(h, "disk"), LibraryType.DESERT, originX, originZ);
-      h.check(
-          savedBuilt != null && savedBuilt.built && savedBuilt.degrees == 90,
-          where + ": the saved record is not built: " + savedBuilt);
-      String census = query(h, census(originX, FLOOR_Y, originZ, sizeX, HEIGHT, sizeZ));
-      h.check(field(census, "shelves") == 85, where + ": " + census);
     } finally {
-      clear(h, originX, FLOOR_Y, originZ, sizeX, HEIGHT + 3, sizeZ);
+      h.teleport(0.5, FLOOR_Y, 0.5, 0F, 0F);
     }
-    return "pending record saved, reloaded as pending, then built once the player came near";
+    return "pending record saved to the data file, still pending before the restart";
+  }
+
+  /**
+   * Phase two, after the server restarted on the same world. The pending record is still there with
+   * the same type, origin, rotation and state, and it builds once the player comes near. A library
+   * built before the restart stays built and is not pasted again.
+   */
+  private static String afterRestart(Harness h) throws Exception {
+    Rotation rotation = rotation(RESTART_DEGREES);
+    int sizeX = LibrarySite.sizeX(rotation);
+    int sizeZ = LibrarySite.sizeZ(rotation);
+    String where = where(LibraryType.DESERT, RESTART_DEGREES, RESTART_X, RESTART_Z, sizeX, sizeZ);
+    try {
+      Record pending = find(query(h, "records"), LibraryType.DESERT, RESTART_X, RESTART_Z);
+      h.check(
+          pending != null
+              && !pending.built
+              && pending.degrees == RESTART_DEGREES
+              && pending.y == FLOOR_Y,
+          where + ": after the restart the record is not the pending one: " + pending);
+
+      Record listed = find(query(h, "records"), LibraryType.DESERT, LISTED_X, LISTED_Z);
+      h.check(
+          listed != null && listed.built,
+          "the library built before the restart is not listed as built: " + listed);
+      // Stand at the cleared site long enough for the build check to run several times, so a
+      // record that came back pending would be pasted again here.
+      h.teleport(
+          LISTED_X + FOOTPRINT_X / 2 + 0.5, FLOOR_Y, LISTED_Z + FOOTPRINT_Z / 2 + 0.5, 0F, 0F);
+      h.awaitTicks(100);
+      String listedCensus =
+          query(h, census(LISTED_X, FLOOR_Y, LISTED_Z, FOOTPRINT_X, HEIGHT, FOOTPRINT_Z));
+      h.check(
+          field(listedCensus, "shelves") == 0,
+          "the built library was pasted again after the restart: " + listedCensus);
+
+      h.teleport(RESTART_X + sizeX / 2 + 0.5, FLOOR_Y, RESTART_Z + sizeZ / 2 + 0.5, 0F, 0F);
+      Record built = awaitBuilt(h, LibraryType.DESERT, RESTART_X, RESTART_Z);
+      h.check(
+          built.degrees == RESTART_DEGREES && built.y == FLOOR_Y, where + ": built as " + built);
+      String census = query(h, census(RESTART_X, FLOOR_Y, RESTART_Z, sizeX, HEIGHT, sizeZ));
+      h.check(
+          field(census, "shelves") == 85 && field(census, "spawners") == 3, where + ": " + census);
+    } finally {
+      clear(h, RESTART_X, FLOOR_Y, RESTART_Z, sizeX, HEIGHT + 3, sizeZ);
+    }
+    return "pending record survived the restart and built; the earlier library was not pasted again";
   }
 
   /** The list command is op-only: a sender without op is refused and gets no list. */
@@ -468,6 +521,14 @@ final class LibraryScenarios {
   /** Clears the footprint of a built record, in its rotation. */
   private static void clearSite(Harness h, Record record) throws Exception {
     Rotation rotation = rotation(record.degrees);
+    // fill fails in unloaded chunks, so stand at the site first.
+    h.teleport(
+        record.x + LibrarySite.sizeX(rotation) / 2 + 0.5,
+        FLOOR_Y,
+        record.z + LibrarySite.sizeZ(rotation) / 2 + 0.5,
+        0F,
+        0F);
+    h.awaitTicks(40);
     clear(
         h,
         record.x,
