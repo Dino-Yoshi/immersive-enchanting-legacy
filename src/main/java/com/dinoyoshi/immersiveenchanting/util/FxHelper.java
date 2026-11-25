@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.util;
 
+import com.dinoyoshi.immersiveenchanting.api.node.internal.ModFilterNodeData;
 import com.dinoyoshi.immersiveenchanting.config.ClientConfig;
 import com.dinoyoshi.immersiveenchanting.datapack.node_sounds.NodeSound;
 import com.dinoyoshi.immersiveenchanting.datapack.node_sounds.NodeSoundMap;
@@ -7,6 +8,7 @@ import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeState;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeTier;
 import com.dinoyoshi.immersiveenchanting.sound.ModSounds;
+import java.util.Random;
 import net.minecraft.init.SoundEvents;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.ResourceLocation;
@@ -20,6 +22,7 @@ import net.minecraft.world.WorldServer;
 public final class FxHelper {
 
   private static NodeSoundMap nodeSounds;
+  private static final Random HOVER_RANDOM = new Random();
   private static float lastRemoveSoundStep;
 
   private FxHelper() {}
@@ -39,12 +42,25 @@ public final class FxHelper {
   }
 
   /**
-   * The node's own sound, the generic one for locked or alerting nodes, and the elite resonance.
+   * A mod filter's dispenser click at a random pitch. Otherwise the node's own sound, or the
+   * generic one for locked or alerting nodes. An elite node adds the resonance either way.
    */
   public static void playNodeHover(Node node) {
     if (!ClientConfig.playNodeHoverSounds) {
       return;
     }
+    if (node.data().type().equals(ModFilterNodeData.TYPE)) {
+      playUi(SoundEvents.BLOCK_DISPENSER_DISPENSE, 0.5F, HOVER_RANDOM.nextFloat() * 2F);
+    } else {
+      playEnchantmentNodeHover(node);
+    }
+
+    if (node.getTier() == NodeTier.ELITE) {
+      playUi(ModSounds.BLOCK_AMETHYST_BLOCK_RESONATE, 1F, 2F);
+    }
+  }
+
+  private static void playEnchantmentNodeHover(Node node) {
     if (node.isState(NodeState.LOCKED) || node.isState(NodeState.ALERT)) {
       playGenericNodeHover();
       return;
@@ -56,10 +72,6 @@ public final class FxHelper {
       playUi(event, sound.volume(), sound.hoverPitch(node.getPosition()));
     } else {
       playGenericNodeHover();
-    }
-
-    if (node.getTier() == NodeTier.ELITE) {
-      playUi(ModSounds.BLOCK_AMETHYST_BLOCK_RESONATE, 1F, 2F);
     }
   }
 
