@@ -10,7 +10,7 @@ scripts/playthrough.sh verify
 
 It runs the unit tests, the game tests and the dedicated-server tests on a headless display (nothing opens on your screen, about 6 minutes) and prints one line per checklist step: `PASS`, `FAIL` or `MISSING`, with the scenario behind each. Run this full pass before merging into `feature/mvp` and before a release.
 
-`scripts/playthrough.sh verify --quick` is the shorter pass, about 3 minutes. It leaves out the scenarios that buy every level of every enchantment (steps 37 to 44), and those steps show as `SKIP` instead of failing. The enchantment table check (step 36) and the other steps still run. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 67 is in it except the by-hand looks below.
+`scripts/playthrough.sh verify --quick` is the shorter pass, about 3 minutes. It leaves out the scenarios that buy every level of every enchantment (steps 37 to 44), and those steps show as `SKIP` instead of failing. The enchantment table check (step 36) and the other steps still run. `scripts/playthrough.sh verify --no-run` prints the table from the last run. The step-to-scenario table is `scripts/playthrough-steps.tsv`. Every step from 2 to 72 is in it except the by-hand looks below.
 
 A step is a fail when any scenario behind it fails, so a red line names the exact scenario to look at.
 
@@ -35,6 +35,8 @@ For the libraries, the upstream reference photos are in `../ie-reference-runner/
 11. **Music discs (steps 63 to 65).** Get both discs from the mod's creative tab, at its end, with Arcane Memories first. The refill chest at `1 4 3` also holds both discs and a jukebox, so you can skip the search. The game test checks the tab, the names, the rarity and the tooltips (step 63), so by hand you only hear the songs and look at how the discs and the "Now playing: Alfie - …" line show. Place the jukebox, put in each disc, and do that.
 
 Anything that looks wrong goes in an issue with its step number.
+
+12. **Mod filters (steps 69 to 71), at `6 4 8`.** The playthrough server loads So Many Enchantments with no cost files, as a real pack would, so its enchantments show as error nodes and joining shows the missing cost files warning. Put a diamond sword in the table and hold Tab: the tree turns into Minecraft, "Rin's So Many Enchantments?" and All. Hover each and click So Many Enchantments, then let go of Tab: only its enchantments should be left. Hold Tab again and click All to bring every enchantment back. Look at how the switch, the icons, the tooltips and the clicks feel.
 
 ## Setting up the by-hand playthrough
 
@@ -158,4 +160,14 @@ The game tests check the tab, the names, the tooltips, the sounds, the comparato
 - [ ] 66. A disc stocked on a library shelf shows its slot as full, and a click on that slot takes it out into the hand. Checked by the game test.
 - [ ] 67. A disc can't be put into a shelf: a click on an empty slot leaves the disc in the hand. Breaking a shelf that holds a disc drops it. Checked by the game test.
 
-By hand, only the feel is left: do the hover sounds suit their enchantments, are the costs sensible to gather, and do the disc songs and the "Now playing" line feel right.
+### Mod filters
+
+The test runs load So Many Enchantments 1.0.9 as a second enchantment mod. The game tests drive Tab through the screen's Tab reader, since a test cannot press a real key. How the view looks and feels is by hand, see item 12 above.
+
+- [ ] 68. So Many Enchantments loads beside the mod on the client and the dedicated server. Checked by the game and server tests; the playthrough server's start also stops if it does not load.
+- [ ] 69. Holding Tab with a sword in the table shows the filter nodes: Minecraft and "Rin's So Many Enchantments?" as basic nodes, then All as an elite node with the Creative Bookshelf icon. Minecraft shows the grass block and So Many Enchantments the Ancient Book. A dispenser click plays low on the way in and high on the way out, and letting go brings the tree back. A book lists every mod. Ancient Books, an empty slot and the book tab ignore Tab. Checked by the game tests.
+- [ ] 70. Clicking a mod's filter marks it obtained and narrows the tree to that mod's enchantments once Tab is let go, with disabled ones still hidden. All brings every enchantment back. The filter stays through a tool swap and is gone after closing the table. Checked by the game tests.
+- [ ] 71. A filter's tooltip reads "Click to show <mod> enchantments", or "Showing <mod> enchantments" in light purple for the active one. It cannot be locked, and hovering a filter plays a dispenser click at a random pitch. Checked by the game tests.
+- [ ] 72. A `mod_icons.json` in the config folder replaces the bundled icons, deleting it brings them back, and a dedicated server's file decides what joining players see. Checked by the game and server tests.
+
+By hand, only the feel is left: do the hover sounds suit their enchantments, are the costs sensible to gather, do the disc songs and the "Now playing" line feel right, and does the Tab view feel right.
