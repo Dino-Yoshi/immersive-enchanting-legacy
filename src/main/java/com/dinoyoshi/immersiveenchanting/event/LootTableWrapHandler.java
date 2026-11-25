@@ -21,7 +21,7 @@ public final class LootTableWrapHandler {
   public static void onLootTableLoad(LootTableLoadEvent event) {
     LootTable table = event.getTable();
     if (table != null && !(table instanceof LootTableWrapper)) {
-      event.setTable(new LootTableWrapper(table));
+      event.setTable(new LootTableWrapper(event.getName().toString(), table));
     }
   }
 }

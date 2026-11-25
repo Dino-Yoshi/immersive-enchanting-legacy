@@ -35,7 +35,8 @@ final class EnchantedBookLoot {
     return result;
   }
 
-  private static ItemStack ancientBook(Enchantment enchantment) {
+  /** An Ancient Book storing the one enchantment, as replace mode and the flat layer make them. */
+  static ItemStack ancientBook(Enchantment enchantment) {
     ItemStack book = new ItemStack(ModItems.ANCIENT_BOOK);
     EnchantmentUtil.setStoredEnchantment(book, enchantment);
     return book;
