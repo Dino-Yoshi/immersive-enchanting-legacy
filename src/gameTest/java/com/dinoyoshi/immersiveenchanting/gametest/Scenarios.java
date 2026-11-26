@@ -106,6 +106,9 @@ final class Scenarios {
     scenarios.addAll(UpgradeScenarios.all());
     scenarios.addAll(UpgradeOnlyScenarios.all());
     scenarios.addAll(UpgradeRemovalScenarios.all());
+    scenarios.addAll(UpgradeVariantScenarios.all());
+    scenarios.addAll(UpgradeDefaultScenarios.all());
+    scenarios.addAll(UpgradeBetaScenarios.all());
     scenarios.addAll(ModIconScenarios.all());
     scenarios.addAll(NodeApiScenarios.all());
     scenarios.addAll(TooltipApiScenarios.all());

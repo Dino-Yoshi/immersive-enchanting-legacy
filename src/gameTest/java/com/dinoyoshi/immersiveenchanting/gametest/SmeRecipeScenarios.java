@@ -1,5 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
+import com.dinoyoshi.immersiveenchanting.compat.sme.SmeCompat;
+import com.dinoyoshi.immersiveenchanting.upgrade.UpgradeList;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -36,7 +38,7 @@ final class SmeRecipeScenarios {
   private SmeRecipeScenarios() {}
 
   /** Edits one field of SME's upgrade config. */
-  private interface Change {
+  interface Change {
     void apply(Object upgrade) throws Exception;
   }
 
@@ -100,7 +102,7 @@ final class SmeRecipeScenarios {
    * Drops the looting chain and removes Advanced Sharpness from the sharpness chain, so SME bridges
    * Sharpness straight to Supreme Sharpness.
    */
-  private static void dropChainAndBridge(Object upgrade) throws Exception {
+  static void dropChainAndBridge(Object upgrade) throws Exception {
     List<String> chains = new ArrayList<>();
     for (String chain : (String[]) field(upgrade, "enchantUpgradeOrder")) {
       List<String> tiers =
@@ -116,8 +118,38 @@ final class SmeRecipeScenarios {
     upgrade.getClass().getField("enchantUpgradeOrder").set(upgrade, chains.toArray(new String[0]));
   }
 
-  private static Change set(String name, Object value) {
+  static Change set(String name, Object value) {
     return upgrade -> upgrade.getClass().getField(name).set(upgrade, value);
+  }
+
+  /**
+   * Runs the steps with the change applied to SME's upgrade config, and with the table's rules
+   * rebuilt from it. Afterwards the config and the table's rules go back as they were.
+   */
+  static void withVariant(Harness h, Change change, UpgradeScenarios.Steps body) throws Exception {
+    Map<Field, Object> saved =
+        h.onClient(
+            () -> {
+              Map<Field, Object> values = applyChange(change);
+              publishRules();
+              return values;
+            });
+    try {
+      body.run();
+    } finally {
+      h.onClient(
+          () -> {
+            restoreChange(saved);
+            publishRules();
+            return null;
+          });
+    }
+  }
+
+  /** Hands SME's live recipes to the table's rules, on the server and the client. */
+  private static void publishRules() {
+    SmeCompat.loadUpgrades();
+    UpgradeList.setClient(UpgradeList.server());
   }
 
   private static Object field(Object target, String name) throws Exception {
@@ -132,6 +164,16 @@ final class SmeRecipeScenarios {
     if (change == null) {
       return body.call();
     }
+    Map<Field, Object> saved = applyChange(change);
+    try {
+      return body.call();
+    } finally {
+      restoreChange(saved);
+    }
+  }
+
+  /** Applies the change and rebuilds the recipes, returning the saved values for restoring. */
+  private static Map<Field, Object> applyChange(Change change) throws Exception {
     Object upgrade = upgradeConfig();
     Map<Field, Object> saved = new LinkedHashMap<>();
     for (Field field : upgrade.getClass().getFields()) {
@@ -142,13 +184,19 @@ final class SmeRecipeScenarios {
     try {
       change.apply(upgrade);
       rebuildRecipes();
-      return body.call();
-    } finally {
-      for (Map.Entry<Field, Object> entry : saved.entrySet()) {
-        entry.getKey().set(upgrade, entry.getValue());
-      }
-      rebuildRecipes();
+    } catch (Exception e) {
+      restoreChange(saved);
+      throw e;
     }
+    return saved;
+  }
+
+  private static void restoreChange(Map<Field, Object> saved) throws Exception {
+    Object upgrade = upgradeConfig();
+    for (Map.Entry<Field, Object> entry : saved.entrySet()) {
+      entry.getKey().set(upgrade, entry.getValue());
+    }
+    rebuildRecipes();
   }
 
   private static Object upgradeConfig() throws Exception {
