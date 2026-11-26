@@ -8,6 +8,7 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.init.Enchantments;
 import net.minecraft.init.Items;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TextFormatting;
 
 /**
  * The upgrade block of the player's beta config, in launch D: the same Sharpness upgrade as stable.
@@ -292,6 +293,9 @@ final class UpgradeBetaScenarios {
           String text = UpgradeScenarios.hoverText(h, ADVANCED_SHARPNESS, 1);
           h.check(text.contains("Hold to remove"), "no removal hint: " + text);
           h.check(text.contains("No Sharpness V: clashes with Smite V."), "no clash line: " + text);
+          h.check(
+              text.contains(TextFormatting.RED + "No Sharpness V"),
+              "the clash line is not red: " + text);
           h.check(!text.contains("Leaves"), "a leaves line beside Smite V: " + text);
           EnchantingScenarios.closeScreen(h);
         });
