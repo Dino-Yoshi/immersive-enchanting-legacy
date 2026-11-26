@@ -28,6 +28,7 @@ final class DedicatedUpgradeScenarios {
   private static final String SHARPNESS = "minecraft:sharpness";
   private static final String FIRE_ASPECT = "minecraft:fire_aspect";
   private static final String UNBREAKING = "minecraft:unbreaking";
+  private static final String SMITE = "minecraft:smite";
   private static final String ADVANCED_SHARPNESS = "somanyenchantments:advancedsharpness";
   private static final String SUPREME_SHARPNESS = "somanyenchantments:supremesharpness";
   private static final String SUPREME_FIRE_ASPECT = "somanyenchantments:supremefireaspect";
@@ -58,7 +59,8 @@ final class DedicatedUpgradeScenarios {
         new Scenario(
             "dedicated-upgrade-buy-and-remove-falls-back",
             DedicatedUpgradeScenarios::buyAndRemoveFallsBack),
-        new Scenario("dedicated-upgrade-clash-refused", DedicatedUpgradeScenarios::clashRefused));
+        new Scenario("dedicated-upgrade-clash-refused", DedicatedUpgradeScenarios::clashRefused),
+        new Scenario("dedicated-upgrade-clash-removal", DedicatedUpgradeScenarios::clashRemoval));
   }
 
   /** The client's list is the server's configured list, not SME's defaults. */
@@ -186,6 +188,29 @@ final class DedicatedUpgradeScenarios {
     return "a raw packet for Advanced Sharpness I beside Supreme Sharpness I changes nothing";
   }
 
+  /**
+   * Removing Advanced Sharpness I beside Smite V sent raw leaves Smite V and no Sharpness, as the
+   * server's removal rule says.
+   */
+  private static String clashRemoval(Harness h) throws Exception {
+    BlockPos table = setUp(h, 2120, ADVANCED_SHARPNESS);
+    int advanced = enchantmentId(h, ADVANCED_SHARPNESS);
+    int smite = enchantmentId(h, SMITE);
+    giveEnchanted(
+        h,
+        "{ench:[{id:" + advanced + "s,lvl:1s},{id:" + smite + "s,lvl:5s}]}",
+        EnchantingScenarios.enchantmentOf(ADVANCED_SHARPNESS),
+        1);
+    openWithSword(h, table);
+    sendRemove(h, ADVANCED_SHARPNESS);
+    EnchantScenarios.awaitClientEnchant(
+        h, EnchantingScenarios.enchantmentOf(ADVANCED_SHARPNESS), 0);
+    h.check(clientLevel(h, Enchantments.SHARPNESS) == 0, "Sharpness came back beside Smite V");
+    h.check(clientLevel(h, Enchantments.SMITE) == 5, "Smite V was changed");
+    EnchantingScenarios.closeScreen(h);
+    return "a raw removal of Advanced Sharpness I beside Smite V leaves Smite V and no Sharpness";
+  }
+
   // Setup.
 
   /**
@@ -210,6 +235,11 @@ final class DedicatedUpgradeScenarios {
     EnchantScenarios.give(h, "minecraft:dye", Items.DYE, 4, DYE_COUNT);
     EnchantScenarios.give(h, "minecraft:emerald", Items.EMERALD, 0, EMERALD_COUNT);
     return table;
+  }
+
+  /** The numeric id the server writes into the item's NBT, read on the client. */
+  private static int enchantmentId(Harness h, String id) throws Exception {
+    return h.onClient(() -> Enchantment.getEnchantmentID(EnchantingScenarios.enchantmentOf(id)));
   }
 
   private static void giveFresh(Harness h) throws Exception {
