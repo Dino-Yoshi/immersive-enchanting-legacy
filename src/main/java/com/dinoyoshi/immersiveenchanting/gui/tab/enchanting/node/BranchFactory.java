@@ -30,9 +30,6 @@ import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.init.Items;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -233,7 +230,7 @@ public final class BranchFactory {
               EnchantmentNodeData.create(id, level)));
     }
     Optional<TierUpgrade> upgrade = UpgradeList.client().upgradeFor(id, equipped, maxLevel);
-    if (upgrade.isPresent()) {
+    if (upgrade.isPresent() && !EnchantmentUtil.wouldClash(stack, upgrade.get().toId(), id)) {
       addUpgradeNode(nodes, upgrade.get(), registry, available);
     }
     return BranchBuilder.of(canvas, id).nodes(nodes).build();
@@ -269,37 +266,18 @@ public final class BranchFactory {
             EnchantmentNodeData.create(toId, level)));
   }
 
-  /**
-   * Whether the item's tree offers every enchantment: a book, or a Creative Bookshelf, which
-   * upstream browses the same way.
-   */
-  static boolean takesEveryEnchantment(Item item) {
-    return item == Items.BOOK
-        || item == Items.ENCHANTED_BOOK
-        || item == ModItems.CREATIVE_BOOKSHELF;
-  }
-
   /** Every enchantment that applies to the stack and does not clash with its others. */
   private static List<Enchantment> applicableEnchantments(ItemStack stack) {
     List<Enchantment> result = new ArrayList<>();
-    if (takesEveryEnchantment(stack.getItem())) {
+    if (EnchantmentUtil.takesEveryEnchantment(stack.getItem())) {
       for (Enchantment enchantment : inRegistryOrder()) {
         result.add(enchantment);
       }
       return result;
     }
-    List<Enchantment> others = new ArrayList<>(EnchantmentHelper.getEnchantments(stack).keySet());
     for (Enchantment enchantment : inRegistryOrder()) {
-      if (!enchantment.canApply(stack)) {
-        continue;
-      }
-      boolean clashes = false;
-      for (Enchantment other : others) {
-        if (other != enchantment && !enchantment.isCompatibleWith(other)) {
-          clashes = true;
-        }
-      }
-      if (!clashes) {
+      String id = enchantment.getRegistryName().toString();
+      if (enchantment.canApply(stack) && !EnchantmentUtil.wouldClash(stack, id, null)) {
         result.add(enchantment);
       }
     }
