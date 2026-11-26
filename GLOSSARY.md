@@ -41,6 +41,19 @@ An enchantment with a cost file that is turned on.
 **Disabled enchantment**:
 A registered enchantment that is switched off in its cost file, or that has no cost file.
 
+**Tier upgrade**:
+With So Many Enchantments 1.0.8 or newer, the move from an enchantment at its max level to the next SME tier, which replaces it.
+_Avoid_: level upgrade, tier skip
+
+**Upgrade node**:
+The node a tier upgrade adds to its source enchantment's branch. It is drawn and priced as the resulting tier at the resulting level.
+
+**Upgrade-only tier**:
+A tier that an SME upgrade leads into. The table sells it only as an upgrade node, or on its own branch once the item already has it. Vanilla enchantments are never upgrade-only.
+
+**Upgrade list**:
+SME's live upgrade recipes as the server reads them, sent to each player at login. The table decides upgrades from this list, never from SME's config text.
+
 **Stub**:
 A placeholder cost file written by the generate command: every level costs 1 air and 0 XP (free), to be copied out and edited.
 
