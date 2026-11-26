@@ -51,7 +51,15 @@ final class UpgradeBetaScenarios {
         new Scenario(
             "clash-removal-control",
             Scenario.Launch.SME_BETA,
-            UpgradeBetaScenarios::clashRemovalControl));
+            UpgradeBetaScenarios::clashRemovalControl),
+        new Scenario(
+            "removal-hint-leaves",
+            Scenario.Launch.SME_BETA,
+            UpgradeBetaScenarios::removalHintLeaves),
+        new Scenario(
+            "removal-hint-none-above-one",
+            Scenario.Launch.SME_BETA,
+            UpgradeBetaScenarios::removalHintNoneAboveOne));
   }
 
   /**
@@ -226,6 +234,44 @@ final class UpgradeBetaScenarios {
           EnchantingScenarios.closeScreen(h);
         });
     return "removing Advanced Sharpness I alone leaves Sharpness V";
+  }
+
+  /** Advanced Sharpness I alone says that removing it leaves Sharpness V. */
+  private static String removalHintLeaves(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 3640, ADVANCED_SHARPNESS);
+    UpgradeScenarios.withCosts(
+        h,
+        UpgradeScenarios.enabled(ADVANCED_SHARPNESS, 5),
+        () -> {
+          UpgradeScenarios.giveSword(h, UpgradeScenarios.sword(ADVANCED_SHARPNESS, 1));
+          EnchantingScenarios.openTable(h, table);
+          RemovalScenarios.loadTable(h, Items.DIAMOND_SWORD);
+          EnchantScenarios.awaitNode(h, ADVANCED_SHARPNESS, 1);
+          String text = UpgradeScenarios.hoverText(h, ADVANCED_SHARPNESS, 1);
+          h.check(text.contains("Hold to remove"), "no removal hint: " + text);
+          h.check(text.contains("Leaves Sharpness V."), "no leaves line: " + text);
+          EnchantingScenarios.closeScreen(h);
+        });
+    return "Advanced Sharpness I alone says it leaves Sharpness V";
+  }
+
+  /** Advanced Sharpness II shows the removal hint and no leaves line. */
+  private static String removalHintNoneAboveOne(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 3660, ADVANCED_SHARPNESS);
+    UpgradeScenarios.withCosts(
+        h,
+        UpgradeScenarios.enabled(ADVANCED_SHARPNESS, 5),
+        () -> {
+          UpgradeScenarios.giveSword(h, UpgradeScenarios.sword(ADVANCED_SHARPNESS, 2));
+          EnchantingScenarios.openTable(h, table);
+          RemovalScenarios.loadTable(h, Items.DIAMOND_SWORD);
+          EnchantScenarios.awaitNode(h, ADVANCED_SHARPNESS, 2);
+          String text = UpgradeScenarios.hoverText(h, ADVANCED_SHARPNESS, 2);
+          h.check(text.contains("Hold to remove"), "no removal hint: " + text);
+          h.check(!text.contains("Leaves"), "a leaves line on level II: " + text);
+          EnchantingScenarios.closeScreen(h);
+        });
+    return "Advanced Sharpness II shows no leaves line";
   }
 
   /** A sword with two enchantments at their levels, in the order given. */
