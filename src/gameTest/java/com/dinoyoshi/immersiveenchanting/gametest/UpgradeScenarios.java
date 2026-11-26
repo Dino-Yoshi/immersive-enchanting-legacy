@@ -254,18 +254,18 @@ final class UpgradeScenarios {
   }
 
   /** The steps a scenario runs while its cost files are in place. */
-  private interface Steps {
+  interface Steps {
     void run() throws Exception;
   }
 
   // Observation and clicks.
 
-  private static Enchantment enchantmentOf(String id) {
+  static Enchantment enchantmentOf(String id) {
     return Enchantment.REGISTRY.getObject(new ResourceLocation(id));
   }
 
   /** The server's level of the enchantment on the tool in the table. */
-  private static int level(Harness h, Enchantment enchantment) throws Exception {
+  static int level(Harness h, Enchantment enchantment) throws Exception {
     return h.onServer(
         () ->
             EnchantmentUtil.getEnchantmentLevel(
@@ -304,7 +304,7 @@ final class UpgradeScenarios {
   /**
    * Sends the purchase straight to the server, as a click on a locked or unaffordable node does.
    */
-  private static void refusePurchase(Harness h, String enchantmentId, int level) throws Exception {
+  static void refusePurchase(Harness h, String enchantmentId, int level) throws Exception {
     h.onClient(
         () -> {
           ModPackets.sendToServer(new EnchantPacket(enchantmentId, level));
@@ -323,7 +323,7 @@ final class UpgradeScenarios {
   }
 
   /** A diamond sword with the one enchantment, as a map for {@link #giveSword}. */
-  private static Map<Enchantment, Integer> sword(String id, int level) {
+  static Map<Enchantment, Integer> sword(String id, int level) {
     Map<Enchantment, Integer> enchantments = new LinkedHashMap<>();
     enchantments.put(enchantmentOf(id), level);
     return enchantments;
@@ -333,8 +333,7 @@ final class UpgradeScenarios {
    * Gives the player a diamond sword and sets its enchantments on the server's copy, then waits for
    * the client to show them. Holding the stack would overwrite whatever the setup put in the hand.
    */
-  private static void giveSword(Harness h, Map<Enchantment, Integer> enchantments)
-      throws Exception {
+  static void giveSword(Harness h, Map<Enchantment, Integer> enchantments) throws Exception {
     EnchantScenarios.give(h, "minecraft:diamond_sword", Items.DIAMOND_SWORD, 0, 1);
     h.onServer(
         () -> {
@@ -364,14 +363,14 @@ final class UpgradeScenarios {
   // Cost files.
 
   /** Enabled cost files for the entries a scenario buys, one level each at the given count. */
-  private static Map<String, String> enabled(String id, int maxLevel) {
+  static Map<String, String> enabled(String id, int maxLevel) {
     Map<String, String> files = new LinkedHashMap<>();
     files.put(id, enabledCost(maxLevel));
     return files;
   }
 
   /** Enabled cost files for two entries at the same max level. */
-  private static Map<String, String> enabledBoth(String first, String second, int maxLevel) {
+  static Map<String, String> enabledBoth(String first, String second, int maxLevel) {
     Map<String, String> files = enabled(first, maxLevel);
     files.putAll(enabled(second, maxLevel));
     return files;
@@ -398,7 +397,7 @@ final class UpgradeScenarios {
    * Writes each cost file (a null text removes it), reloads the server's registry and copies it to
    * the client, runs the body, then puts every file back as it was and reloads again.
    */
-  private static void withCosts(Harness h, Map<String, String> files, Steps body) throws Exception {
+  static void withCosts(Harness h, Map<String, String> files, Steps body) throws Exception {
     Map<File, byte[]> saved = new LinkedHashMap<>();
     h.onServer(
         () -> {
