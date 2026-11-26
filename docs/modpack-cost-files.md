@@ -157,8 +157,8 @@ vanilla.
 
 Removing the last level of an upgraded tier leaves the previous tier at its
 max level, unless the previous tier would clash with an enchantment left on
-the item; then nothing comes back. Removing Advanced Sharpness I leaves
-Sharpness V.
+the item; then nothing comes back. The hold-to-remove tooltip says which
+happens. Removing Advanced Sharpness I leaves Sharpness V.
 
 An upgrade node is hidden while its resulting tier would clash with
 another enchantment on the item, apart from the one it replaces. Clashes
