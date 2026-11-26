@@ -18,8 +18,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class RemovalFallbackTest {
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"dregora-stable", "dregora-beta", "sme-default", "mode-0", "edited-order"})
+  @ValueSource(strings = {"player-stable", "player-beta", "sme-default", "mode-0", "edited-order"})
   void removingTheLastLevelFallsBackToItsKeptSource(String name) throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades(name));
     Map<String, TierUpgrade> keptBySource = keptBySource(name);
@@ -34,8 +33,7 @@ class RemovalFallbackTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"dregora-stable", "dregora-beta", "sme-default", "mode-0", "edited-order"})
+  @ValueSource(strings = {"player-stable", "player-beta", "sme-default", "mode-0", "edited-order"})
   void fallsBackToTheOnlySourceWhenOneRowLeadsIn(String name) throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades(name));
     Map<String, Set<String>> sourcesByTarget = sourcesByTarget(keptBySource(name));
@@ -50,8 +48,7 @@ class RemovalFallbackTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"dregora-stable", "dregora-beta", "sme-default", "mode-0", "edited-order"})
+  @ValueSource(strings = {"player-stable", "player-beta", "sme-default", "mode-0", "edited-order"})
   void removingAnyLevelAboveOneHasNoFallback(String name) throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades(name));
     for (TierUpgrade upgrade : keptBySource(name).values()) {
@@ -61,8 +58,7 @@ class RemovalFallbackTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"dregora-stable", "dregora-beta", "sme-default", "mode-0", "edited-order"})
+  @ValueSource(strings = {"player-stable", "player-beta", "sme-default", "mode-0", "edited-order"})
   void anEnchantmentNoKeptRowTargetsHasNoFallback(String name) throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades(name));
     Set<String> targets = sourcesByTarget(keptBySource(name)).keySet();
@@ -76,8 +72,7 @@ class RemovalFallbackTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"dregora-stable", "dregora-beta", "sme-default", "mode-0", "edited-order"})
+  @ValueSource(strings = {"player-stable", "player-beta", "sme-default", "mode-0", "edited-order"})
   void aVanillaTargetHasNoFallback(String name) throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades(name));
     for (SmeFixtures.Row row : SmeFixtures.rows(name)) {
@@ -90,7 +85,7 @@ class RemovalFallbackTest {
   @Test
   void upgradingOffHasNoFallback() throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades("upgrading-off"));
-    for (SmeFixtures.Row row : SmeFixtures.rows("dregora-stable")) {
+    for (SmeFixtures.Row row : SmeFixtures.rows("player-stable")) {
       assertFalse(rules.fallbackAfterRemoving(row.toId, 1).isPresent(), row.toId);
     }
   }

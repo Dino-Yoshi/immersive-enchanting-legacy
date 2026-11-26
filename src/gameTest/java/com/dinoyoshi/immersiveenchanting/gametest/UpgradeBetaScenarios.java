@@ -7,7 +7,7 @@ import net.minecraft.init.Items;
 import net.minecraft.util.math.BlockPos;
 
 /**
- * The upgrade block of Dregora's beta config, in launch D: the same Sharpness upgrade as stable.
+ * The upgrade block of the player's beta config, in launch D: the same Sharpness upgrade as stable.
  */
 final class UpgradeBetaScenarios {
 

@@ -12,8 +12,8 @@ final class Scenario {
 
   /**
    * The game launch a scenario runs in. Each scenario belongs to exactly one launch: NO_SME without
-   * So Many Enchantments, SME_STABLE with its Dregora stable config, SME_DEFAULT with its default
-   * config, SME_BETA with its Dregora beta config.
+   * So Many Enchantments, SME_STABLE with its player stable config, SME_DEFAULT with its default
+   * config, SME_BETA with its player beta config.
    */
   enum Launch {
     NO_SME,
