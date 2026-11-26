@@ -20,6 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.init.Enchantments;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
@@ -273,7 +274,7 @@ final class UpgradeScenarios {
   }
 
   /** Hovers the node as a mouse does, and returns its tooltip's lines joined by bars. */
-  private static String hoverText(Harness h, String branch, int position) throws Exception {
+  static String hoverText(Harness h, String branch, int position) throws Exception {
     return h.onClient(
         () -> {
           EnchantingTableScreen screen = EnchantScenarios.screen();
@@ -291,14 +292,25 @@ final class UpgradeScenarios {
   }
 
   /** The client's node at the position, the way a click finds it. */
-  private static Node node(String branch, int position) {
-    EnchantingTableScreen screen = EnchantScenarios.screen();
-    for (Node node : screen.enchantingTab().branchManager().getAllNodes()) {
+  static Node node(String branch, int position) {
+    if (!hasNode(branch, position)) {
+      throw new IllegalStateException("no " + branch + " node at level " + position);
+    }
+    return nodeOrNull(branch, position);
+  }
+
+  /** Whether the client's table has a node at the position. Runs on the client thread. */
+  static boolean hasNode(String branch, int position) {
+    return nodeOrNull(branch, position) != null;
+  }
+
+  private static Node nodeOrNull(String branch, int position) {
+    for (Node node : EnchantScenarios.screen().enchantingTab().branchManager().getAllNodes()) {
       if (node.branchId().equals(branch) && node.getPosition() == position - 1) {
         return node;
       }
     }
-    throw new IllegalStateException("no " + branch + " node at level " + position);
+    return null;
   }
 
   /**
@@ -334,26 +346,33 @@ final class UpgradeScenarios {
    * the client to show them. Holding the stack would overwrite whatever the setup put in the hand.
    */
   static void giveSword(Harness h, Map<Enchantment, Integer> enchantments) throws Exception {
-    EnchantScenarios.give(h, "minecraft:diamond_sword", Items.DIAMOND_SWORD, 0, 1);
+    giveItem(h, "minecraft:diamond_sword", Items.DIAMOND_SWORD, enchantments);
+  }
+
+  /** Gives the player a diamond item with the enchantments, as {@link #giveSword} does. */
+  static void giveItem(Harness h, String id, Item item, Map<Enchantment, Integer> enchantments)
+      throws Exception {
+    EnchantScenarios.give(h, id, item, 0, 1);
     h.onServer(
         () -> {
           for (ItemStack stack : h.serverPlayer().inventory.mainInventory) {
-            if (stack.getItem() == Items.DIAMOND_SWORD
-                && EnchantmentUtil.getEnchantments(stack).isEmpty()) {
+            if (stack.getItem() == item && EnchantmentUtil.getEnchantments(stack).isEmpty()) {
               EnchantmentUtil.setEnchantments(stack, enchantments);
               return null;
             }
           }
-          throw new IllegalStateException("no plain sword in the player's inventory");
+          throw new IllegalStateException("no plain " + id + " in the player's inventory");
         });
     h.awaitUntil(
-        "the enchanted sword to reach the client", false, () -> hasClientSword(enchantments), 200);
+        "the enchanted " + id + " to reach the client",
+        false,
+        () -> hasClientItem(item, enchantments),
+        200);
   }
 
-  private static boolean hasClientSword(Map<Enchantment, Integer> enchantments) {
+  private static boolean hasClientItem(Item item, Map<Enchantment, Integer> enchantments) {
     for (ItemStack stack : Minecraft.getMinecraft().player.inventory.mainInventory) {
-      if (stack.getItem() == Items.DIAMOND_SWORD
-          && EnchantmentUtil.getEnchantments(stack).equals(enchantments)) {
+      if (stack.getItem() == item && EnchantmentUtil.getEnchantments(stack).equals(enchantments)) {
         return true;
       }
     }

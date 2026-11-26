@@ -156,7 +156,7 @@ final class UpgradeOnlyScenarios {
     return "a raw packet for Advanced Sharpness I on a fresh sword is refused";
   }
 
-  private static boolean hasBranch(Harness h, String branch) throws Exception {
+  static boolean hasBranch(Harness h, String branch) throws Exception {
     return h.onClient(
         () -> {
           for (Node node :
