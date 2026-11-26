@@ -54,6 +54,7 @@ immersiveenchanting.tooltip.desc.xp_levels=Levels:
 immersiveenchanting.tooltip.title.replicate=Replicate
 immersiveenchanting.tooltip.desc.replicate=Make a copy of this Ancient Book.
 immersiveenchanting.tooltip.desc.equipped=Equipped.
+immersiveenchanting.tooltip.desc.replaces=Replaces %s.
 immersiveenchanting.tooltip.desc.unavailable_enchantment=Unknown
 immersiveenchanting.tooltip.desc.hold_to_remove_enchantment=Hold to remove
 immersiveenchanting.tooltip.desc.removing_enchantment=Removing...
