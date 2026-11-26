@@ -2,9 +2,11 @@ package com.dinoyoshi.immersiveenchanting.upgrade;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The tier upgrades the table offers. Plain data in and out, so the client's drawing and the
@@ -19,21 +21,38 @@ public final class UpgradeRules {
   private static final String VANILLA_PREFIX = "minecraft:";
 
   private final Map<String, TierUpgrade> bySource;
+  private final Set<String> upgradeOnly;
 
   public UpgradeRules(List<TierUpgrade> upgrades) {
     Map<String, TierUpgrade> map = new HashMap<>();
+    Set<String> targets = new HashSet<>();
     for (TierUpgrade upgrade : upgrades) {
-      if (isKept(upgrade) && !map.containsKey(upgrade.fromId())) {
-        map.put(upgrade.fromId(), upgrade);
+      if (isKept(upgrade)) {
+        targets.add(upgrade.toId());
+        map.putIfAbsent(upgrade.fromId(), upgrade);
       }
     }
     this.bySource = map;
+    this.upgradeOnly = targets;
   }
 
   private static boolean isKept(TierUpgrade upgrade) {
     return !upgrade.toId().startsWith(VANILLA_PREFIX)
         && !upgrade.fromId().equals(upgrade.toId())
         && upgrade.resultLevel() >= 1;
+  }
+
+  /** Whether a live upgrade leads into the enchantment, so it is only reached by upgrading. */
+  public boolean isUpgradeOnly(String enchantmentId) {
+    return upgradeOnly.contains(enchantmentId);
+  }
+
+  /**
+   * Whether the enchantment may be bought directly at the item's current level. An upgrade-only
+   * tier is not, until the item already has it.
+   */
+  public boolean allowsDirectPurchase(String enchantmentId, int equippedLevel) {
+    return equippedLevel > 0 || !isUpgradeOnly(enchantmentId);
   }
 
   /** The upgrade offered for an enchantment, present only when it is at its max level. */
