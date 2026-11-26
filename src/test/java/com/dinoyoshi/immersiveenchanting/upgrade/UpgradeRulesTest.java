@@ -97,6 +97,26 @@ class UpgradeRulesTest {
   }
 
   @Test
+  void listsEveryKeptRowIncludingASecondRowFromOneSource() {
+    TierUpgrade first = new TierUpgrade(SHARPNESS, ADVANCED_SHARPNESS, 1);
+    TierUpgrade second = new TierUpgrade(SHARPNESS, SUPREME_SHARPNESS, 1);
+    UpgradeRules rules =
+        new UpgradeRules(
+            Arrays.asList(
+                first,
+                second,
+                new TierUpgrade(SHARPNESS, SHARPNESS, 1),
+                new TierUpgrade("somanyenchantments:lesser", "minecraft:knockback", 1),
+                new TierUpgrade("somanyenchantments:zero", ADVANCED_SHARPNESS, 0)));
+    assertEquals(Arrays.asList(first, second), rules.upgrades());
+  }
+
+  @Test
+  void listsNothingWithNoRules() {
+    assertTrue(UpgradeRules.NONE.upgrades().isEmpty());
+  }
+
+  @Test
   void offersTheUpgradeOfAnEnchantmentAtItsMaxLevel() {
     UpgradeRules rules = sharpnessChain();
     assertEquals(

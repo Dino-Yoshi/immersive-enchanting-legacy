@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.upgrade;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -20,20 +21,29 @@ public final class UpgradeRules {
 
   private static final String VANILLA_PREFIX = "minecraft:";
 
+  private final List<TierUpgrade> kept;
   private final Map<String, TierUpgrade> bySource;
   private final Set<String> upgradeOnly;
 
   public UpgradeRules(List<TierUpgrade> upgrades) {
+    List<TierUpgrade> rows = new ArrayList<>();
     Map<String, TierUpgrade> map = new HashMap<>();
     Set<String> targets = new HashSet<>();
     for (TierUpgrade upgrade : upgrades) {
       if (isKept(upgrade)) {
+        rows.add(upgrade);
         targets.add(upgrade.toId());
         map.putIfAbsent(upgrade.fromId(), upgrade);
       }
     }
+    this.kept = Collections.unmodifiableList(rows);
     this.bySource = map;
     this.upgradeOnly = targets;
+  }
+
+  /** Every kept row, including a second row from a source that already has one. */
+  public List<TierUpgrade> upgrades() {
+    return kept;
   }
 
   private static boolean isKept(TierUpgrade upgrade) {

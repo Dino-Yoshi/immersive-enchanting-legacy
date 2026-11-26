@@ -1,7 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.compat.sme;
 
 import com.dinoyoshi.immersiveenchanting.upgrade.UpgradeList;
-import com.dinoyoshi.immersiveenchanting.upgrade.UpgradeRules;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraftforge.fml.common.Loader;
@@ -45,12 +44,10 @@ public final class SmeCompat {
     return true;
   }
 
-  /** Sets the server's and the client's upgrade rules from SME's live recipes, when active. */
+  /** Sets the server's upgrade rules from SME's live recipes, when active. */
   public static void loadUpgrades() {
     if (active()) {
-      UpgradeRules rules = SmeRecipeReader.read();
-      UpgradeList.setServer(rules);
-      UpgradeList.setClient(rules);
+      UpgradeList.setServer(SmeRecipeReader.read());
     }
   }
 }
