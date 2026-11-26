@@ -78,6 +78,9 @@ public final class EnchantPacket implements IMessage {
                   message.enchantmentId, EnchantmentUtil.getEnchantmentLevel(tool, enchantment))) {
         return;
       }
+      if (EnchantmentUtil.wouldClash(tool, message.enchantmentId, null)) {
+        return;
+      }
       if (!CostHelper.canEnchant(menu, message.enchantmentId, message.level, player)) {
         return;
       }
@@ -116,10 +119,13 @@ public final class EnchantPacket implements IMessage {
         EnchantPacket message,
         TierUpgrade upgrade,
         EntityPlayerMP player) {
+      ItemStack tool = menu.getToolSlot().getStack();
+      if (EnchantmentUtil.wouldClash(tool, message.enchantmentId, upgrade.fromId())) {
+        return;
+      }
       if (!CostHelper.canUpgrade(menu, message.enchantmentId, message.level, player)) {
         return;
       }
-      ItemStack tool = menu.getToolSlot().getStack();
       Map<Enchantment, Integer> enchantments = EnchantmentUtil.getEnchantments(tool);
       enchantments.remove(Enchantment.REGISTRY.getObject(new ResourceLocation(upgrade.fromId())));
       enchantments.put(

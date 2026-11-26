@@ -89,6 +89,7 @@ final class Scenarios {
     scenarios.addAll(TableScenarios.all());
     scenarios.addAll(EnchantingScenarios.all());
     scenarios.addAll(EnchantScenarios.all());
+    scenarios.addAll(ClashPurchaseScenarios.all());
     scenarios.addAll(NodeScenarios.all());
     scenarios.addAll(NodeSoundScenarios.all());
     scenarios.addAll(BookTabScenarios.all());

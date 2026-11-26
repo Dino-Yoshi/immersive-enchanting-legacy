@@ -158,13 +158,20 @@ vanilla.
 Removing the last level of an upgraded tier leaves the previous tier at its
 max level. Removing Advanced Sharpness I leaves Sharpness V.
 
+An upgrade node is hidden while its resulting tier would clash with
+another enchantment on the item, apart from the one it replaces. Clashes
+follow SME's "Incompatible Enchantment Groups". If a pack's groups put
+Advanced Smite and Advanced Sharpness together, a sword with Smite V and
+Advanced Sharpness V offers no Advanced Smite I. The node comes back once
+the clashing enchantment is removed.
+
 SME's live upgrade list decides which upgrades exist, not the config text.
-Dregora's tier order lists Fire Aspect, then Advanced Fire Aspect, then
-Supreme Fire Aspect. Advanced Fire Aspect is disabled there, so the table
-offers Fire Aspect II, then Supreme Fire Aspect I. Thorns stops at Burning
-Thorns. SME's tier order, enabled enchantments and Tier Upgrade Mode carry
-straight into the table. Upgrading is off when either "Enable Upgrading
-Mechanic" or "Allow Enchantment Tier Upgrades" is false.
+If a pack's tier order lists Fire Aspect, then Advanced Fire Aspect, then
+Supreme Fire Aspect, and the pack disables Advanced Fire Aspect, the table
+offers Fire Aspect II, then Supreme Fire Aspect I. SME's tier order,
+enabled enchantments and Tier Upgrade Mode carry straight into the table.
+Upgrading is off when either "Enable Upgrading Mechanic" or "Allow
+Enchantment Tier Upgrades" is false.
 
 Some of SME's upgrading settings do not apply at this table. These are its
 upgrade tokens, its XP formula, its bookshelf requirement, its fail and

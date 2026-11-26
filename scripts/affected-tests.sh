@@ -3,7 +3,7 @@
 # scripts/affected-tests.tsv. A path the table does not know prints the "run everything" commands.
 #
 # Usage: scripts/affected-tests.sh [--base <ref>] [--fail-fast] [--self-test] [path...]
-#   --base       the branch to diff against (default feature/sme-tier-upgrades)
+#   --base       the branch to diff against (default feature/upgrade-clashes)
 #   --fail-fast  add -PgameTestFailFast=true to the game commands, for merge checks
 #   path...      check these paths instead of the diff against the base
 #   --self-test  check the mapping for a few sample paths and exit
@@ -11,7 +11,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 table="$here/affected-tests.tsv"
-base=feature/sme-tier-upgrades
+base=feature/upgrade-clashes
 fail_fast=
 self_test=
 paths=()
@@ -86,10 +86,10 @@ if [ -n "$self_test" ]; then
     fi
   }
   check "" docs/modpack-cost-files.md
-  check "./gradlew runGameTestsSmeStable" src/gameTest/resources/sme-configs/dregora-stable/somanyenchantments.cfg
-  check "./gradlew runGameTestsSmeBeta" src/gameTest/resources/sme-configs/dregora-beta/somanyenchantments.cfg
+  check "./gradlew runGameTestsSmeStable" src/gameTest/resources/sme-configs/player-stable/somanyenchantments.cfg
+  check "./gradlew runGameTestsSmeBeta" src/gameTest/resources/sme-configs/player-beta/somanyenchantments.cfg
   check "./gradlew test runGameTestsSmeStable runGameTestsSmeDefault runGameTestsSmeBeta -PgameTestOnly=sme-fixture" \
-    src/test/resources/sme-fixtures/dregora-stable.tsv
+    src/test/resources/sme-fixtures/player-stable.tsv
   check "./gradlew runGameTestsSmeStable runGameTestsSmeDefault -PgameTestOnly=mod,filter" \
     src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/ModFilterScenarios.java
   check "./gradlew test runGameTestLaunches" \
