@@ -61,4 +61,21 @@ class BookshelfCheckerTest {
     assertTrue(ring.contains(new BlockPos(102, 4, -7)));
     assertEquals(16, ring.size());
   }
+
+  @Test
+  void creativeRingLeavesOutTheTopLayer() {
+    List<BlockPos> ring = BookshelfChecker.creativeRingAround(BlockPos.ORIGIN, 2, 3, 2);
+
+    assertEquals(48, ring.size());
+    assertTrue(ring.contains(new BlockPos(2, 2, 0)));
+    assertFalse(ring.contains(new BlockPos(2, 3, 0)));
+  }
+
+  @Test
+  void creativeRingWithTheSmallestHeightIsTheTableLayerOnly() {
+    List<BlockPos> ring = BookshelfChecker.creativeRingAround(BlockPos.ORIGIN, 2, 1, 2);
+
+    assertEquals(16, ring.size());
+    assertFalse(ring.contains(new BlockPos(2, 1, 0)));
+  }
 }

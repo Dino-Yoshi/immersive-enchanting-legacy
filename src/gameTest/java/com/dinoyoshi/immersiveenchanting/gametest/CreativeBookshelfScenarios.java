@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -90,20 +91,28 @@ final class CreativeBookshelfScenarios {
 
   /**
    * With Ancient Books required and none on the shelves, a table with a Creative Bookshelf in its
-   * ring offers every enabled enchantment, and a table with one just outside the ring offers none.
+   * ring offers every enchantment up to two blocks above the table, and a table with one just
+   * outside the ring offers none.
    */
   private static String unlocks(Harness h) throws Exception {
     h.check(
         h.onServer(() -> ServerConfig.areAncientBooksRequired()), "Ancient Books are not required");
-    List<String> enabled = h.onServer(() -> CostRegistry.server().enabledEnchantments());
-    h.check(!enabled.isEmpty(), "no enchantment is enabled");
+    List<String> all =
+        h.onServer(
+            () -> {
+              List<String> ids = new ArrayList<>();
+              for (Enchantment enchantment : Enchantment.REGISTRY) {
+                ids.add(enchantment.getRegistryName().toString());
+              }
+              return ids;
+            });
 
     BlockPos inside = new BlockPos(420, 4, 0);
     placeTableAndShelf(h, inside, inside.east(2));
     List<String> offered = offeredAt(h, inside);
     h.check(
-        new HashSet<>(offered).equals(new HashSet<>(enabled)),
-        "inside the ring the table offers " + offered + ", not all " + enabled.size());
+        new HashSet<>(offered).equals(new HashSet<>(all)),
+        "inside the ring the table offers " + offered.size() + ", not all " + all.size());
     EnchantingScenarios.closeScreen(h);
 
     BlockPos outside = new BlockPos(430, 4, 0);
@@ -111,9 +120,21 @@ final class CreativeBookshelfScenarios {
     List<String> beside = offeredAt(h, outside);
     h.check(beside.isEmpty(), "outside the ring the table offers " + beside);
     EnchantingScenarios.closeScreen(h);
+
+    BlockPos twoUp = new BlockPos(440, 4, 20);
+    placeTableAndShelf(h, twoUp, twoUp.east(2).up(2));
+    List<String> fromTwoUp = offeredAt(h, twoUp);
+    h.check(!fromTwoUp.isEmpty(), "a Creative Bookshelf two blocks up offers nothing");
+    EnchantingScenarios.closeScreen(h);
+
+    BlockPos threeUp = new BlockPos(450, 4, 20);
+    placeTableAndShelf(h, threeUp, threeUp.east(2).up(3));
+    List<String> fromThreeUp = offeredAt(h, threeUp);
+    h.check(fromThreeUp.isEmpty(), "a Creative Bookshelf three blocks up offers " + fromThreeUp);
+    EnchantingScenarios.closeScreen(h);
     return "a Creative Bookshelf in the ring offers all "
-        + enabled.size()
-        + " enabled enchantments, and one outside offers none";
+        + all.size()
+        + " enchantments up to two blocks above the table, and none outside or three up";
   }
 
   /**

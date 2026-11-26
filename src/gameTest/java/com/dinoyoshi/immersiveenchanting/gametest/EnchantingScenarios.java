@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
@@ -120,13 +121,19 @@ final class EnchantingScenarios {
     return "the client registry has sharpness, the knockback override and the fuel entry";
   }
 
-  /** With the requirement off, the table offers every enabled enchantment. */
+  /** With the requirement off, the table offers every enchantment in the game, as upstream does. */
   private static String requirementOff(Harness h) throws Exception {
     BlockPos table = new BlockPos(112, 4, 0);
     placeTable(h, table);
-    Set<String> enabled =
-        new HashSet<>(h.onClient(() -> CostRegistry.client().enabledEnchantments()));
-    h.check(!enabled.isEmpty(), "the client has no enabled enchantments");
+    Set<String> all =
+        h.onServer(
+            () -> {
+              Set<String> ids = new HashSet<>();
+              for (Enchantment enchantment : Enchantment.REGISTRY) {
+                ids.add(enchantment.getRegistryName().toString());
+              }
+              return ids;
+            });
 
     h.onServer(
         () -> {
@@ -136,9 +143,9 @@ final class EnchantingScenarios {
     try {
       openTable(h, table);
       h.awaitUntil(
-          "the table to offer every enabled enchantment",
+          "the table to offer every enchantment",
           false,
-          () -> new HashSet<>(availableOnClient()).equals(enabled),
+          () -> new HashSet<>(availableOnClient()).equals(all),
           200);
       closeScreen(h);
     } finally {
@@ -148,7 +155,7 @@ final class EnchantingScenarios {
             return null;
           });
     }
-    return "with the requirement off the table offers every enabled enchantment";
+    return "with the requirement off the table offers all " + all.size() + " enchantments";
   }
 
   // Setup and clicking.
@@ -170,8 +177,8 @@ final class EnchantingScenarios {
     Scenarios.awaitHeldCount(h, 0);
   }
 
-  static net.minecraft.enchantment.Enchantment enchantmentOf(String id) {
-    return net.minecraft.enchantment.Enchantment.REGISTRY.getObject(new ResourceLocation(id));
+  static Enchantment enchantmentOf(String id) {
+    return Enchantment.REGISTRY.getObject(new ResourceLocation(id));
   }
 
   /** Walks next to the table and right-clicks it, and waits for the mod's screen. */
