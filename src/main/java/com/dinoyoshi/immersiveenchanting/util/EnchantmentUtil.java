@@ -175,7 +175,7 @@ public final class EnchantmentUtil {
   }
 
   /** Whether two registered enchantments may share an item. Unregistered ids clash with nothing. */
-  private static boolean isCompatible(String a, String b) {
+  public static boolean isCompatible(String a, String b) {
     Enchantment first = Enchantment.REGISTRY.getObject(new ResourceLocation(a));
     Enchantment second = Enchantment.REGISTRY.getObject(new ResourceLocation(b));
     return first == null || second == null || first.isCompatibleWith(second);
