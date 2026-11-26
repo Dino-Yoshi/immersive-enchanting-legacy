@@ -57,6 +57,7 @@ immersiveenchanting.tooltip.desc.equipped=Equipped.
 immersiveenchanting.tooltip.desc.replaces=Replaces %s.
 immersiveenchanting.tooltip.desc.unavailable_enchantment=Unknown
 immersiveenchanting.tooltip.desc.hold_to_remove_enchantment=Hold to remove
+immersiveenchanting.tooltip.desc.leaves=Leaves %s.
 immersiveenchanting.tooltip.desc.removing_enchantment=Removing...
 immersiveenchanting.tooltip.desc.cost_load_error=enchantment_costs/%s.json is missing or invalid!
 immersiveenchanting.tooltip.desc.fuels_load_error=enchantment_costs/immersiveenchanting/enchanting_fuels.json is missing or invalid!
