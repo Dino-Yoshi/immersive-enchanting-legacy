@@ -26,7 +26,7 @@ public class ClashLine implements DescriptionLine {
 
   @Override
   public String getText() {
-    return TextFormatting.GRAY
+    return TextFormatting.RED
         + I18n.format("immersiveenchanting.tooltip.desc.clashes", lost, clashing);
   }
 }
