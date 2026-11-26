@@ -105,6 +105,7 @@ final class Scenarios {
     scenarios.addAll(SmeRecipeScenarios.all());
     scenarios.addAll(UpgradeScenarios.all());
     scenarios.addAll(UpgradeOnlyScenarios.all());
+    scenarios.addAll(UpgradeRemovalScenarios.all());
     scenarios.addAll(ModIconScenarios.all());
     scenarios.addAll(NodeApiScenarios.all());
     scenarios.addAll(TooltipApiScenarios.all());
