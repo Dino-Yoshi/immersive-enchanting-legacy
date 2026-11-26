@@ -157,7 +157,7 @@ final class UpgradeRemovalScenarios {
    * Holds the mouse on the node until the tool shows the enchantment at the level, the way a
    * survival player removes a level.
    */
-  private static void holdOn(
+  static void holdOn(
       Harness h, String branch, int position, Enchantment enchantment, int expectedLevel)
       throws Exception {
     int[] at = RemovalScenarios.hover(h, branch, position);

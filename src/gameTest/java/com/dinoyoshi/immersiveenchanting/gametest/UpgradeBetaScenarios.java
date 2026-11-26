@@ -43,7 +43,15 @@ final class UpgradeBetaScenarios {
         new Scenario(
             "clash-upgrade-control",
             Scenario.Launch.SME_BETA,
-            UpgradeBetaScenarios::smiteAloneStillUpgrades));
+            UpgradeBetaScenarios::smiteAloneStillUpgrades),
+        new Scenario(
+            "clash-removal-no-fallback",
+            Scenario.Launch.SME_BETA,
+            UpgradeBetaScenarios::clashRemovalNoFallback),
+        new Scenario(
+            "clash-removal-control",
+            Scenario.Launch.SME_BETA,
+            UpgradeBetaScenarios::clashRemovalControl));
   }
 
   /**
@@ -169,6 +177,55 @@ final class UpgradeBetaScenarios {
           EnchantingScenarios.closeScreen(h);
         });
     return "Smite V alone offers Advanced Smite I, and buying it swaps the tier";
+  }
+
+  /**
+   * Removing Advanced Sharpness I beside Smite V leaves Smite V alone: Sharpness would clash with
+   * it, so it does not come back.
+   */
+  private static String clashRemovalNoFallback(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 3600, ADVANCED_SHARPNESS);
+    UpgradeScenarios.withCosts(
+        h,
+        UpgradeScenarios.enabled(ADVANCED_SHARPNESS, 5),
+        () -> {
+          UpgradeScenarios.giveSword(h, pair(ADVANCED_SHARPNESS, 1, SMITE, 5));
+          EnchantingScenarios.openTable(h, table);
+          RemovalScenarios.loadTable(h, Items.DIAMOND_SWORD);
+          EnchantScenarios.awaitNode(h, ADVANCED_SHARPNESS, 1);
+          Enchantment advanced = UpgradeScenarios.enchantmentOf(ADVANCED_SHARPNESS);
+          UpgradeRemovalScenarios.holdOn(h, ADVANCED_SHARPNESS, 1, advanced, 0);
+
+          EnchantScenarios.awaitClientEnchant(h, advanced, 0);
+          h.check(UpgradeScenarios.level(h, Enchantments.SHARPNESS) == 0, "Sharpness came back");
+          h.check(UpgradeScenarios.level(h, Enchantments.SMITE) == 5, "Smite V was changed");
+          h.check(UpgradeScenarios.level(h, advanced) == 0, "Advanced Sharpness is still there");
+          boolean smiteShown = h.onClient(() -> UpgradeScenarios.hasNode(SMITE, 5));
+          h.check(smiteShown, "Smite V has no node at its level");
+          EnchantingScenarios.closeScreen(h);
+        });
+    return "removing Advanced Sharpness I beside Smite V leaves Smite V and no Sharpness";
+  }
+
+  /** Removing Advanced Sharpness I alone restores Sharpness V, as the removal rule says. */
+  private static String clashRemovalControl(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 3620, ADVANCED_SHARPNESS);
+    UpgradeScenarios.withCosts(
+        h,
+        UpgradeScenarios.enabled(ADVANCED_SHARPNESS, 5),
+        () -> {
+          UpgradeScenarios.giveSword(h, UpgradeScenarios.sword(ADVANCED_SHARPNESS, 1));
+          EnchantingScenarios.openTable(h, table);
+          RemovalScenarios.loadTable(h, Items.DIAMOND_SWORD);
+          EnchantScenarios.awaitNode(h, ADVANCED_SHARPNESS, 1);
+          Enchantment advanced = UpgradeScenarios.enchantmentOf(ADVANCED_SHARPNESS);
+          UpgradeRemovalScenarios.holdOn(h, ADVANCED_SHARPNESS, 1, advanced, 0);
+
+          EnchantScenarios.awaitServerEnchant(h, Enchantments.SHARPNESS, 5);
+          h.check(UpgradeScenarios.level(h, advanced) == 0, "Advanced Sharpness is still there");
+          EnchantingScenarios.closeScreen(h);
+        });
+    return "removing Advanced Sharpness I alone leaves Sharpness V";
   }
 
   /** A sword with two enchantments at their levels, in the order given. */
