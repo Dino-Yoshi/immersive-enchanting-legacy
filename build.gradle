@@ -61,6 +61,8 @@ configurations {
 }
 
 dependencies {
+    // So Many Enchantments is read only when present, so it is compile-only and never bundled.
+    compileOnly rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
     testMods rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
     testMods files('libs/test/FermiumBooter-1.6.3.jar')
 }

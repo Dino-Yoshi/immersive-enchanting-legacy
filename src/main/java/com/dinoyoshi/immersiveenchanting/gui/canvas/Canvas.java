@@ -65,8 +65,8 @@ public class Canvas {
   }
 
   /** Sizes the canvas so that nodes at the furthest branch depth are not clipped. */
-  public void setSizeToFitNodes(int highestEnchantmentLevel) {
-    int level = Math.max(MIN_HIGHEST_LEVEL, highestEnchantmentLevel);
+  public void setSizeToFitNodes(int highestEnchantmentLevel, int longestBranch) {
+    int level = Math.max(MIN_HIGHEST_LEVEL, Math.max(highestEnchantmentLevel, longestBranch));
     int tileCount = ((BranchManager.getNodeStep() * 2) * level + TILE_SIZE - 1) / TILE_SIZE;
     setSize(tileCount + TILE_MARGIN);
   }

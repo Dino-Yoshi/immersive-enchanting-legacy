@@ -16,6 +16,8 @@ import com.dinoyoshi.immersiveenchanting.datapack.mod_icons.ModIcons;
 import com.dinoyoshi.immersiveenchanting.gui.canvas.Canvas;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.EnchantingTab;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
+import com.dinoyoshi.immersiveenchanting.upgrade.TierUpgrade;
+import com.dinoyoshi.immersiveenchanting.upgrade.UpgradeList;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentTextureHelper;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.util.ArrayList;
@@ -23,6 +25,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.client.resources.I18n;
@@ -226,7 +229,41 @@ public final class BranchFactory {
               new SpriteIcon(EnchantmentTextureHelper.getTexture(new ResourceLocation(id))),
               EnchantmentNodeData.create(id, level)));
     }
+    Optional<TierUpgrade> upgrade = UpgradeList.client().upgradeFor(id, equipped, maxLevel);
+    if (upgrade.isPresent()) {
+      addUpgradeNode(nodes, upgrade.get(), registry, available);
+    }
     return BranchBuilder.of(canvas, id).nodes(nodes).build();
+  }
+
+  /**
+   * Appends the upgrade's resulting tier after the source's last node. The node is locked without
+   * the tier's book on the shelves, and hidden when its cost entry is disabled.
+   */
+  private static void addUpgradeNode(
+      List<NodeTemplate> nodes,
+      TierUpgrade upgrade,
+      CostRegistry registry,
+      Collection<String> available) {
+    String toId = upgrade.toId();
+    boolean registered = registry.isRegistered(toId);
+    if (registered && !registry.get(toId).enabled()) {
+      return;
+    }
+    Enchantment target = Enchantment.REGISTRY.getObject(new ResourceLocation(toId));
+    if (target == null) {
+      return;
+    }
+    int level = upgrade.resultLevel();
+    int targetMax = registered ? registry.get(toId).levelCosts().maxLevel() : target.getMaxLevel();
+    nodes.add(
+        new NodeTemplate(
+            target.getTranslatedName(level),
+            nodes.size(),
+            nodeState(0, level, available.contains(toId)),
+            nodeTier(level, targetMax),
+            new SpriteIcon(EnchantmentTextureHelper.getTexture(new ResourceLocation(toId))),
+            EnchantmentNodeData.create(toId, level)));
   }
 
   /**

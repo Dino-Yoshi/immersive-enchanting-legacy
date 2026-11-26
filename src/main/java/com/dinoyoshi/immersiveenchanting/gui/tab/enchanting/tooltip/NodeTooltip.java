@@ -30,7 +30,7 @@ public class NodeTooltip {
   public NodeTooltip(EnchantingTableScreen screen, Node node) {
     this.node = node;
     this.screen = screen;
-    screen.enchantmentCostRenderer().setCostToRender(node.branchId(), node.getPosition() + 1);
+    screen.enchantmentCostRenderer().setCostToRender(node.costId(), node.costLevel());
     this.title = new TooltipTitle(this);
     this.description = new TooltipDescription(this);
   }
