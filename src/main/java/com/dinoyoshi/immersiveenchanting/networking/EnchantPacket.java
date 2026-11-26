@@ -69,12 +69,18 @@ public final class EnchantPacket implements IMessage {
         upgrade(menu, message, upgrade.get(), player);
         return;
       }
-      if (!CostHelper.canEnchant(menu, message.enchantmentId, message.level, player)) {
-        return;
-      }
       Enchantment enchantment =
           Enchantment.REGISTRY.getObject(new ResourceLocation(message.enchantmentId));
       ItemStack tool = menu.getToolSlot().getStack();
+      if (enchantment == null
+          || !UpgradeList.server()
+              .allowsDirectPurchase(
+                  message.enchantmentId, EnchantmentUtil.getEnchantmentLevel(tool, enchantment))) {
+        return;
+      }
+      if (!CostHelper.canEnchant(menu, message.enchantmentId, message.level, player)) {
+        return;
+      }
       EnchantmentUtil.addEnchantment(tool, enchantment, message.level);
       menu.getToolSlot().putStack(EnchantmentUtil.tryConvertVanillaBook(tool));
       menu.getToolSlot().onSlotChanged();
