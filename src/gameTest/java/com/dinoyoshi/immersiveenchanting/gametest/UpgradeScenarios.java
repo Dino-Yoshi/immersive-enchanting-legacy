@@ -96,6 +96,9 @@ final class UpgradeScenarios {
           h.check("UNOBTAINED".equals(state), "the upgrade node is " + state + ", not UNOBTAINED");
           String text = hoverText(h, SHARPNESS, 6);
           h.check(text.contains("Materials:"), "the upgrade tooltip has no cost lines: " + text);
+          h.check(
+              text.contains("Replaces Sharpness V."),
+              "the upgrade tooltip does not name what it replaces: " + text);
           int emeralds =
               h.onClient(
                   () ->
