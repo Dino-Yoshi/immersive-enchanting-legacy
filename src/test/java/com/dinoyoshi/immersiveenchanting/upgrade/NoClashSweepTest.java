@@ -1,6 +1,8 @@
 package com.dinoyoshi.immersiveenchanting.upgrade;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -12,6 +14,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.ToIntFunction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -87,6 +90,44 @@ class NoClashSweepTest {
       }
     }
     assertTrue(checked > 0, name + ": no purchase was checked");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"player-stable", "player-beta", "sme-default"})
+  void removalOutcomeAgreesWithTheItemAfter(String name) throws IOException {
+    UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades(name));
+    SmeFixtures.ClashTable table = SmeFixtures.clashes(name);
+    ToIntFunction<String> maxLevel = maxLevels(name);
+    int checked = 0;
+    for (TierUpgrade upgrade : rules.upgrades()) {
+      String target = upgrade.toId();
+      Optional<String> source = rules.fallbackAfterRemoving(target, 1);
+      if (!source.isPresent()) {
+        continue;
+      }
+      for (String other : table.ids()) {
+        if (other.equals(target) || other.equals(source.get())) {
+          continue;
+        }
+        String context = name + ": removing " + target + " beside " + other;
+        Map<String, Integer> item = pair(target, 1, other, 1);
+        Removal.Outcome outcome = Removal.outcome(item, target, rules, maxLevel, table::compatible);
+        Map<String, Integer> result =
+            Removal.after(item, target, rules, maxLevel, table::compatible);
+        assertNotEquals(Removal.Outcome.Kind.NOTHING, outcome.kind(), context);
+        if (outcome.kind() == Removal.Outcome.Kind.COMES_BACK) {
+          assertEquals(outcome.sourceLevel(), result.get(source.get()).intValue(), context);
+        } else {
+          assertFalse(result.containsKey(source.get()), context);
+        }
+        if (outcome.kind() == Removal.Outcome.Kind.CLASHES) {
+          assertEquals(other, outcome.clashId(), context);
+          assertFalse(table.compatible(source.get(), other), context);
+        }
+        checked++;
+      }
+    }
+    assertTrue(checked > 0, name + ": no removal outcome was checked");
   }
 
   @Test

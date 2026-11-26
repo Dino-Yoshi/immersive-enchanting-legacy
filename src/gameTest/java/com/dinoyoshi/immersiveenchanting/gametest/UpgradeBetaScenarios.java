@@ -59,7 +59,11 @@ final class UpgradeBetaScenarios {
         new Scenario(
             "removal-hint-none-above-one",
             Scenario.Launch.SME_BETA,
-            UpgradeBetaScenarios::removalHintNoneAboveOne));
+            UpgradeBetaScenarios::removalHintNoneAboveOne),
+        new Scenario(
+            "removal-hint-clash",
+            Scenario.Launch.SME_BETA,
+            UpgradeBetaScenarios::removalHintClash));
   }
 
   /**
@@ -272,6 +276,26 @@ final class UpgradeBetaScenarios {
           EnchantingScenarios.closeScreen(h);
         });
     return "Advanced Sharpness II shows no leaves line";
+  }
+
+  /** Advanced Sharpness I beside Smite V says Sharpness V won't come back. */
+  private static String removalHintClash(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 3680, ADVANCED_SHARPNESS);
+    UpgradeScenarios.withCosts(
+        h,
+        UpgradeScenarios.enabled(ADVANCED_SHARPNESS, 5),
+        () -> {
+          UpgradeScenarios.giveSword(h, pair(ADVANCED_SHARPNESS, 1, SMITE, 5));
+          EnchantingScenarios.openTable(h, table);
+          RemovalScenarios.loadTable(h, Items.DIAMOND_SWORD);
+          EnchantScenarios.awaitNode(h, ADVANCED_SHARPNESS, 1);
+          String text = UpgradeScenarios.hoverText(h, ADVANCED_SHARPNESS, 1);
+          h.check(text.contains("Hold to remove"), "no removal hint: " + text);
+          h.check(text.contains("No Sharpness V: clashes with Smite V."), "no clash line: " + text);
+          h.check(!text.contains("Leaves"), "a leaves line beside Smite V: " + text);
+          EnchantingScenarios.closeScreen(h);
+        });
+    return "Advanced Sharpness I beside Smite V says Sharpness V won't come back";
   }
 
   /** A sword with two enchantments at their levels, in the order given. */
