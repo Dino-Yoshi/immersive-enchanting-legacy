@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.util;
 
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -107,6 +108,16 @@ public final class EnchantmentUtil {
   }
 
   /** Puts the enchantment at the level on the stack, replacing any level it already has. */
+  /**
+   * The level the table caps an enchantment at: the cost registry's, else the enchantment's own.
+   */
+  public static int maxLevel(String id, Enchantment enchantment) {
+    CostRegistry registry = CostRegistry.server();
+    return registry.isRegistered(id)
+        ? registry.get(id).levelCosts().maxLevel()
+        : enchantment.getMaxLevel();
+  }
+
   public static void addEnchantment(ItemStack stack, Enchantment enchantment, int level) {
     Map<Enchantment, Integer> enchantments = getEnchantments(stack);
     enchantments.put(enchantment, level);
