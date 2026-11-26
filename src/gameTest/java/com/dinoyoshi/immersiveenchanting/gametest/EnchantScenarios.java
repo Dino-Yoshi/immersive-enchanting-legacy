@@ -321,7 +321,7 @@ final class EnchantScenarios {
   // Setup.
 
   /** Places the table and two shelves as the reference does, then gives lapis and cactus and XP. */
-  static BlockPos setUp(Harness h, int x) throws Exception {
+  static BlockPos setUp(Harness h, int x, String... extraBooks) throws Exception {
     BlockPos table = new BlockPos(x, 4, 0);
     BlockPos shelf = new BlockPos(x + 2, 4, 0);
     BlockPos empty = new BlockPos(x, 4, -2);
@@ -330,6 +330,9 @@ final class EnchantScenarios {
     Scenarios.placeShelf(h, shelf);
     EnchantingScenarios.insertBook(h, shelf, 0, SHARPNESS);
     EnchantingScenarios.insertBook(h, shelf, 1, UNBREAKING);
+    for (int i = 0; i < extraBooks.length; i++) {
+      EnchantingScenarios.insertBook(h, shelf, 2 + i, extraBooks[i]);
+    }
     Scenarios.placeShelf(h, empty);
 
     String player = h.clientPlayerName();

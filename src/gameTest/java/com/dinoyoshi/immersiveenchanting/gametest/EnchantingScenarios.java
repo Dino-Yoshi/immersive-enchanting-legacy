@@ -13,11 +13,11 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.init.Blocks;
-import net.minecraft.init.Enchantments;
 import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 
 /**
@@ -170,8 +170,8 @@ final class EnchantingScenarios {
     Scenarios.awaitHeldCount(h, 0);
   }
 
-  private static net.minecraft.enchantment.Enchantment enchantmentOf(String id) {
-    return id.equals(SHARPNESS) ? Enchantments.SHARPNESS : Enchantments.UNBREAKING;
+  static net.minecraft.enchantment.Enchantment enchantmentOf(String id) {
+    return net.minecraft.enchantment.Enchantment.REGISTRY.getObject(new ResourceLocation(id));
   }
 
   /** Walks next to the table and right-clicks it, and waits for the mod's screen. */
