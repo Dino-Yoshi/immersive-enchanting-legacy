@@ -9,7 +9,6 @@ import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 import io.netty.buffer.ByteBuf;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.function.BiPredicate;
 import javax.annotation.Nullable;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -76,17 +75,13 @@ public final class RemoveEnchantmentPacket implements IMessage {
       if (enchantments.getOrDefault(enchantment, 0) <= 0) {
         return;
       }
-      BiPredicate<String, String> compatible =
-          EnchantmentUtil.takesEveryEnchantment(tool.getItem())
-              ? (a, b) -> true
-              : EnchantmentUtil::isCompatible;
       Map<String, Integer> remaining =
           Removal.after(
-              idsOf(enchantments),
+              EnchantmentUtil.enchantmentIds(tool),
               enchantmentId,
               UpgradeList.server(),
               Handler::maxLevel,
-              compatible);
+              EnchantmentUtil.removalCompatibility(tool));
       EnchantmentUtil.setEnchantments(tool, enchantmentsOf(remaining));
 
       menu.getToolSlot().putStack(EnchantmentUtil.tryConvertVanillaBook(tool));
@@ -98,14 +93,6 @@ public final class RemoveEnchantmentPacket implements IMessage {
     private static int maxLevel(String id) {
       Enchantment enchantment = enchantment(id);
       return enchantment == null ? 0 : EnchantmentUtil.maxLevel(id, enchantment);
-    }
-
-    private static Map<String, Integer> idsOf(Map<Enchantment, Integer> enchantments) {
-      Map<String, Integer> ids = new LinkedHashMap<>();
-      for (Map.Entry<Enchantment, Integer> entry : enchantments.entrySet()) {
-        ids.put(entry.getKey().getRegistryName().toString(), entry.getValue());
-      }
-      return ids;
     }
 
     /** Ids missing from the registry are dropped. */
