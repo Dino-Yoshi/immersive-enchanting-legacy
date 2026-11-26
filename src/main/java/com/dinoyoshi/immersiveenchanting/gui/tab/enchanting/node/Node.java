@@ -79,7 +79,7 @@ public class Node extends CanvasRenderable {
   }
 
   private boolean isRegistered() {
-    return CostRegistry.client().isRegistered(branchId());
+    return CostRegistry.client().isRegistered(costId());
   }
 
   public NodeTier getTier() {
@@ -98,6 +98,23 @@ public class Node extends CanvasRenderable {
   /** The enchantment id of this node's branch, such as minecraft:sharpness. */
   public String branchId() {
     return parentBranch.id();
+  }
+
+  /**
+   * The enchantment whose cost file prices this node. An upgrade node sits on its source's branch
+   * but is priced by the tier it gives; every other node is priced by its branch.
+   */
+  public String costId() {
+    return data.value() instanceof EnchantmentNodeData
+        ? ((EnchantmentNodeData) data.value()).enchantmentId()
+        : branchId();
+  }
+
+  /** The level whose cost the node shows: the level it gives, or its position when it has none. */
+  public int costLevel() {
+    return data.value() instanceof EnchantmentNodeData
+        ? ((EnchantmentNodeData) data.value()).level()
+        : position + 1;
   }
 
   /** The title as the enchantment names it, such as Sharpness II. */

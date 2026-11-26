@@ -4,6 +4,7 @@ import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostDatapack;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.NodeTooltip;
 import com.dinoyoshi.immersiveenchanting.networking.EnchantPacket;
 import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
@@ -92,6 +93,17 @@ final class UpgradeScenarios {
           EnchantScenarios.awaitNode(h, SHARPNESS, 6);
           String state = h.onClient(() -> node(SHARPNESS, 6).getState().name());
           h.check("UNOBTAINED".equals(state), "the upgrade node is " + state + ", not UNOBTAINED");
+          String text = hoverText(h, SHARPNESS, 6);
+          h.check(text.contains("Materials:"), "the upgrade tooltip has no cost lines: " + text);
+          int emeralds =
+              h.onClient(
+                  () ->
+                      EnchantScenarios.screen()
+                          .enchantmentCostRenderer()
+                          .getCurrentRenderedCost()
+                          .stack()
+                          .getCount());
+          h.check(emeralds == 1, "the upgrade costs " + emeralds + " emeralds, not the file's 1");
           h.screenshot("upgrade-node-shown");
           EnchantingScenarios.closeScreen(h);
         });
@@ -231,6 +243,9 @@ final class UpgradeScenarios {
           EnchantScenarios.give(h, EMERALD, Items.EMERALD, 0, 2);
           EnchantScenarios.load(h, Items.EMERALD, 0, EnchantScenarios::cost);
           EnchantScenarios.awaitNode(h, SHARPNESS, 6);
+          String text = hoverText(h, SHARPNESS, 6);
+          h.check(
+              text.contains("advancedsharpness"), "the node does not name its cost file: " + text);
           refusePurchase(h, ADVANCED_SHARPNESS, 1);
           h.check(level(h, Enchantments.SHARPNESS) == 5, "Sharpness V was changed");
           EnchantingScenarios.closeScreen(h);
@@ -255,6 +270,24 @@ final class UpgradeScenarios {
         () ->
             EnchantmentUtil.getEnchantmentLevel(
                 EnchantScenarios.serverMenu(h).getToolSlot().getStack(), enchantment));
+  }
+
+  /** Hovers the node as a mouse does, and returns its tooltip's lines joined by bars. */
+  private static String hoverText(Harness h, String branch, int position) throws Exception {
+    return h.onClient(
+        () -> {
+          EnchantingTableScreen screen = EnchantScenarios.screen();
+          Node node = node(branch, position);
+          EnchantScenarios.panToNode(screen, node);
+          int x = (int) screen.canvas().canvasToScreen(node.canvasX() + Node.WIDTH / 2f, 0).x;
+          int y = (int) screen.canvas().canvasToScreen(0, node.canvasY() + Node.HEIGHT / 2f).y;
+          screen.drawScreen(0, 0, 0F);
+          screen.drawScreen(x, y, 0F);
+          NodeTooltip tooltip = screen.tooltipManager().getActiveTooltip();
+          return tooltip == null
+              ? ""
+              : String.join("|", tooltip.description().getDescriptionLayout().texts());
+        });
   }
 
   /** The client's node at the position, the way a click finds it. */
