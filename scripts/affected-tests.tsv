@@ -9,6 +9,7 @@ scripts/affected-tests.*	-	-
 build.gradle	test runGameTestLaunches runServerTests	-
 gradle.properties	test runGameTestLaunches runServerTests	-
 src/test/*	test	-
+src/gameTest/resources/sme-configs/dregora-beta/*	runGameTestsSmeBeta	-
 src/gameTest/resources/sme-configs/*	runGameTestsSmeStable	-
 src/gameTest/resources/sme-costs/*	runGameTestsSmeStable runGameTestsSmeDefault	-
 src/gameTest/resources/dedicated/*	runServerTests	-

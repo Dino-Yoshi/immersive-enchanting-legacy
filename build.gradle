@@ -116,7 +116,8 @@ sourceSets {
 //   runGameTestsSmeDefault    launch C: SME with its generated default config and the disabled cost files, the
 //                             SME_DEFAULT scenarios. The mod filter click scenario needs that config: under
 //                             Dregora stable's config its enchantments do not apply to a diamond sword.
-//   runGameTestLaunches       all of A, B and C, one after another.
+//   runGameTestsSmeBeta       launch D: SME with a copy of Dregora v1.2.0 beta's config, the SME_BETA scenarios.
+//   runGameTestLaunches       all of A, B, C and D, one after another.
 // -PgameTestFailFast=true stops each run at its first failing scenario, after its smoke scenarios.
 // The dedicated-server check (runServerTests) keeps So Many Enchantments. Launches run with --continue
 // when one of them should not stop the others.
@@ -195,6 +196,9 @@ def gameTestLaunch = { String taskName, String text, String gameFolder, String r
           "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
           "-Dimmersiveenchanting.gameTestDir=${outputDir.get().asFile.absolutePath}"
       ]
+      if (options.sme) {
+        jvmArgs "-Dimmersiveenchanting.smeFixtureDir=${layout.projectDirectory.dir('src/test/resources/sme-fixtures').asFile.absolutePath}"
+      }
       if (options.launch != null) {
         jvmArgs "-Dimmersiveenchanting.gameTestLaunch=${options.launch}"
       }
@@ -235,6 +239,10 @@ gameTestLaunch('runGameTestsSmeDefault',
         'Launch C: So Many Enchantments on its generated default config, with the scenarios that need that config.',
         'run/game-tests-c', 'game-tests-c',
         [sme: true, smeConfig: 'default', smeCosts: true, launch: 'SME_DEFAULT'])
+gameTestLaunch('runGameTestsSmeBeta',
+        'Launch D: So Many Enchantments on a copy of Dregora v1.2.0 beta\'s So Many Enchantments config.',
+        'run/game-tests-d', 'game-tests-d',
+        [sme: true, smeConfig: 'dregora-beta', smeCosts: true, launch: 'SME_BETA'])
 
 // Launch A's two shards, combined into one report that fails when either shard has a failure.
 def noSmeCombined = layout.buildDirectory.file('game-tests-no-sme/report.txt')
@@ -268,8 +276,8 @@ tasks.register('combineNoSmeGameTestReports') {
 
 tasks.register('runGameTestLaunches') {
   group = 'verification'
-  description = 'Runs every game launch: A (two shards, combined), B and C.'
-  dependsOn 'runGameTestsNoSme', 'runGameTestsSmeStable', 'runGameTestsSmeDefault'
+  description = 'Runs every game launch: A (two shards, combined), B, C and D.'
+  dependsOn 'runGameTestsNoSme', 'runGameTestsSmeStable', 'runGameTestsSmeDefault', 'runGameTestsSmeBeta'
 }
 
 // Dedicated-server check: boots a dedicated server with server-only overrides, joins it with a dev client
