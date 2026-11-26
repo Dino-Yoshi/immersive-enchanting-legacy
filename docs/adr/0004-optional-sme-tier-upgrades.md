@@ -18,3 +18,4 @@ Consequences:
 - A full test run without SME proves nothing changes for players without it, so that run must stay green.
 - SME changes are caught by the recorded upgrade lists, one per config, and by the check that compares them with SME's live list. When SME changes, the fixtures must be re-recorded.
 - The table follows SME's tier order, enabled enchantments and Tier Upgrade Mode, so pack makers edit SME, not this mod, to change which upgrades exist.
+- Upgrades that would create a clash are not offered, and the server refuses them, so the table never softlocks an item.

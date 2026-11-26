@@ -48,6 +48,10 @@ _Avoid_: level upgrade, tier skip
 **Upgrade node**:
 The node a tier upgrade adds to its source enchantment's branch. It is drawn and priced as the resulting tier at the resulting level.
 
+**Clash**:
+Two enchantments that may not share an item, as `isCompatibleWith` says (So Many Enchantments' incompatible groups among them). The table never creates one: a clashing branch or upgrade node is hidden, and the server refuses a clashing purchase.
+_Avoid_: conflict, incompatibility
+
 **Upgrade-only tier**:
 A tier that an SME upgrade leads into. The table sells it only as an upgrade node, or on its own branch once the item already has it. Vanilla enchantments are never upgrade-only.
 
