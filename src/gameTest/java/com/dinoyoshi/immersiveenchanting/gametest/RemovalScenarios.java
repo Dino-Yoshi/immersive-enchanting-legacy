@@ -226,14 +226,14 @@ final class RemovalScenarios {
   }
 
   /** Loads the item from the player's inventory into the tool slot, with lapis and cactus. */
-  private static void loadTable(Harness h, Item item) throws Exception {
+  static void loadTable(Harness h, Item item) throws Exception {
     EnchantScenarios.load(h, item, 0, EnchantScenarios::tool);
     EnchantScenarios.loadLapis(h);
     EnchantScenarios.load(h, CACTUS, 0, EnchantScenarios::cost);
   }
 
   /** Turns removal on or off on the server, and waits until the client follows. */
-  private static void setRemoval(Harness h, boolean on) throws Exception {
+  static void setRemoval(Harness h, boolean on) throws Exception {
     h.onServer(
         () -> {
           ServerConfig.enchantingtable.allowEnchantmentRemoval = on;
@@ -251,10 +251,15 @@ final class RemovalScenarios {
 
   /** Moves the pointer onto the node at the position, and draws the frame a hover makes. */
   static int[] hover(Harness h, int position) throws Exception {
+    return hover(h, SHARPNESS, position);
+  }
+
+  /** Moves the pointer onto the node at the position in the branch, and draws the hover frame. */
+  static int[] hover(Harness h, String branch, int position) throws Exception {
     return h.onClient(
         () -> {
           EnchantingTableScreen screen = screen();
-          Node node = EnchantScenarios.findNode(screen, SHARPNESS, position);
+          Node node = EnchantScenarios.findNode(screen, branch, position);
           EnchantScenarios.panToNode(screen, node);
           int x = (int) screen.canvas().canvasToScreen(node.canvasX() + Node.WIDTH / 2f, 0).x;
           int y = (int) screen.canvas().canvasToScreen(0, node.canvasY() + Node.HEIGHT / 2f).y;
@@ -262,8 +267,8 @@ final class RemovalScenarios {
           screen.drawScreen(x, y, 0F);
           NodeTooltip tooltip = screen.tooltipManager().getActiveTooltip();
           h.check(
-              tooltip != null && SHARPNESS.equals(tooltip.node().branchId()),
-              "hovering sharpness " + position + " at " + x + "," + y + " opened no tooltip");
+              tooltip != null && branch.equals(tooltip.node().branchId()),
+              "hovering " + branch + " " + position + " at " + x + "," + y + " opened no tooltip");
           return new int[] {x, y};
         });
   }

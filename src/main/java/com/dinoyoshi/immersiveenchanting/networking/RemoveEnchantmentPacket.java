@@ -2,10 +2,12 @@ package com.dinoyoshi.immersiveenchanting.networking;
 
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
+import com.dinoyoshi.immersiveenchanting.upgrade.UpgradeList;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 import io.netty.buffer.ByteBuf;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -76,6 +78,7 @@ public final class RemoveEnchantmentPacket implements IMessage {
         enchantments.put(enchantment, level - 1);
       } else {
         enchantments.remove(enchantment);
+        putFallback(enchantments, enchantmentId);
       }
       EnchantmentUtil.setEnchantments(tool, enchantments);
 
@@ -83,6 +86,18 @@ public final class RemoveEnchantmentPacket implements IMessage {
       menu.getToolSlot().onSlotChanged();
 
       FxHelper.playEnchantmentRemove(player.world, menu.getBlockPos());
+    }
+
+    /** Puts back the tier a removed last level was bought from, at its max level, if it had one. */
+    private static void putFallback(Map<Enchantment, Integer> enchantments, String enchantmentId) {
+      Optional<String> source = UpgradeList.server().fallbackAfterRemoving(enchantmentId, 1);
+      if (!source.isPresent()) {
+        return;
+      }
+      Enchantment fallback = Enchantment.REGISTRY.getObject(new ResourceLocation(source.get()));
+      if (fallback != null) {
+        enchantments.put(fallback, EnchantmentUtil.maxLevel(source.get(), fallback));
+      }
     }
   }
 }

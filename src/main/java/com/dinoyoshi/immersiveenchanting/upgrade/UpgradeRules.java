@@ -55,6 +55,21 @@ public final class UpgradeRules {
     return equippedLevel > 0 || !isUpgradeOnly(enchantmentId);
   }
 
+  /**
+   * The source a removal of the enchantment's last level falls back to: the kept upgrade that leads
+   * into it. Several sources can lead into one target; the one that sorts first by id wins.
+   */
+  public Optional<String> fallbackAfterRemoving(String enchantmentId, int equippedLevel) {
+    if (equippedLevel != 1) {
+      return Optional.empty();
+    }
+    return bySource.values().stream()
+        .filter(upgrade -> upgrade.toId().equals(enchantmentId))
+        .map(TierUpgrade::fromId)
+        .sorted()
+        .findFirst();
+  }
+
   /** The upgrade offered for an enchantment, present only when it is at its max level. */
   public Optional<TierUpgrade> upgradeFor(String enchantmentId, int equippedLevel, int maxLevel) {
     if (equippedLevel < maxLevel) {

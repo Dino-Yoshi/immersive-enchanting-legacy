@@ -104,17 +104,10 @@ public final class EnchantPacket implements IMessage {
       for (Map.Entry<Enchantment, Integer> entry : equipped.entrySet()) {
         String id = entry.getKey().getRegistryName().toString();
         levels.put(id, entry.getValue());
-        maxLevels.put(id, maxLevel(id, entry.getKey()));
+        maxLevels.put(id, EnchantmentUtil.maxLevel(id, entry.getKey()));
       }
       return UpgradeList.server()
           .upgradeInto(levels, maxLevels, message.enchantmentId, message.level);
-    }
-
-    private static int maxLevel(String id, Enchantment enchantment) {
-      CostRegistry registry = CostRegistry.server();
-      return registry.isRegistered(id)
-          ? registry.get(id).levelCosts().maxLevel()
-          : enchantment.getMaxLevel();
     }
 
     /** Pays for the upgrade and swaps its source for it on the tool, or refuses it. */
