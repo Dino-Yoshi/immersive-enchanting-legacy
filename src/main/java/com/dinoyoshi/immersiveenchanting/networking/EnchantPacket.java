@@ -2,10 +2,15 @@ package com.dinoyoshi.immersiveenchanting.networking;
 
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
+import com.dinoyoshi.immersiveenchanting.upgrade.TierUpgrade;
+import com.dinoyoshi.immersiveenchanting.upgrade.UpgradeList;
 import com.dinoyoshi.immersiveenchanting.util.CostHelper;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 import io.netty.buffer.ByteBuf;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -59,6 +64,11 @@ public final class EnchantPacket implements IMessage {
 
     private static void enchant(
         EnchantingTableMenu menu, EnchantPacket message, EntityPlayerMP player) {
+      Optional<TierUpgrade> upgrade = upgradeFor(menu, message);
+      if (upgrade.isPresent()) {
+        upgrade(menu, message, upgrade.get(), player);
+        return;
+      }
       if (!CostHelper.canEnchant(menu, message.enchantmentId, message.level, player)) {
         return;
       }
@@ -68,10 +78,58 @@ public final class EnchantPacket implements IMessage {
       EnchantmentUtil.addEnchantment(tool, enchantment, message.level);
       menu.getToolSlot().putStack(EnchantmentUtil.tryConvertVanillaBook(tool));
       menu.getToolSlot().onSlotChanged();
+      playSuccess(menu, message, player);
+    }
 
+    private static void playSuccess(
+        EnchantingTableMenu menu, EnchantPacket message, EntityPlayerMP player) {
       boolean highest =
           message.level == CostRegistry.server().get(message.enchantmentId).levelCosts().maxLevel();
       FxHelper.playEnchantSuccess(player.world, menu.getBlockPos(), highest);
+    }
+
+    /** The upgrade the purchase continues from an enchantment on the tool at its max level. */
+    private static Optional<TierUpgrade> upgradeFor(
+        EnchantingTableMenu menu, EnchantPacket message) {
+      Map<Enchantment, Integer> equipped =
+          EnchantmentUtil.getEnchantments(menu.getToolSlot().getStack());
+      Map<String, Integer> levels = new HashMap<>();
+      Map<String, Integer> maxLevels = new HashMap<>();
+      for (Map.Entry<Enchantment, Integer> entry : equipped.entrySet()) {
+        String id = entry.getKey().getRegistryName().toString();
+        levels.put(id, entry.getValue());
+        maxLevels.put(id, maxLevel(id, entry.getKey()));
+      }
+      return UpgradeList.server()
+          .upgradeInto(levels, maxLevels, message.enchantmentId, message.level);
+    }
+
+    private static int maxLevel(String id, Enchantment enchantment) {
+      CostRegistry registry = CostRegistry.server();
+      return registry.isRegistered(id)
+          ? registry.get(id).levelCosts().maxLevel()
+          : enchantment.getMaxLevel();
+    }
+
+    /** Pays for the upgrade and swaps its source for it on the tool, or refuses it. */
+    private static void upgrade(
+        EnchantingTableMenu menu,
+        EnchantPacket message,
+        TierUpgrade upgrade,
+        EntityPlayerMP player) {
+      if (!CostHelper.canUpgrade(menu, message.enchantmentId, message.level, player)) {
+        return;
+      }
+      ItemStack tool = menu.getToolSlot().getStack();
+      Map<Enchantment, Integer> enchantments = EnchantmentUtil.getEnchantments(tool);
+      enchantments.remove(Enchantment.REGISTRY.getObject(new ResourceLocation(upgrade.fromId())));
+      enchantments.put(
+          Enchantment.REGISTRY.getObject(new ResourceLocation(message.enchantmentId)),
+          message.level);
+      EnchantmentUtil.setEnchantments(tool, enchantments);
+      menu.getToolSlot().putStack(EnchantmentUtil.tryConvertVanillaBook(tool));
+      menu.getToolSlot().onSlotChanged();
+      playSuccess(menu, message, player);
     }
   }
 }

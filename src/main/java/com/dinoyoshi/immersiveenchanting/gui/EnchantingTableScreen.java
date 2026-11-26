@@ -138,7 +138,9 @@ public final class EnchantingTableScreen extends GuiContainer {
     lastTool = tool.copy();
     lastAvailable = new ArrayList<>(menu.getAvailableEnchantments());
     enchantingTab.branchManager().buildBranches(tool);
-    canvas.setSizeToFitNodes(BranchManager.highestLevel(CostRegistry.client()));
+    canvas.setSizeToFitNodes(
+        BranchManager.highestLevel(CostRegistry.client()),
+        enchantingTab.branchManager().longestBranch());
     enchantingTab.branchManager().positionBranches();
   }
 
