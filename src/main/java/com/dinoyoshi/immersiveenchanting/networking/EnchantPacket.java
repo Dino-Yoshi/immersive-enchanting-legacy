@@ -78,6 +78,9 @@ public final class EnchantPacket implements IMessage {
                   message.enchantmentId, EnchantmentUtil.getEnchantmentLevel(tool, enchantment))) {
         return;
       }
+      if (EnchantmentUtil.wouldClash(tool, message.enchantmentId, null)) {
+        return;
+      }
       if (!CostHelper.canEnchant(menu, message.enchantmentId, message.level, player)) {
         return;
       }
