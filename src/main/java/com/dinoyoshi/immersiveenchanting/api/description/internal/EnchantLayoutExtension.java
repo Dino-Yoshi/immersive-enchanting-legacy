@@ -3,6 +3,8 @@ package com.dinoyoshi.immersiveenchanting.api.description.internal;
 import com.dinoyoshi.immersiveenchanting.api.description.DescriptionHelper;
 import com.dinoyoshi.immersiveenchanting.api.description.DescriptionLayout;
 import com.dinoyoshi.immersiveenchanting.api.description.DescriptionLayoutExtension;
+import com.dinoyoshi.immersiveenchanting.api.description.DescriptionLine;
+import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.ClashLine;
 import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.EquippedLine;
 import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.LeavesLine;
 import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.RemoveHintLine;
@@ -18,6 +20,7 @@ import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.NodeTooltip;
 import com.dinoyoshi.immersiveenchanting.upgrade.Removal;
 import com.dinoyoshi.immersiveenchanting.upgrade.UpgradeList;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
+import java.util.Map;
 import javax.annotation.Nullable;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.ItemStack;
@@ -56,7 +59,7 @@ public class EnchantLayoutExtension implements DescriptionLayoutExtension {
         description.insertLine(0, new EquippedLine());
         if (node.canRemove()) {
           description.insertLine(1, new RemoveHintLine());
-          LeavesLine left = removalLine(tooltip);
+          DescriptionLine left = removalLine(tooltip);
           if (left != null) {
             description.insertLine(2, left);
           }
@@ -68,24 +71,41 @@ public class EnchantLayoutExtension implements DescriptionLayoutExtension {
   }
 
   /**
-   * The line naming the tier that comes back when the node's last level is removed, or null when
-   * nothing comes back.
+   * The line on what removing the node's last level leaves: the tier that comes back, or the tier
+   * that won't and the enchantment it clashes with. Null when neither applies.
    */
   @Nullable
-  private static LeavesLine removalLine(NodeTooltip tooltip) {
+  private static DescriptionLine removalLine(NodeTooltip tooltip) {
     ItemStack tool = tooltip.screen().getMenu().getToolSlot().getStack();
+    Map<String, Integer> ids = EnchantmentUtil.enchantmentIds(tool);
     Removal.Outcome outcome =
         Removal.outcome(
-            EnchantmentUtil.enchantmentIds(tool),
+            ids,
             tooltip.node().branchId(),
             UpgradeList.client(),
             EnchantLayoutExtension::clientMaxLevel,
             EnchantmentUtil.removalCompatibility(tool));
-    if (outcome.kind() != Removal.Outcome.Kind.COMES_BACK) {
-      return null;
+    if (outcome.kind() == Removal.Outcome.Kind.COMES_BACK) {
+      Enchantment source = registered(outcome.sourceId());
+      return source == null
+          ? null
+          : new LeavesLine(source.getTranslatedName(outcome.sourceLevel()));
     }
-    Enchantment source = Enchantment.REGISTRY.getObject(new ResourceLocation(outcome.sourceId()));
-    return source == null ? null : new LeavesLine(source.getTranslatedName(outcome.sourceLevel()));
+    if (outcome.kind() == Removal.Outcome.Kind.CLASHES) {
+      Enchantment source = registered(outcome.sourceId());
+      Enchantment clash = registered(outcome.clashId());
+      return source == null || clash == null
+          ? null
+          : new ClashLine(
+              source.getTranslatedName(outcome.sourceLevel()),
+              clash.getTranslatedName(ids.get(outcome.clashId())));
+    }
+    return null;
+  }
+
+  @Nullable
+  private static Enchantment registered(String id) {
+    return Enchantment.REGISTRY.getObject(new ResourceLocation(id));
   }
 
   private static int clientMaxLevel(String id) {
