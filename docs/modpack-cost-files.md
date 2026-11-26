@@ -158,6 +158,13 @@ vanilla.
 Removing the last level of an upgraded tier leaves the previous tier at its
 max level. Removing Advanced Sharpness I leaves Sharpness V.
 
+An upgrade node is hidden while its resulting tier would clash with
+another enchantment on the item, apart from the one it replaces. Clashes
+follow SME's "Incompatible Enchantment Groups". If a pack's groups put
+Advanced Smite and Advanced Sharpness together, a sword with Smite V and
+Advanced Sharpness V offers no Advanced Smite I. The node comes back once
+the clashing enchantment is removed.
+
 SME's live upgrade list decides which upgrades exist, not the config text.
 If a pack's tier order lists Fire Aspect, then Advanced Fire Aspect, then
 Supreme Fire Aspect, and the pack disables Advanced Fire Aspect, the table
