@@ -36,6 +36,11 @@ An operator can place a library by hand with
 it where the operator stands. `/immersiveenchanting list` shows the libraries
 recorded in the current dimension, built or still waiting for their chunks.
 
+## Modpacks
+
+Enchantments from other mods need cost files before they can be bought.
+`docs/modpack-cost-files.md` shows a pack maker how to write them.
+
 ## Building
 
 Run `./gradlew build`. The jar is written to `build/libs/`.
