@@ -64,7 +64,10 @@ public final class BranchFactory {
         String id = enchantment.getRegistryName().toString();
         String namespace = enchantment.getRegistryName().getNamespace();
         boolean shown = filtered == null || filtered.equals(namespace);
-        if (shown && (!registry.isRegistered(id) || registry.get(id).enabled())) {
+        boolean direct =
+            UpgradeList.client()
+                .allowsDirectPurchase(id, EnchantmentUtil.getEnchantmentLevel(stack, enchantment));
+        if (shown && direct && (!registry.isRegistered(id) || registry.get(id).enabled())) {
           branches.add(buildEnchantingBranch(canvas, stack, enchantment, registry, available));
         }
       }
