@@ -2,12 +2,15 @@ package com.dinoyoshi.immersiveenchanting.networking;
 
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableMenu;
+import com.dinoyoshi.immersiveenchanting.upgrade.Removal;
 import com.dinoyoshi.immersiveenchanting.upgrade.UpgradeList;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import com.dinoyoshi.immersiveenchanting.util.FxHelper;
 import io.netty.buffer.ByteBuf;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
+import java.util.function.BiPredicate;
+import javax.annotation.Nullable;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -64,23 +67,27 @@ public final class RemoveEnchantmentPacket implements IMessage {
       if (!ServerConfig.enchantingtable.allowEnchantmentRemoval) {
         return;
       }
-      Enchantment enchantment = Enchantment.REGISTRY.getObject(new ResourceLocation(enchantmentId));
+      Enchantment enchantment = enchantment(enchantmentId);
       if (enchantment == null) {
         return;
       }
       ItemStack tool = menu.getToolSlot().getStack();
       Map<Enchantment, Integer> enchantments = EnchantmentUtil.getEnchantments(tool);
-      int level = enchantments.getOrDefault(enchantment, 0);
-      if (level <= 0) {
+      if (enchantments.getOrDefault(enchantment, 0) <= 0) {
         return;
       }
-      if (level > 1) {
-        enchantments.put(enchantment, level - 1);
-      } else {
-        enchantments.remove(enchantment);
-        putFallback(enchantments, enchantmentId);
-      }
-      EnchantmentUtil.setEnchantments(tool, enchantments);
+      BiPredicate<String, String> compatible =
+          EnchantmentUtil.takesEveryEnchantment(tool.getItem())
+              ? (a, b) -> true
+              : EnchantmentUtil::isCompatible;
+      Map<String, Integer> remaining =
+          Removal.after(
+              idsOf(enchantments),
+              enchantmentId,
+              UpgradeList.server(),
+              Handler::maxLevel,
+              compatible);
+      EnchantmentUtil.setEnchantments(tool, enchantmentsOf(remaining));
 
       menu.getToolSlot().putStack(EnchantmentUtil.tryConvertVanillaBook(tool));
       menu.getToolSlot().onSlotChanged();
@@ -88,16 +95,34 @@ public final class RemoveEnchantmentPacket implements IMessage {
       FxHelper.playEnchantmentRemove(player.world, menu.getBlockPos());
     }
 
-    /** Puts back the tier a removed last level was bought from, at its max level, if it had one. */
-    private static void putFallback(Map<Enchantment, Integer> enchantments, String enchantmentId) {
-      Optional<String> source = UpgradeList.server().fallbackAfterRemoving(enchantmentId, 1);
-      if (!source.isPresent()) {
-        return;
+    private static int maxLevel(String id) {
+      Enchantment enchantment = enchantment(id);
+      return enchantment == null ? 0 : EnchantmentUtil.maxLevel(id, enchantment);
+    }
+
+    private static Map<String, Integer> idsOf(Map<Enchantment, Integer> enchantments) {
+      Map<String, Integer> ids = new LinkedHashMap<>();
+      for (Map.Entry<Enchantment, Integer> entry : enchantments.entrySet()) {
+        ids.put(entry.getKey().getRegistryName().toString(), entry.getValue());
       }
-      Enchantment fallback = Enchantment.REGISTRY.getObject(new ResourceLocation(source.get()));
-      if (fallback != null) {
-        enchantments.put(fallback, EnchantmentUtil.maxLevel(source.get(), fallback));
+      return ids;
+    }
+
+    /** Ids missing from the registry are dropped. */
+    private static Map<Enchantment, Integer> enchantmentsOf(Map<String, Integer> ids) {
+      Map<Enchantment, Integer> enchantments = new LinkedHashMap<>();
+      for (Map.Entry<String, Integer> entry : ids.entrySet()) {
+        Enchantment enchantment = enchantment(entry.getKey());
+        if (enchantment != null) {
+          enchantments.put(enchantment, entry.getValue());
+        }
       }
+      return enchantments;
+    }
+
+    @Nullable
+    private static Enchantment enchantment(String id) {
+      return Enchantment.REGISTRY.getObject(new ResourceLocation(id));
     }
   }
 }
