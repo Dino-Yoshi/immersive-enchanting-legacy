@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiPredicate;
 import javax.annotation.Nullable;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentData;
@@ -93,6 +94,15 @@ public final class EnchantmentUtil {
     return enchantments;
   }
 
+  /** The registry ids of the stack's enchantments with their levels, in the stack's order. */
+  public static Map<String, Integer> enchantmentIds(ItemStack stack) {
+    Map<String, Integer> ids = new LinkedHashMap<>();
+    for (Map.Entry<Enchantment, Integer> entry : getEnchantments(stack).entrySet()) {
+      ids.put(entry.getKey().getRegistryName().toString(), entry.getValue());
+    }
+    return ids;
+  }
+
   /**
    * Replaces every enchantment on the stack with the given ones, in the same place they are read.
    */
@@ -115,7 +125,11 @@ public final class EnchantmentUtil {
    * The level the table caps an enchantment at: the cost registry's, else the enchantment's own.
    */
   public static int maxLevel(String id, Enchantment enchantment) {
-    CostRegistry registry = CostRegistry.server();
+    return maxLevel(id, enchantment, CostRegistry.server());
+  }
+
+  /** The level the table caps an enchantment at, as the given registry sets it. */
+  public static int maxLevel(String id, Enchantment enchantment, CostRegistry registry) {
     return registry.isRegistered(id)
         ? registry.get(id).levelCosts().maxLevel()
         : enchantment.getMaxLevel();
@@ -172,6 +186,11 @@ public final class EnchantmentUtil {
       ids.add(enchantment.getRegistryName().toString());
     }
     return Clashes.clashes(candidateId, ids, ignoredId, EnchantmentUtil::isCompatible);
+  }
+
+  /** The compatibility a removal uses on the stack: none for books and the Creative Bookshelf. */
+  public static BiPredicate<String, String> removalCompatibility(ItemStack stack) {
+    return takesEveryEnchantment(stack.getItem()) ? (a, b) -> true : EnchantmentUtil::isCompatible;
   }
 
   /** Whether two registered enchantments may share an item. Unregistered ids clash with nothing. */
