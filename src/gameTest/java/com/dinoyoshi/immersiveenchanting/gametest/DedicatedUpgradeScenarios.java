@@ -57,7 +57,8 @@ final class DedicatedUpgradeScenarios {
             DedicatedUpgradeScenarios::withoutBookRefused),
         new Scenario(
             "dedicated-upgrade-buy-and-remove-falls-back",
-            DedicatedUpgradeScenarios::buyAndRemoveFallsBack));
+            DedicatedUpgradeScenarios::buyAndRemoveFallsBack),
+        new Scenario("dedicated-upgrade-clash-refused", DedicatedUpgradeScenarios::clashRefused));
   }
 
   /** The client's list is the server's configured list, not SME's defaults. */
@@ -164,6 +165,25 @@ final class DedicatedUpgradeScenarios {
     EnchantingScenarios.closeScreen(h);
     return "Advanced Sharpness I is bought for 1 emerald and 1 lapis, and removing it leaves"
         + " Sharpness V";
+  }
+
+  /**
+   * Advanced Sharpness I would clash with the Supreme Sharpness I on the sword, so it is refused.
+   */
+  private static String clashRefused(Harness h) throws Exception {
+    BlockPos table = setUp(h, 2100, ADVANCED_SHARPNESS);
+    int supreme =
+        h.onClient(
+            () ->
+                Enchantment.getEnchantmentID(EnchantingScenarios.enchantmentOf(SUPREME_SHARPNESS)));
+    giveEnchanted(
+        h, "{ench:[{id:16s,lvl:5s},{id:" + supreme + "s,lvl:1s}]}", Enchantments.SHARPNESS, 5);
+    openWithSword(h, table);
+    sendEnchant(h, ADVANCED_SHARPNESS, 1);
+    EnchantScenarios.awaitRefused(h);
+    checkUnchanged(h, SHARPNESS, 5, ADVANCED_SHARPNESS);
+    EnchantingScenarios.closeScreen(h);
+    return "a raw packet for Advanced Sharpness I beside Supreme Sharpness I changes nothing";
   }
 
   // Setup.

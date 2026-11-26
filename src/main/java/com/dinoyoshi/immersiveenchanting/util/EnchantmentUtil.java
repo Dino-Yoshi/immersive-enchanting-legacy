@@ -1,6 +1,8 @@
 package com.dinoyoshi.immersiveenchanting.util;
 
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
+import com.dinoyoshi.immersiveenchanting.item.ModItems;
+import com.dinoyoshi.immersiveenchanting.upgrade.Clashes;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,6 +12,7 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentData;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemEnchantedBook;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -143,6 +146,39 @@ public final class EnchantmentUtil {
       return enchantedBook;
     }
     return book;
+  }
+
+  /**
+   * Whether the item's tree offers every enchantment: a book, or a Creative Bookshelf, which
+   * upstream browses the same way.
+   */
+  public static boolean takesEveryEnchantment(Item item) {
+    return item == Items.BOOK
+        || item == Items.ENCHANTED_BOOK
+        || item == ModItems.CREATIVE_BOOKSHELF;
+  }
+
+  /**
+   * Whether adding the candidate to the stack would clash with its enchantments, ignoring the
+   * ignored one. Books and the Creative Bookshelf never clash.
+   */
+  public static boolean wouldClash(
+      ItemStack stack, String candidateId, @Nullable String ignoredId) {
+    if (takesEveryEnchantment(stack.getItem())) {
+      return false;
+    }
+    List<String> ids = new ArrayList<>();
+    for (Enchantment enchantment : EnchantmentHelper.getEnchantments(stack).keySet()) {
+      ids.add(enchantment.getRegistryName().toString());
+    }
+    return Clashes.clashes(candidateId, ids, ignoredId, EnchantmentUtil::isCompatible);
+  }
+
+  /** Whether two registered enchantments may share an item. Unregistered ids clash with nothing. */
+  private static boolean isCompatible(String a, String b) {
+    Enchantment first = Enchantment.REGISTRY.getObject(new ResourceLocation(a));
+    Enchantment second = Enchantment.REGISTRY.getObject(new ResourceLocation(b));
+    return first == null || second == null || first.isCompatibleWith(second);
   }
 
   public static void setReplicated(ItemStack book) {
