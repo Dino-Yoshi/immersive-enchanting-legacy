@@ -114,11 +114,11 @@ sourceSets {
 //   runGameTestsNoSme         launch A: no SME jars, every NO_SME scenario, in two shards
 //                             (runGameTestsNoSmeShard1 and Shard2). Their reports are combined into
 //                             build/game-tests-no-sme/report.txt.
-//   runGameTestsSmeStable     launch B: SME with a committed copy of Dregora stable's config, the SME_STABLE scenarios.
+//   runGameTestsSmeStable     launch B: SME with a committed copy of one player's stable config, the SME_STABLE scenarios.
 //   runGameTestsSmeDefault    launch C: SME with its generated default config and the disabled cost files, the
 //                             SME_DEFAULT scenarios. The mod filter click scenario needs that config: under
-//                             Dregora stable's config its enchantments do not apply to a diamond sword.
-//   runGameTestsSmeBeta       launch D: SME with a copy of Dregora v1.2.0 beta's config, the SME_BETA scenarios.
+//                             the player's stable config its enchantments do not apply to a diamond sword.
+//   runGameTestsSmeBeta       launch D: SME with a copy of one player's beta config, the SME_BETA scenarios.
 //   runGameTestLaunches       all of A, B, C and D, one after another.
 // -PgameTestFailFast=true stops each run at its first failing scenario, after its smoke scenarios.
 // The dedicated-server check (runServerTests) keeps So Many Enchantments. Launches run with --continue
@@ -126,7 +126,7 @@ sourceSets {
 def smeConfigDir = 'src/gameTest/resources/sme-configs'
 // Runs the in-game scenarios in one dev client. The options pick the So Many Enchantments setup:
 //   sme          loads the test mods (their coremod, mixin tweaker and refmap) and runs with them;
-//   smeConfig    'dregora-stable' copies the committed config into the game, 'default' deletes it so SME
+//   smeConfig    'player-stable' copies the committed config into the game, 'default' deletes it so SME
 //                writes its defaults;
 //   smeCosts     copies the disabled cost files that keep SME's enchantments out of the table;
 //   launch       the Scenario.Launch name whose scenarios run, or none for every scenario;
@@ -234,17 +234,17 @@ def noSmeShard2 = gameTestLaunch('runGameTestsNoSmeShard2',
         'Launch A, shard 2 of 2: the scenarios that need no So Many Enchantments, without its jars.',
         'run/game-tests-a2', 'game-tests-a2', [sme: false, launch: 'NO_SME', shard: '2/2', shardStart: 'enchant-all-bow'])
 gameTestLaunch('runGameTestsSmeStable',
-        'Launch B: the So Many Enchantments scenarios on a copy of Dregora stable\'s So Many Enchantments config.',
+        'Launch B: the So Many Enchantments scenarios on a copy of one player\'s stable config.',
         'run/game-tests-b', 'game-tests-b',
-        [sme: true, smeConfig: 'dregora-stable', smeCosts: true, launch: 'SME_STABLE'])
+        [sme: true, smeConfig: 'player-stable', smeCosts: true, launch: 'SME_STABLE'])
 gameTestLaunch('runGameTestsSmeDefault',
         'Launch C: So Many Enchantments on its generated default config, with the scenarios that need that config.',
         'run/game-tests-c', 'game-tests-c',
         [sme: true, smeConfig: 'default', smeCosts: true, launch: 'SME_DEFAULT'])
 gameTestLaunch('runGameTestsSmeBeta',
-        'Launch D: So Many Enchantments on a copy of Dregora v1.2.0 beta\'s So Many Enchantments config.',
+        'Launch D: So Many Enchantments on a copy of one player\'s beta config.',
         'run/game-tests-d', 'game-tests-d',
-        [sme: true, smeConfig: 'dregora-beta', smeCosts: true, launch: 'SME_BETA'])
+        [sme: true, smeConfig: 'player-beta', smeCosts: true, launch: 'SME_BETA'])
 
 // Launch A's two shards, combined into one report that fails when either shard has a failure.
 def noSmeCombined = layout.buildDirectory.file('game-tests-no-sme/report.txt')
@@ -507,14 +507,14 @@ enable-query=false
         checkCrash('worldgen: ')
         checkReport(outputDir.get().file('report-worldgen.txt').asFile, 'worldgen: ')
 
-        // Phase four: the server runs Dregora stable's So Many Enchantments config, with enabled cost files
+        // Phase four: the server runs the player's stable So Many Enchantments config, with enabled cost files
         // for the upgrade targets, while the client keeps SME's default config. The client must draw the
         // server's upgrades. A fresh world, since a world saved under SME's default config asks for a
         // missing-mappings confirmation. The worldgen server's log is kept under its own name first.
         new File(logs, 'latest.log').renameTo(new File(logs, 'worldgen.log'))
         ext.writeServerProperties('sme-sync', 'FLAT', 'false', '')
         project.copy {
-            from layout.projectDirectory.dir("${smeConfigDir}/dregora-stable")
+            from layout.projectDirectory.dir("${smeConfigDir}/player-stable")
             into new File(serverDir, 'config')
         }
         project.copy {

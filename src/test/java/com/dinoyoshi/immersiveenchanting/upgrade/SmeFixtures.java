@@ -12,7 +12,7 @@ import java.util.List;
 final class SmeFixtures {
 
   static final String[] NAMES = {
-    "dregora-stable", "dregora-beta", "sme-default", "upgrading-off", "edited-order", "mode-0"
+    "player-stable", "player-beta", "sme-default", "upgrading-off", "edited-order", "mode-0"
   };
 
   private SmeFixtures() {}

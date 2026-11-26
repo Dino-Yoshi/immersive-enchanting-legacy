@@ -46,9 +46,9 @@ final class SmeRecipeScenarios {
     List<Scenario> scenarios = new ArrayList<>();
     scenarios.add(
         new Scenario(
-            "sme-fixture-dregora-stable",
+            "sme-fixture-player-stable",
             Scenario.Launch.SME_STABLE,
-            h -> recordAndCheck(h, "dregora-stable", null)));
+            h -> recordAndCheck(h, "player-stable", null)));
     scenarios.add(
         new Scenario(
             "sme-fixture-upgrading-off",
@@ -71,9 +71,9 @@ final class SmeRecipeScenarios {
             h -> recordAndCheck(h, "sme-default", null)));
     scenarios.add(
         new Scenario(
-            "sme-fixture-dregora-beta",
+            "sme-fixture-player-beta",
             Scenario.Launch.SME_BETA,
-            h -> recordAndCheck(h, "dregora-beta", null)));
+            h -> recordAndCheck(h, "player-beta", null)));
     return scenarios;
   }
 

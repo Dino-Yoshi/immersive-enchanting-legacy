@@ -60,7 +60,7 @@ final class DedicatedUpgradeScenarios {
             DedicatedUpgradeScenarios::buyAndRemoveFallsBack));
   }
 
-  /** The client's list is the server's Dregora list, not SME's defaults. */
+  /** The client's list is the server's configured list, not SME's defaults. */
   private static String clientListIsTheServers(Harness h) throws Exception {
     h.awaitUntil(
         "the client to receive the upgrade list",

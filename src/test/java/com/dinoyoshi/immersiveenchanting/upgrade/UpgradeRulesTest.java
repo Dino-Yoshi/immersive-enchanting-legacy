@@ -21,8 +21,7 @@ class UpgradeRulesTest {
   private static final String SUPREME_SHARPNESS = "somanyenchantments:supremesharpness";
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"dregora-stable", "dregora-beta", "sme-default", "mode-0", "edited-order"})
+  @ValueSource(strings = {"player-stable", "player-beta", "sme-default", "mode-0", "edited-order"})
   void offersEveryKeptRowAtItsMaxLevel(String name) throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades(name));
     for (SmeFixtures.Row row : SmeFixtures.rows(name)) {
@@ -40,8 +39,7 @@ class UpgradeRulesTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"dregora-stable", "dregora-beta", "sme-default", "mode-0", "edited-order"})
+  @ValueSource(strings = {"player-stable", "player-beta", "sme-default", "mode-0", "edited-order"})
   void offersNothingBelowMaxLevel(String name) throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades(name));
     for (SmeFixtures.Row row : SmeFixtures.rows(name)) {
@@ -54,8 +52,7 @@ class UpgradeRulesTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"dregora-stable", "dregora-beta", "sme-default", "mode-0", "edited-order"})
+  @ValueSource(strings = {"player-stable", "player-beta", "sme-default", "mode-0", "edited-order"})
   void neverOffersAVanillaResult(String name) throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades(name));
     for (SmeFixtures.Row row : SmeFixtures.rows(name)) {
@@ -65,8 +62,7 @@ class UpgradeRulesTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"dregora-stable", "dregora-beta", "sme-default", "mode-0", "edited-order"})
+  @ValueSource(strings = {"player-stable", "player-beta", "sme-default", "mode-0", "edited-order"})
   void neverOffersALevelUpgrade(String name) throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades(name));
     for (SmeFixtures.Row row : SmeFixtures.rows(name)) {
@@ -78,7 +74,7 @@ class UpgradeRulesTest {
   @Test
   void upgradingOffOffersNothing() throws IOException {
     UpgradeRules rules = new UpgradeRules(SmeFixtures.upgrades("upgrading-off"));
-    for (SmeFixtures.Row row : SmeFixtures.rows("dregora-stable")) {
+    for (SmeFixtures.Row row : SmeFixtures.rows("player-stable")) {
       assertFalse(rules.upgradeFor(row.fromId, row.fromMax, row.fromMax).isPresent());
     }
   }
