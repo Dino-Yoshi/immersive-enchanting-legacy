@@ -507,6 +507,38 @@ enable-query=false
         checkCrash('worldgen: ')
         checkReport(outputDir.get().file('report-worldgen.txt').asFile, 'worldgen: ')
 
+        // Phase four: the server runs Dregora stable's So Many Enchantments config, with enabled cost files
+        // for the upgrade targets, while the client keeps SME's default config. The client must draw the
+        // server's upgrades. A fresh world, since a world saved under SME's default config asks for a
+        // missing-mappings confirmation. The worldgen server's log is kept under its own name first.
+        new File(logs, 'latest.log').renameTo(new File(logs, 'worldgen.log'))
+        ext.writeServerProperties('sme-sync', 'FLAT', 'false', '')
+        project.copy {
+            from layout.projectDirectory.dir("${smeConfigDir}/dregora-stable")
+            into new File(serverDir, 'config')
+        }
+        project.copy {
+            from layout.projectDirectory.dir('src/gameTest/resources/dedicated-sme-costs/somanyenchantments')
+            into new File(serverDir, 'config/immersiveenchanting/enchantment_costs/somanyenchantments')
+        }
+        def smeSync = startServer('server-console-sme-sync.txt')
+        try {
+            def smeSyncClient = runPhase('sme-sync', 'report-sme-sync.txt', 'client-sme-sync.txt')
+            if (!smeSyncClient.waitFor(1000, java.util.concurrent.TimeUnit.SECONDS)) {
+                smeSyncClient.destroyForcibly().waitFor()
+                problems << 'sme-sync: the client did not finish'
+            }
+            stop(smeSync, 'the sme-sync server')
+        } finally {
+            // A client that fails to start must not leave the server holding the port.
+            if (smeSync.alive) {
+                smeSync.destroyForcibly().waitFor()
+            }
+        }
+        checkLog(new File(logs, 'latest.log'), 'sme-sync: ')
+        checkCrash('sme-sync: ')
+        checkReport(outputDir.get().file('report-sme-sync.txt').asFile, 'sme-sync: ')
+
         if (!problems.isEmpty()) {
             throw new GradleException('runServerTests failed:\n  ' + problems.join('\n  '))
         }
