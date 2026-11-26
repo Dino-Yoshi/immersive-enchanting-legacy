@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -74,6 +75,21 @@ final class SmeRecipeScenarios {
             "sme-fixture-player-beta",
             Scenario.Launch.SME_BETA,
             h -> recordAndCheck(h, "player-beta", null)));
+    scenarios.add(
+        new Scenario(
+            "sme-fixture-clashes-player-stable",
+            Scenario.Launch.SME_STABLE,
+            h -> recordClashes(h, "player-stable")));
+    scenarios.add(
+        new Scenario(
+            "sme-fixture-clashes-sme-default",
+            Scenario.Launch.SME_DEFAULT,
+            h -> recordClashes(h, "sme-default")));
+    scenarios.add(
+        new Scenario(
+            "sme-fixture-clashes-player-beta",
+            Scenario.Launch.SME_BETA,
+            h -> recordClashes(h, "player-beta")));
     return scenarios;
   }
 
@@ -96,6 +112,42 @@ final class SmeRecipeScenarios {
                   checkAgainstFixture(variant, live, dump);
                   return (live.size() - 1) + " upgrades match fixture " + variant;
                 }));
+  }
+
+  private static String recordClashes(Harness h, String config) throws Exception {
+    return h.onClient(
+        () -> {
+          List<String> lines = clashLines();
+          File dump = writeDump(config + "-clashes", lines);
+          checkAgainstFixture(config + "-clashes", lines, dump);
+          return (lines.size() - 1) + " enchantments match fixture " + config + "-clashes";
+        });
+  }
+
+  /**
+   * The live clash table as fixture lines: the header, then one row per registered enchantment,
+   * sorted by registry name, listing the enchantments it clashes with.
+   */
+  private static List<String> clashLines() {
+    List<Enchantment> all = new ArrayList<>();
+    for (Enchantment enchantment : Enchantment.REGISTRY) {
+      all.add(enchantment);
+    }
+    all.sort(Comparator.comparing(enchantment -> enchantment.getRegistryName().toString()));
+    List<String> lines = new ArrayList<>();
+    lines.add("enchantment\tclashes");
+    for (Enchantment a : all) {
+      List<String> clashing = new ArrayList<>();
+      for (Enchantment b : all) {
+        if (b != a && !a.isCompatibleWith(b)) {
+          clashing.add(b.getRegistryName().toString());
+        }
+      }
+      Collections.sort(clashing);
+      lines.add(
+          a.getRegistryName() + "\t" + (clashing.isEmpty() ? "-" : String.join(",", clashing)));
+    }
+    return lines;
   }
 
   /**
