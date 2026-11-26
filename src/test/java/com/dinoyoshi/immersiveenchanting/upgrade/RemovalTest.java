@@ -14,6 +14,7 @@ class RemovalTest {
   private static final String SHARPNESS = "minecraft:sharpness";
   private static final String SMITE = "minecraft:smite";
   private static final String UNBREAKING = "minecraft:unbreaking";
+  private static final String BANE = "minecraft:bane_of_arthropods";
   private static final String ADVANCED_SHARPNESS = "somanyenchantments:advancedsharpness";
 
   private static final UpgradeRules RULES =
@@ -87,6 +88,35 @@ class RemovalTest {
   }
 
   @Test
+  void outcomeNamesTheEnchantmentTheSourceClashesWith() {
+    assertEquals(
+        Removal.Outcome.clashes(SHARPNESS, 5, SMITE),
+        outcome(pair(ADVANCED_SHARPNESS, 1, SMITE, 5), ADVANCED_SHARPNESS));
+  }
+
+  @Test
+  void outcomeNamesTheFirstOfSeveralClashes() {
+    Map<String, Integer> item = new LinkedHashMap<>();
+    item.put(ADVANCED_SHARPNESS, 1);
+    item.put(UNBREAKING, 3);
+    item.put(BANE, 5);
+    item.put(SMITE, 5);
+    assertEquals(Removal.Outcome.clashes(SHARPNESS, 5, BANE), outcome(item, ADVANCED_SHARPNESS));
+  }
+
+  @Test
+  void booksNeverClash() {
+    Removal.Outcome outcome =
+        Removal.outcome(
+            pair(ADVANCED_SHARPNESS, 1, SMITE, 5),
+            ADVANCED_SHARPNESS,
+            RULES,
+            MAX_LEVEL,
+            (a, b) -> true);
+    assertEquals(Removal.Outcome.comesBack(SHARPNESS, 5), outcome);
+  }
+
+  @Test
   void afterAgreesWithTheOutcome() {
     assertAgreesWithOutcome(item(ADVANCED_SHARPNESS, 2), ADVANCED_SHARPNESS);
     assertAgreesWithOutcome(item(SMITE, 1), SMITE);
@@ -114,9 +144,13 @@ class RemovalTest {
     return Removal.outcome(item, removedId, RULES, MAX_LEVEL, RemovalTest::compatible);
   }
 
-  /** Sharpness and Smite clash; everything else is compatible. */
+  /** Sharpness clashes with Smite and with Bane of Arthropods; everything else is compatible. */
   private static boolean compatible(String a, String b) {
-    return !(a.equals(SHARPNESS) && b.equals(SMITE) || a.equals(SMITE) && b.equals(SHARPNESS));
+    return !clashPair(a, b, SHARPNESS, SMITE) && !clashPair(a, b, SHARPNESS, BANE);
+  }
+
+  private static boolean clashPair(String a, String b, String x, String y) {
+    return a.equals(x) && b.equals(y) || a.equals(y) && b.equals(x);
   }
 
   private static Map<String, Integer> item(String id, int level) {

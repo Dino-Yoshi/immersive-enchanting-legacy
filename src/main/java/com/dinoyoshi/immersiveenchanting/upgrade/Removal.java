@@ -49,11 +49,15 @@ public final class Removal {
       return Outcome.nothing();
     }
     Optional<String> source = rules.fallbackAfterRemoving(removedId, 1);
-    if (!source.isPresent()
-        || Clashes.clashes(source.get(), item.keySet(), removedId, compatible)) {
+    if (!source.isPresent()) {
       return Outcome.nothing();
     }
-    return Outcome.comesBack(source.get(), maxLevel.applyAsInt(source.get()));
+    int sourceLevel = maxLevel.applyAsInt(source.get());
+    Optional<String> clash = Clashes.firstClash(source.get(), item.keySet(), removedId, compatible);
+    if (clash.isPresent()) {
+      return Outcome.clashes(source.get(), sourceLevel, clash.get());
+    }
+    return Outcome.comesBack(source.get(), sourceLevel);
   }
 
   /** The result of removing the last level of an enchantment: what, if anything, comes back. */
@@ -62,32 +66,41 @@ public final class Removal {
     /** Whether anything comes back. */
     public enum Kind {
       NOTHING,
-      COMES_BACK
+      COMES_BACK,
+      CLASHES
     }
 
     private final Kind kind;
     @Nullable private final String sourceId;
     private final int sourceLevel;
+    @Nullable private final String clashId;
 
-    private Outcome(Kind kind, @Nullable String sourceId, int sourceLevel) {
+    private Outcome(
+        Kind kind, @Nullable String sourceId, int sourceLevel, @Nullable String clashId) {
       this.kind = kind;
       this.sourceId = sourceId;
       this.sourceLevel = sourceLevel;
+      this.clashId = clashId;
     }
 
     static Outcome nothing() {
-      return new Outcome(Kind.NOTHING, null, 0);
+      return new Outcome(Kind.NOTHING, null, 0, null);
     }
 
     static Outcome comesBack(String sourceId, int sourceLevel) {
-      return new Outcome(Kind.COMES_BACK, sourceId, sourceLevel);
+      return new Outcome(Kind.COMES_BACK, sourceId, sourceLevel, null);
+    }
+
+    /** The previous tier would come back, but the item already has {@code clashId}. */
+    static Outcome clashes(String sourceId, int sourceLevel, String clashId) {
+      return new Outcome(Kind.CLASHES, sourceId, sourceLevel, clashId);
     }
 
     public Kind kind() {
       return kind;
     }
 
-    /** The enchantment that comes back, or null when nothing does. */
+    /** The previous tier, which comes back or would have, or null when nothing is in play. */
     @Nullable
     public String sourceId() {
       return sourceId;
@@ -95,6 +108,12 @@ public final class Removal {
 
     public int sourceLevel() {
       return sourceLevel;
+    }
+
+    /** The enchantment on the item that the previous tier clashes with, or null. */
+    @Nullable
+    public String clashId() {
+      return clashId;
     }
 
     @Override
@@ -105,17 +124,22 @@ public final class Removal {
       Outcome that = (Outcome) other;
       return kind == that.kind
           && sourceLevel == that.sourceLevel
-          && Objects.equals(sourceId, that.sourceId);
+          && Objects.equals(sourceId, that.sourceId)
+          && Objects.equals(clashId, that.clashId);
     }
 
     @Override
     public int hashCode() {
-      return Objects.hash(kind, sourceId, sourceLevel);
+      return Objects.hash(kind, sourceId, sourceLevel, clashId);
     }
 
     @Override
     public String toString() {
-      return kind == Kind.NOTHING ? "NOTHING" : "COMES_BACK " + sourceId + " " + sourceLevel;
+      if (kind == Kind.NOTHING) {
+        return "NOTHING";
+      }
+      String text = kind + " " + sourceId + " " + sourceLevel;
+      return clashId == null ? text : text + " " + clashId;
     }
   }
 }

@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.upgrade;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,6 +9,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiPredicate;
 import org.junit.jupiter.api.Test;
 
@@ -94,6 +96,22 @@ class ClashesTest {
     assertTrue(Clashes.clashes(SUPREME_SHARPNESS, items, null, GROUPS));
     assertFalse(
         Clashes.clashes(SUPREME_SHARPNESS, Arrays.asList(UNBREAKING, LOOTING), null, GROUPS));
+  }
+
+  @Test
+  void firstClashNamesTheFirstClashingIdInOrder() {
+    List<String> items = Arrays.asList(UNBREAKING, SMITE, BANE);
+    assertEquals(Optional.of(SMITE), Clashes.firstClash(SHARPNESS, items, null, GROUPS));
+    assertEquals(
+        Optional.of(BANE),
+        Clashes.firstClash(SHARPNESS, Arrays.asList(UNBREAKING, BANE, SMITE), null, GROUPS));
+  }
+
+  @Test
+  void firstClashIsEmptyWhenNothingClashes() {
+    assertEquals(
+        Optional.empty(),
+        Clashes.firstClash(SUPREME_SHARPNESS, Arrays.asList(UNBREAKING, LOOTING), null, GROUPS));
   }
 
   /** A predicate that is true unless both ids share a group, groups given as plain data. */
