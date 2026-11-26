@@ -1,7 +1,10 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.init.Enchantments;
 import net.minecraft.init.Items;
 import net.minecraft.util.math.BlockPos;
@@ -13,8 +16,13 @@ final class UpgradeBetaScenarios {
 
   private static final String SHARPNESS = "minecraft:sharpness";
   private static final String ADVANCED_SHARPNESS = "somanyenchantments:advancedsharpness";
+  private static final String SMITE = "minecraft:smite";
+  private static final String ADVANCED_SMITE = "somanyenchantments:advancedsmite";
+  private static final String SUPREME_SHARPNESS = "somanyenchantments:supremesharpness";
+  private static final String SPELL_BREAKER = "somanyenchantments:spellbreaker";
   private static final String EMERALD = "minecraft:emerald";
   private static final int SHARPNESS_V_NODE = 6;
+  private static final int UPGRADE_NODE = 6;
 
   private UpgradeBetaScenarios() {}
 
@@ -23,7 +31,19 @@ final class UpgradeBetaScenarios {
         new Scenario(
             "variant-beta",
             Scenario.Launch.SME_BETA,
-            UpgradeBetaScenarios::offersAndBuysAdvancedOne));
+            UpgradeBetaScenarios::offersAndBuysAdvancedOne),
+        new Scenario(
+            "clash-upgrade-advanced-smite",
+            Scenario.Launch.SME_BETA,
+            UpgradeBetaScenarios::advancedSmiteClashHidden),
+        new Scenario(
+            "clash-upgrade-supreme-sharpness",
+            Scenario.Launch.SME_BETA,
+            UpgradeBetaScenarios::supremeSharpnessClashHidden),
+        new Scenario(
+            "clash-upgrade-control",
+            Scenario.Launch.SME_BETA,
+            UpgradeBetaScenarios::smiteAloneStillUpgrades));
   }
 
   /**
@@ -52,5 +72,111 @@ final class UpgradeBetaScenarios {
           EnchantingScenarios.closeScreen(h);
         });
     return "beta: Sharpness V offers Advanced Sharpness I, and buying it swaps the tier";
+  }
+
+  /**
+   * Smite V beside Advanced Sharpness V offers no Advanced Smite node, and a forged buy changes
+   * nothing.
+   */
+  private static String advancedSmiteClashHidden(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 3540, ADVANCED_SMITE);
+    UpgradeScenarios.withCosts(
+        h,
+        UpgradeScenarios.enabled(ADVANCED_SMITE, 5),
+        () -> {
+          UpgradeScenarios.giveSword(h, pair(SMITE, 5, ADVANCED_SHARPNESS, 5));
+          EnchantingScenarios.openTable(h, table);
+          EnchantScenarios.load(h, Items.DIAMOND_SWORD, 0, EnchantScenarios::tool);
+          EnchantScenarios.loadLapis(h);
+          EnchantScenarios.give(h, EMERALD, Items.EMERALD, 0, 2);
+          EnchantScenarios.load(h, Items.EMERALD, 0, EnchantScenarios::cost);
+          EnchantScenarios.awaitNode(h, SMITE, 5);
+          boolean smiteShown = h.onClient(() -> UpgradeScenarios.hasNode(SMITE, 5));
+          h.check(smiteShown, "Smite V has no node at its level");
+          boolean upgradeShown = h.onClient(() -> UpgradeScenarios.hasNode(SMITE, UPGRADE_NODE));
+          h.check(!upgradeShown, "Advanced Smite is offered beside Advanced Sharpness");
+          UpgradeScenarios.refusePurchase(h, ADVANCED_SMITE, 1);
+          h.check(UpgradeScenarios.level(h, Enchantments.SMITE) == 5, "Smite V was changed");
+          h.check(
+              UpgradeScenarios.level(h, UpgradeScenarios.enchantmentOf(ADVANCED_SHARPNESS)) == 5,
+              "Advanced Sharpness V was changed");
+          h.check(
+              UpgradeScenarios.level(h, UpgradeScenarios.enchantmentOf(ADVANCED_SMITE)) == 0,
+              "Advanced Smite was added to the sword");
+          h.check(EnchantScenarios.costCount(h) == 2, "the emeralds were taken");
+          EnchantingScenarios.closeScreen(h);
+        });
+    return "Smite V beside Advanced Sharpness V offers no Advanced Smite, and a forged buy"
+        + " is refused";
+  }
+
+  /**
+   * Advanced Sharpness V beside Spell Breaker offers no Supreme Sharpness node, and a forged buy
+   * changes nothing.
+   */
+  private static String supremeSharpnessClashHidden(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 3560, SUPREME_SHARPNESS);
+    UpgradeScenarios.withCosts(
+        h,
+        UpgradeScenarios.enabledBoth(ADVANCED_SHARPNESS, SUPREME_SHARPNESS, 5),
+        () -> {
+          UpgradeScenarios.giveSword(h, pair(ADVANCED_SHARPNESS, 5, SPELL_BREAKER, 1));
+          EnchantingScenarios.openTable(h, table);
+          EnchantScenarios.load(h, Items.DIAMOND_SWORD, 0, EnchantScenarios::tool);
+          EnchantScenarios.loadLapis(h);
+          EnchantScenarios.give(h, EMERALD, Items.EMERALD, 0, 2);
+          EnchantScenarios.load(h, Items.EMERALD, 0, EnchantScenarios::cost);
+          EnchantScenarios.awaitNode(h, ADVANCED_SHARPNESS, 5);
+          boolean upgradeShown =
+              h.onClient(() -> UpgradeScenarios.hasNode(ADVANCED_SHARPNESS, UPGRADE_NODE));
+          h.check(!upgradeShown, "Supreme Sharpness is offered beside Spell Breaker");
+          UpgradeScenarios.refusePurchase(h, SUPREME_SHARPNESS, 1);
+          h.check(
+              UpgradeScenarios.level(h, UpgradeScenarios.enchantmentOf(ADVANCED_SHARPNESS)) == 5,
+              "Advanced Sharpness V was changed");
+          h.check(
+              UpgradeScenarios.level(h, UpgradeScenarios.enchantmentOf(SPELL_BREAKER)) == 1,
+              "Spell Breaker was changed");
+          h.check(
+              UpgradeScenarios.level(h, UpgradeScenarios.enchantmentOf(SUPREME_SHARPNESS)) == 0,
+              "Supreme Sharpness was added to the sword");
+          h.check(EnchantScenarios.costCount(h) == 2, "the emeralds were taken");
+          EnchantingScenarios.closeScreen(h);
+        });
+    return "Advanced Sharpness V beside Spell Breaker offers no Supreme Sharpness, and a forged buy"
+        + " is refused";
+  }
+
+  /** Smite V alone still offers Advanced Smite I, and buying it swaps the tier. */
+  private static String smiteAloneStillUpgrades(Harness h) throws Exception {
+    BlockPos table = EnchantScenarios.setUp(h, 3580, ADVANCED_SMITE);
+    UpgradeScenarios.withCosts(
+        h,
+        UpgradeScenarios.enabled(ADVANCED_SMITE, 5),
+        () -> {
+          UpgradeScenarios.giveSword(h, UpgradeScenarios.sword(SMITE, 5));
+          EnchantingScenarios.openTable(h, table);
+          EnchantScenarios.load(h, Items.DIAMOND_SWORD, 0, EnchantScenarios::tool);
+          EnchantScenarios.loadLapis(h);
+          EnchantScenarios.give(h, EMERALD, Items.EMERALD, 0, 2);
+          EnchantScenarios.load(h, Items.EMERALD, 0, EnchantScenarios::cost);
+          EnchantScenarios.awaitNode(h, SMITE, UPGRADE_NODE);
+          EnchantScenarios.clickNode(h, SMITE, UPGRADE_NODE);
+          EnchantScenarios.awaitServerEnchant(h, UpgradeScenarios.enchantmentOf(ADVANCED_SMITE), 1);
+          h.check(
+              UpgradeScenarios.level(h, Enchantments.SMITE) == 0, "Smite V is still on the sword");
+          h.check(EnchantScenarios.costCount(h) == 1, "emerald is not 1 (cost 1 of 2)");
+          EnchantingScenarios.closeScreen(h);
+        });
+    return "Smite V alone offers Advanced Smite I, and buying it swaps the tier";
+  }
+
+  /** A sword with two enchantments at their levels, in the order given. */
+  private static Map<Enchantment, Integer> pair(
+      String first, int firstLevel, String second, int secondLevel) {
+    Map<Enchantment, Integer> enchantments = new LinkedHashMap<>();
+    enchantments.put(UpgradeScenarios.enchantmentOf(first), firstLevel);
+    enchantments.put(UpgradeScenarios.enchantmentOf(second), secondLevel);
+    return enchantments;
   }
 }
