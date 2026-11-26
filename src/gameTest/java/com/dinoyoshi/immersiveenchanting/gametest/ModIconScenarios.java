@@ -26,8 +26,10 @@ final class ModIconScenarios {
   private ModIconScenarios() {}
 
   static List<Scenario> all() {
-    return Collections.singletonList(
-        new Scenario("mod-icon-override", ModIconScenarios::overrideReplacesIcon));
+    return Scenario.inLaunch(
+        Scenario.Launch.SME_STABLE,
+        Collections.singletonList(
+            new Scenario("mod-icon-override", ModIconScenarios::overrideReplacesIcon)));
   }
 
   /**

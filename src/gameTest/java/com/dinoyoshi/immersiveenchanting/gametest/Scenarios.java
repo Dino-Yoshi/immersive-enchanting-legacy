@@ -51,6 +51,9 @@ final class Scenarios {
   /** The registry namespace of So Many Enchantments, which the test runs load from libs/test. */
   static final String SME_PREFIX = "somanyenchantments:";
 
+  /** The mod id of So Many Enchantments. */
+  private static final String SME_MODID = "somanyenchantments";
+
   /** Whether the id belongs to So Many Enchantments, the test-only mod. */
   static boolean isTestMod(String id) {
     return id.startsWith(SME_PREFIX);
@@ -68,7 +71,12 @@ final class Scenarios {
         new ArrayList<>(
             Arrays.asList(
                 new Scenario("smoke", Scenarios::smoke),
-                new Scenario("sme-enchantments-registered", Scenarios::smeEnchantmentsRegistered),
+                new Scenario(
+                    "sme-enchantments-registered",
+                    Scenario.Launch.SME_STABLE,
+                    Scenarios::smeEnchantmentsRegistered),
+                new Scenario(
+                    "sme-default-smoke", Scenario.Launch.SME_DEFAULT, Scenarios::smeDefaultSmoke),
                 new Scenario("window-sizing", Scenarios::windowSizing),
                 new Scenario("ancient-book-tooltip", Scenarios::ancientBookTooltip),
                 new Scenario("cost-override", Scenarios::costOverride),
@@ -472,6 +480,14 @@ final class Scenarios {
     long count = ids.stream().filter(id -> id.startsWith(SME_PREFIX)).count();
     h.check(count > 0, "no " + SME_PREFIX + " enchantment is registered, out of " + ids.size());
     return count + " " + SME_PREFIX + " enchantments are registered";
+  }
+
+  /**
+   * The world loads with So Many Enchantments on its default config, and its enchantments exist.
+   */
+  private static String smeDefaultSmoke(Harness h) throws Exception {
+    h.check(Loader.isModLoaded(SME_MODID), "So Many Enchantments is not loaded");
+    return smoke(h) + "; " + smeEnchantmentsRegistered(h);
   }
 
   /** Books from /give show upstream's tooltip lines, and the added-by line follows the config. */

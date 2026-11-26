@@ -2,7 +2,10 @@ package com.dinoyoshi.immersiveenchanting.gametest;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import org.lwjgl.opengl.Display;
@@ -14,6 +17,15 @@ final class Suite {
   private static final String ONLY_PROPERTY = "immersiveenchanting.gameTestOnly";
   private static final String SKIP_PROPERTY = "immersiveenchanting.gameTestSkip";
   private static final String REPEAT_PROPERTY = "immersiveenchanting.gameTestRepeat";
+  private static final String LAUNCH_PROPERTY = "immersiveenchanting.gameTestLaunch";
+  private static final String SHARD_PROPERTY = "immersiveenchanting.gameTestShard";
+  private static final String SHARD_START_PROPERTY = "immersiveenchanting.gameTestShardStart";
+  private static final String FAIL_FAST_PROPERTY = "immersiveenchanting.gameTestFailFast";
+
+  /** The scenarios that run first under fail-fast, so a broken setup shows at once. */
+  private static final Set<String> SMOKE =
+      new HashSet<>(Arrays.asList("smoke", "sme-enchantments-registered", "sme-default-smoke"));
+
   private static final String WORLD_NAME = "immersiveenchanting-gametest";
   private static final String REPORT_PROPERTY = "immersiveenchanting.gameTestReport";
   private static final String PHASE_PROPERTY = "immersiveenchanting.gameTestPhase";
@@ -23,6 +35,7 @@ final class Suite {
   private static final boolean PREVIEW = Boolean.getBoolean("immersiveenchanting.gameTestPreview");
   private static final boolean MAXIMIZED =
       Boolean.getBoolean("immersiveenchanting.gameTestMaximized");
+  private static final boolean FAIL_FAST = Boolean.getBoolean(FAIL_FAST_PROPERTY);
 
   private final Harness harness;
   private final Report report =
@@ -81,10 +94,18 @@ final class Suite {
         Report.note(
             "MAXIMIZED functional run; sizing and fidelity scenarios require a separate fixed-frame run");
       }
-      for (int round = 0; round < repeat(); round++) {
-        for (Scenario scenario : scenarios) {
-          if (selected(scenario) && (!MAXIMIZED || !requiresFixedFrame(scenario))) {
-            runScenario(scenario);
+      List<Scenario> chosen = chosen(scenarios);
+      boolean stopped = false;
+      for (int round = 0; round < repeat() && !stopped; round++) {
+        for (Scenario scenario : chosen) {
+          if (MAXIMIZED && requiresFixedFrame(scenario)) {
+            continue;
+          }
+          runScenario(scenario);
+          if (FAIL_FAST && report.failed() > 0) {
+            Report.note("FAIL FAST stopped after " + scenario.name);
+            stopped = true;
+            break;
           }
         }
       }
@@ -128,6 +149,54 @@ final class Suite {
     report.write();
     // A hard exit skips the client's shutdown hook, which can wait forever on the stopped server.
     FMLCommonHandler.instance().exitJava(code, true);
+  }
+
+  /**
+   * The scenarios this run plays: those of its launch whose name passes the name filters and that
+   * fall in its shard, in order. Under fail-fast the smoke scenarios come first.
+   */
+  private static List<Scenario> chosen(List<Scenario> scenarios) {
+    List<Scenario> result = new ArrayList<>();
+    for (Scenario scenario : scenarios) {
+      if (inLaunch(scenario) && selected(scenario) && inShard(scenarios, scenario)) {
+        result.add(scenario);
+      }
+    }
+    if (FAIL_FAST) {
+      result.sort((a, b) -> Boolean.compare(!SMOKE.contains(a.name), !SMOKE.contains(b.name)));
+    }
+    return result;
+  }
+
+  /**
+   * Two shards split the scenario list at the shard start, a scenario name: shard 1/2 runs the
+   * scenarios before it, 2/2 the rest. The split keeps scenarios that share state in one run.
+   */
+  private static boolean inShard(List<Scenario> scenarios, Scenario scenario) {
+    String shard = System.getProperty(SHARD_PROPERTY, "");
+    if (shard.isEmpty()) {
+      return true;
+    }
+    if (!"1/2".equals(shard) && !"2/2".equals(shard)) {
+      throw new IllegalArgumentException("the shard is " + shard + ", not 1/2 or 2/2");
+    }
+    String start = System.getProperty(SHARD_START_PROPERTY, "");
+    int startIndex = -1;
+    for (int i = 0; i < scenarios.size(); i++) {
+      if (scenarios.get(i).name.equals(start)) {
+        startIndex = i;
+      }
+    }
+    if (startIndex < 0) {
+      throw new IllegalArgumentException("no scenario is named " + start + " to start shard 2");
+    }
+    boolean first = scenarios.indexOf(scenario) < startIndex;
+    return first == "1/2".equals(shard);
+  }
+
+  private static boolean inLaunch(Scenario scenario) {
+    String launch = System.getProperty(LAUNCH_PROPERTY, "");
+    return launch.isEmpty() || Scenario.Launch.valueOf(launch) == scenario.launch;
   }
 
   /**
