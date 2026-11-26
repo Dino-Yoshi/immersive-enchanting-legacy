@@ -88,6 +88,8 @@ if [ -n "$self_test" ]; then
   check "" docs/modpack-cost-files.md
   check "./gradlew runGameTestsSmeStable" src/gameTest/resources/sme-configs/dregora-stable/somanyenchantments.cfg
   check "./gradlew runGameTestsSmeBeta" src/gameTest/resources/sme-configs/dregora-beta/somanyenchantments.cfg
+  check "./gradlew test runGameTestsSmeStable runGameTestsSmeDefault runGameTestsSmeBeta -PgameTestOnly=sme-fixture" \
+    src/test/resources/sme-fixtures/dregora-stable.tsv
   check "./gradlew runGameTestsSmeStable runGameTestsSmeDefault -PgameTestOnly=mod,filter" \
     src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/ModFilterScenarios.java
   check "./gradlew test runGameTestLaunches" \

@@ -102,6 +102,7 @@ final class Scenarios {
     scenarios.addAll(ModFilterScenarios.all());
     scenarios.addAll(ModFilterTooltipScenarios.all());
     scenarios.addAll(ModFilterClickScenarios.all());
+    scenarios.addAll(SmeRecipeScenarios.all());
     scenarios.addAll(ModIconScenarios.all());
     scenarios.addAll(NodeApiScenarios.all());
     scenarios.addAll(TooltipApiScenarios.all());
