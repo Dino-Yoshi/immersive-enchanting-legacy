@@ -7,11 +7,14 @@ import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.Equipped
 import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.RemoveHintLine;
 import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.RemoveProgressLine;
 import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.RemovingLine;
+import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.ReplacesLine;
 import com.dinoyoshi.immersiveenchanting.api.description.internal.lines.UnavailableEnchantmentLine;
 import com.dinoyoshi.immersiveenchanting.api.node.internal.EnchantmentNodeData;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.NodeState;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.NodeTooltip;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.util.ResourceLocation;
 
 /**
  * Fills an enchantment node's description from its state: the cost when it is not yet bought,
@@ -31,7 +34,13 @@ public class EnchantLayoutExtension implements DescriptionLayoutExtension {
 
     Node node = tooltip.node();
     if (node.isState(NodeState.UNOBTAINED)) {
-      DescriptionHelper.insertCostLines(tooltip, description);
+      String replaced = replacedName(node);
+      if (replaced == null) {
+        DescriptionHelper.insertCostLines(tooltip, description);
+      } else {
+        description.insertLine(0, new ReplacesLine(replaced));
+        DescriptionHelper.insertCostLines(tooltip, description, 1);
+      }
     } else if (node.isState(NodeState.OBTAINED)) {
       if (tooltip.screen().tooltipManager().isHoldingTooltip()) {
         description.insertLine(0, new RemovingLine());
@@ -45,5 +54,17 @@ public class EnchantLayoutExtension implements DescriptionLayoutExtension {
     } else if (node.isState(NodeState.LOCKED)) {
       description.insertLine(0, new UnavailableEnchantmentLine());
     }
+  }
+
+  /**
+   * The enchantment a tier upgrade node replaces, at the level it has on the item, or null for any
+   * other node. An upgrade node sits on its source's branch, one past the source's last level.
+   */
+  private static String replacedName(Node node) {
+    if (node.costId().equals(node.branchId())) {
+      return null;
+    }
+    Enchantment source = Enchantment.REGISTRY.getObject(new ResourceLocation(node.branchId()));
+    return source == null ? null : source.getTranslatedName(node.getPosition());
   }
 }

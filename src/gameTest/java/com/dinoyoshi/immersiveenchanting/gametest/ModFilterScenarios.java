@@ -47,10 +47,13 @@ final class ModFilterScenarios {
   private ModFilterScenarios() {}
 
   static List<Scenario> all() {
-    return Arrays.asList(
-        new Scenario("tab-shows-mod-filters", ModFilterScenarios::tabShowsModFilters),
-        new Scenario("plain-book-lists-every-mod", ModFilterScenarios::plainBookListsEveryMod),
-        new Scenario("tab-needs-a-filterable-tool", ModFilterScenarios::tabNeedsAFilterableTool));
+    return Scenario.inLaunch(
+        Scenario.Launch.SME_STABLE,
+        Arrays.asList(
+            new Scenario("tab-shows-mod-filters", ModFilterScenarios::tabShowsModFilters),
+            new Scenario("plain-book-lists-every-mod", ModFilterScenarios::plainBookListsEveryMod),
+            new Scenario(
+                "tab-needs-a-filterable-tool", ModFilterScenarios::tabNeedsAFilterableTool)));
   }
 
   /**

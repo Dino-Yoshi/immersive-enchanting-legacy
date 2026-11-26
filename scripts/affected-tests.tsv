@@ -1,0 +1,29 @@
+# Maps changed paths to the Gradle tasks that test them. Read by scripts/affected-tests.sh.
+# Columns: a bash glob for the changed path, the Gradle tasks to run, and the scenario filter
+# (-PgameTestOnly) or "-" for every scenario of those tasks. The first matching row wins, so
+# specific rows come first. A path that matches no row means "run everything".
+docs/*	-	-
+*.md	-	-
+.scratch/*	-	-
+scripts/affected-tests.*	-	-
+build.gradle	test runGameTestLaunches runServerTests	-
+gradle.properties	test runGameTestLaunches runServerTests	-
+src/test/resources/sme-fixtures/*	test runGameTestsSmeStable runGameTestsSmeDefault runGameTestsSmeBeta	sme-fixture
+src/test/*	test	-
+src/gameTest/resources/sme-configs/dregora-beta/*	runGameTestsSmeBeta	-
+src/gameTest/resources/sme-configs/*	runGameTestsSmeStable	-
+src/gameTest/resources/sme-costs/*	runGameTestsSmeStable runGameTestsSmeDefault	-
+src/gameTest/resources/dedicated/*	runServerTests	-
+src/gameTest/resources/overrides/mod_icons.json	runGameTestsSmeStable	mod-icon
+src/gameTest/resources/overrides/*	runGameTestsNoSme	-
+src/gameTest/resources/*	runGameTestLaunches	-
+src/gameTest/java/*/gametest/ModFilter*.java	runGameTestsSmeStable runGameTestsSmeDefault	mod,filter
+src/gameTest/java/*/gametest/ModIconScenarios.java	runGameTestsSmeStable	mod-icon
+src/gameTest/java/*/gametest/SmeRecipeScenarios.java	runGameTestsSmeStable runGameTestsSmeDefault runGameTestsSmeBeta	sme-fixture
+src/gameTest/java/*/gametest/Dedicated*.java	runServerTests	-
+src/gameTest/java/*/gametest/Harness.java	runGameTestLaunches runServerTests	-
+src/gameTest/java/*/gametest/Suite.java	runGameTestLaunches runServerTests	-
+src/gameTest/java/*/gametest/Report.java	runGameTestLaunches runServerTests	-
+src/gameTest/java/*	runGameTestLaunches	-
+src/main/java/*/gui/*	test runGameTestLaunches	-
+src/main/java/*	test runGameTestLaunches runServerTests	-

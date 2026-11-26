@@ -74,11 +74,11 @@ public final class DescriptionHelper {
   /** Inserts the cost lines from lineStart down, or a red error in their place. */
   public static void insertCostLines(
       NodeTooltip tooltip, DescriptionLayout description, int lineStart) {
-    String branch = tooltip.node().branchId();
+    String enchantment = tooltip.node().costId();
     CostRegistry registry = CostRegistry.client();
-    if (!registry.isRegistered(branch)) {
+    if (!registry.isRegistered(enchantment)) {
       lineWrap(
-          I18n.format("immersiveenchanting.tooltip.desc.cost_load_error", fileOf(branch)),
+          I18n.format("immersiveenchanting.tooltip.desc.cost_load_error", fileOf(enchantment)),
           DEFAULT_LINE_WIDTH,
           description,
           lineStart);
@@ -94,7 +94,7 @@ public final class DescriptionHelper {
     }
     if (tooltip.screen().enchantmentCostRenderer().getCurrentRenderedCost() == null) {
       lineWrap(
-          I18n.format("immersiveenchanting.tooltip.desc.no_cost_data", fileOf(branch)),
+          I18n.format("immersiveenchanting.tooltip.desc.no_cost_data", fileOf(enchantment)),
           DEFAULT_LINE_WIDTH,
           description,
           lineStart);

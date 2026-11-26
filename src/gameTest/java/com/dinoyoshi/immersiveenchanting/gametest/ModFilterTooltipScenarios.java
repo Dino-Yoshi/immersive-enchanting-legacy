@@ -24,10 +24,12 @@ final class ModFilterTooltipScenarios {
   private ModFilterTooltipScenarios() {}
 
   static List<Scenario> all() {
-    return Arrays.asList(
-        new Scenario("filter-tooltip-text", ModFilterTooltipScenarios::tooltipText),
-        new Scenario("filter-tooltip-unlockable", ModFilterTooltipScenarios::tooltipUnlockable),
-        new Scenario("filter-hover-sound", ModFilterTooltipScenarios::hoverSound));
+    return Scenario.inLaunch(
+        Scenario.Launch.SME_STABLE,
+        Arrays.asList(
+            new Scenario("filter-tooltip-text", ModFilterTooltipScenarios::tooltipText),
+            new Scenario("filter-tooltip-unlockable", ModFilterTooltipScenarios::tooltipUnlockable),
+            new Scenario("filter-hover-sound", ModFilterTooltipScenarios::hoverSound)));
   }
 
   /**

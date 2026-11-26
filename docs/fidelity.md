@@ -202,6 +202,10 @@ Against upstream's reference shots 19a to 19e (scenario `19-mod-filters`):
 - The port's test runs load So Many Enchantments, so the filter view has an extra "Rin's So Many Enchantments?" node with the Ancient Book icon. Upstream's reference is vanilla only and has no such node. The extra node changes the branch angles and positions in 19b to 19d.
 - The 19a and 19e frames differ in about 0.9% of their pixels: the sky, the hotbar and the inventory edges. The world and HUD differences are the ones the section below excludes. The enchantment tree itself matches.
 
+## So Many Enchantments tier upgrades
+
+This is a port-only addition with no upstream counterpart. With So Many Enchantments 1.0.8 or newer, the table continues an enchantment's branch into SME's next tier. Without SME, or with an older SME, the addition is inert and the table is unchanged. The decision is in ADR 0004, and the pack maker's guide is in `docs/modpack-cost-files.md` under "Tier upgrades with So Many Enchantments".
+
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.

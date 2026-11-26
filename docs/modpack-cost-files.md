@@ -132,3 +132,47 @@ The same folder works for vanilla enchantments. Put a file at
 `config/immersiveenchanting/enchantment_costs/minecraft/sharpness.json`
 and it replaces the built-in Sharpness costs completely. Delete the file
 and restart to go back to the default.
+
+## Tier upgrades with So Many Enchantments
+
+With So Many Enchantments (SME) 1.0.8 or newer, an enchantment at its max
+level continues into SME's next tier. Sharpness V is followed by Advanced
+Sharpness I on the same branch. Buying that node replaces the old
+enchantment with the new one, so Sharpness V is gone afterwards. The
+node's tooltip names the enchantment it replaces.
+
+The upgrade is priced by the resulting tier's own cost file, at the
+resulting level. For Advanced Sharpness I, that is
+`somanyenchantments/advancedsharpness.json`, level 1. You set up nothing
+else, and no extra file is needed.
+
+The resulting tier's Ancient Book must be in the Bookshelf ring, the same
+as for any enchantment.
+
+Some tiers are upgrade-only. A tier that SME upgrades into is not sold
+directly. It is offered only as the upgrade node, or as its own branch once
+the item already has it. Vanilla enchantments are always sold directly.
+Lesser tiers stay ordinary enchantments, and nothing leads from them into
+vanilla.
+
+Removing the last level of an upgraded tier leaves the previous tier at its
+max level. Removing Advanced Sharpness I leaves Sharpness V.
+
+SME's live upgrade list decides which upgrades exist, not the config text.
+Dregora's tier order lists Fire Aspect, then Advanced Fire Aspect, then
+Supreme Fire Aspect. Advanced Fire Aspect is disabled there, so the table
+offers Fire Aspect II, then Supreme Fire Aspect I. Thorns stops at Burning
+Thorns. SME's tier order, enabled enchantments and Tier Upgrade Mode carry
+straight into the table. Upgrading is off when either "Enable Upgrading
+Mechanic" or "Allow Enchantment Tier Upgrades" is false.
+
+Some of SME's upgrading settings do not apply at this table. These are its
+upgrade tokens, its XP formula, its bookshelf requirement, its fail and
+curse chance, its anvil repair cost, and its "only allow on books" rule.
+Price and unlock come from this folder alone.
+
+If the resulting tier has no cost file, its upgrade node shows the usual
+"no cost data" error and can't be bought. If its cost file disables it, the
+node is hidden.
+
+On a server, the server's SME setup decides what every player sees.

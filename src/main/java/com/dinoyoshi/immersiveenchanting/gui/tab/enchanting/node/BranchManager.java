@@ -34,6 +34,15 @@ public final class BranchManager {
     return cachedBranches;
   }
 
+  /** The node count of the longest built branch, which the canvas must fit. */
+  public int longestBranch() {
+    int longest = 0;
+    for (NodeBranch branch : cachedBranches) {
+      longest = Math.max(longest, branch.nodes().size());
+    }
+    return longest;
+  }
+
   public List<Node> getAllNodes() {
     List<Node> result = new ArrayList<>();
     for (NodeBranch branch : cachedBranches) {

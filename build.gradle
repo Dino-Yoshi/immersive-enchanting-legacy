@@ -61,6 +61,8 @@ configurations {
 }
 
 dependencies {
+    // So Many Enchantments is read only when present, so it is compile-only and never bundled.
+    compileOnly rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
     testMods rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
     testMods files('libs/test/FermiumBooter-1.6.3.jar')
 }
@@ -105,69 +107,179 @@ sourceSets {
     }
 }
 
-// Scenario suite for the in-game behavior. Needs a display, so it is kept out of build and check.
-tasks.register('runGameTests', JavaExec) {
+// Game launches. Each scenario runs in exactly one launch (Scenario.Launch in the gametest source):
+//   runGameTests              one client with So Many Enchantments, its cost files and every scenario. This
+//                             is the hand-play path too: runGameTests -PgameTestOnly=<x> -PgameTestMaximized=true
+//                             loads SME, so the SME scenarios and hand play work.
+//   runGameTestsNoSme         launch A: no SME jars, every NO_SME scenario, in two shards
+//                             (runGameTestsNoSmeShard1 and Shard2). Their reports are combined into
+//                             build/game-tests-no-sme/report.txt.
+//   runGameTestsSmeStable     launch B: SME with a committed copy of Dregora stable's config, the SME_STABLE scenarios.
+//   runGameTestsSmeDefault    launch C: SME with its generated default config and the disabled cost files, the
+//                             SME_DEFAULT scenarios. The mod filter click scenario needs that config: under
+//                             Dregora stable's config its enchantments do not apply to a diamond sword.
+//   runGameTestsSmeBeta       launch D: SME with a copy of Dregora v1.2.0 beta's config, the SME_BETA scenarios.
+//   runGameTestLaunches       all of A, B, C and D, one after another.
+// -PgameTestFailFast=true stops each run at its first failing scenario, after its smoke scenarios.
+// The dedicated-server check (runServerTests) keeps So Many Enchantments. Launches run with --continue
+// when one of them should not stop the others.
+def smeConfigDir = 'src/gameTest/resources/sme-configs'
+// Runs the in-game scenarios in one dev client. The options pick the So Many Enchantments setup:
+//   sme          loads the test mods (their coremod, mixin tweaker and refmap) and runs with them;
+//   smeConfig    'dregora-stable' copies the committed config into the game, 'default' deletes it so SME
+//                writes its defaults;
+//   smeCosts     copies the disabled cost files that keep SME's enchantments out of the table;
+//   launch       the Scenario.Launch name whose scenarios run, or none for every scenario;
+//   shard        '1/2' or '2/2' runs the scenarios before or from shardStart, a scenario name, so the
+//                two shards split the list in order and scenarios that share state stay together.
+def gameTestLaunch = { String taskName, String text, String gameFolder, String reportFolder, Map options ->
+  tasks.register(taskName, JavaExec) {
     group = 'verification'
-    description = 'Runs the in-game scenarios in a dev client and fails when one fails.'
+    description = text
     dependsOn tasks.named('gameTestClasses')
     dependsOn { tasks.named('runClient').get().dependsOn }
     dependsOn tasks.named('generateForgeSrgMappings')
     // The client classpath includes the launcher jar, which only this task builds.
     dependsOn tasks.named('packageMcLauncher')
     ignoreExitValue = false
-    def outputDir = layout.buildDirectory.dir('game-tests')
-    def gameDir = layout.projectDirectory.dir('run/game-tests')
+    def outputDir = layout.buildDirectory.dir(reportFolder)
+    def gameDir = layout.projectDirectory.dir(gameFolder)
     doFirst {
-        def client = tasks.named('runClient').get()
-        gameDir.asFile.mkdirs()
-        outputDir.get().asFile.mkdirs()
-        // A cost override in the config folder, in place before boot, for the cost-override scenario.
-        def overrideSource = layout.projectDirectory.file('src/gameTest/resources/overrides/minecraft/knockback.json').asFile
-        def overrideTarget = new File(gameDir.asFile, 'config/immersiveenchanting/enchantment_costs/minecraft/knockback.json')
-        overrideTarget.parentFile.mkdirs()
-        java.nio.file.Files.copy(overrideSource.toPath(), overrideTarget.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+      def client = tasks.named('runClient').get()
+      def gameConfig = new File(gameDir.asFile, 'config')
+      gameDir.asFile.mkdirs()
+      outputDir.get().asFile.mkdirs()
+      // A cost override in the config folder, in place before boot, for the cost-override scenario.
+      def overrideSource = layout.projectDirectory.file('src/gameTest/resources/overrides/minecraft/knockback.json').asFile
+      def overrideTarget = new File(gameConfig, 'immersiveenchanting/enchantment_costs/minecraft/knockback.json')
+      overrideTarget.parentFile.mkdirs()
+      java.nio.file.Files.copy(overrideSource.toPath(), overrideTarget.toPath(),
+              java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+      if (options.smeConfig == 'default') {
+        new File(gameConfig, 'somanyenchantments.cfg').delete()
+      } else if (options.smeConfig != null) {
+        project.copy {
+          from layout.projectDirectory.dir("${smeConfigDir}/${options.smeConfig}")
+          into gameConfig
+        }
+      }
+      if (options.smeCosts) {
         // Disabled cost files for So Many Enchantments, so its enchantments stay out of the table.
         project.copy {
-            from layout.projectDirectory.dir(smeCostDir + '/somanyenchantments')
-            into new File(gameDir.asFile, 'config/immersiveenchanting/enchantment_costs/somanyenchantments')
+          from layout.projectDirectory.dir('src/gameTest/resources/sme-costs/somanyenchantments')
+          into new File(gameConfig, 'immersiveenchanting/enchantment_costs/somanyenchantments')
         }
-        mainClass.set(client.mainClass.get())
-        classpath = client.classpath + sourceSets.gameTest.output + configurations.testMods
-        // The game folder is the game-tests folder, so its config and saves stay out of run/.
-        def clientArgs = new ArrayList<String>(client.calculateArgs())
-        def gameDirArg = clientArgs.indexOf('--gameDir')
-        if (gameDirArg >= 0) {
-            clientArgs[gameDirArg + 1] = gameDir.asFile.absolutePath
-        }
-        // The frame the reference runner also uses: 940x498 at GUI scale 2, so screenshots compare
-        // pixel for pixel. 940x498 is the smallest window the reference's Minecraft allows.
-        clientArgs.addAll(['--width', '940', '--height', '498'])
+      }
+      mainClass.set(client.mainClass.get())
+      classpath = options.sme ? client.classpath + sourceSets.gameTest.output + configurations.testMods
+              : client.classpath + sourceSets.gameTest.output
+      // The game folder is the launch's own folder, so its config and saves stay out of run/.
+      def clientArgs = new ArrayList<String>(client.calculateArgs())
+      def gameDirArg = clientArgs.indexOf('--gameDir')
+      if (gameDirArg >= 0) {
+        clientArgs[gameDirArg + 1] = gameDir.asFile.absolutePath
+      }
+      // The frame the reference runner also uses: 940x498 at GUI scale 2, so screenshots compare
+      // pixel for pixel. 940x498 is the smallest window the reference's Minecraft allows.
+      clientArgs.addAll(['--width', '940', '--height', '498'])
+      if (options.sme) {
         clientArgs.addAll(testModProgramArgs)
-        def options = new File(gameDir.asFile, 'options.txt')
-        def optionLines = options.exists() ? options.readLines() : []
-        def pinned = optionLines.collect { it.startsWith('guiScale:') ? 'guiScale:2' : it }
-        if (!optionLines.any { it.startsWith('guiScale:') }) {
-            pinned << 'guiScale:2'
+      }
+      def optionsFile = new File(gameDir.asFile, 'options.txt')
+      def optionLines = optionsFile.exists() ? optionsFile.readLines() : []
+      def pinned = optionLines.collect { it.startsWith('guiScale:') ? 'guiScale:2' : it }
+      if (!optionLines.any { it.startsWith('guiScale:') }) {
+        pinned << 'guiScale:2'
+      }
+      optionsFile.text = pinned.join('\n') + '\n'
+      args = clientArgs
+      def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
+      jvmArgs = client.calculateJvmArgs() + props + (options.sme ? testModJvmArgs() : []) + [
+          "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
+          "-Dimmersiveenchanting.gameTestDir=${outputDir.get().asFile.absolutePath}"
+      ]
+      if (options.sme) {
+        jvmArgs "-Dimmersiveenchanting.smeFixtureDir=${layout.projectDirectory.dir('src/test/resources/sme-fixtures').asFile.absolutePath}"
+      }
+      if (options.launch != null) {
+        jvmArgs "-Dimmersiveenchanting.gameTestLaunch=${options.launch}"
+      }
+      if (options.shard != null) {
+        jvmArgs "-Dimmersiveenchanting.gameTestShard=${options.shard}"
+        jvmArgs "-Dimmersiveenchanting.gameTestShardStart=${options.shardStart}"
+      }
+      // -PgameTestPreview=true opens the reference scene for manual inspection and stays open.
+      // -PgameTestOnly=<name,...> and -PgameTestRepeat=<n> narrow the automated run.
+      // -PgameTestMaximized=true runs functional scenarios maximized, omitting fixed-frame checks.
+      // -PgameTestSkip=<name,...> leaves out the scenarios whose name contains one of the filters.
+      // -PgameTestFailFast=true runs the smoke scenarios first and stops at the first failure.
+      ['gameTestOnly', 'gameTestSkip', 'gameTestRepeat', 'gameTestPreview', 'gameTestMaximized', 'gameTestWorkspace',
+       'gameTestFailFast'].each { name ->
+        if (project.hasProperty(name)) {
+          jvmArgs "-Dimmersiveenchanting.${name}=${project.property(name)}"
         }
-        options.text = pinned.join('\n') + '\n'
-        args = clientArgs
-        def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
-        jvmArgs = client.calculateJvmArgs() + props + testModJvmArgs() + [
-            "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
-            "-Dimmersiveenchanting.gameTestDir=${outputDir.get().asFile.absolutePath}"
-        ]
-        // -PgameTestPreview=true opens the reference scene for manual inspection and stays open.
-        // -PgameTestOnly=<name,...> and -PgameTestRepeat=<n> narrow the automated run.
-        // -PgameTestMaximized=true runs functional scenarios maximized, omitting fixed-frame checks.
-        // -PgameTestSkip=<name,...> leaves out the scenarios whose name contains one of the filters.
-        ['gameTestOnly', 'gameTestSkip', 'gameTestRepeat', 'gameTestPreview', 'gameTestMaximized', 'gameTestWorkspace'].each { name ->
-            if (project.hasProperty(name)) {
-                jvmArgs "-Dimmersiveenchanting.${name}=${project.property(name)}"
-            }
-        }
-        workingDir = gameDir.asFile
+      }
+      workingDir = gameDir.asFile
     }
+  }
+}
+
+gameTestLaunch('runGameTests', 'Runs the in-game scenarios in one dev client with So Many Enchantments and fails when one fails.',
+        'run/game-tests', 'game-tests', [sme: true, smeCosts: true])
+
+def noSmeShard1 = gameTestLaunch('runGameTestsNoSmeShard1',
+        'Launch A, shard 1 of 2: the scenarios that need no So Many Enchantments, without its jars.',
+        'run/game-tests-a1', 'game-tests-a1', [sme: false, launch: 'NO_SME', shard: '1/2', shardStart: 'enchant-all-bow'])
+def noSmeShard2 = gameTestLaunch('runGameTestsNoSmeShard2',
+        'Launch A, shard 2 of 2: the scenarios that need no So Many Enchantments, without its jars.',
+        'run/game-tests-a2', 'game-tests-a2', [sme: false, launch: 'NO_SME', shard: '2/2', shardStart: 'enchant-all-bow'])
+gameTestLaunch('runGameTestsSmeStable',
+        'Launch B: the So Many Enchantments scenarios on a copy of Dregora stable\'s So Many Enchantments config.',
+        'run/game-tests-b', 'game-tests-b',
+        [sme: true, smeConfig: 'dregora-stable', smeCosts: true, launch: 'SME_STABLE'])
+gameTestLaunch('runGameTestsSmeDefault',
+        'Launch C: So Many Enchantments on its generated default config, with the scenarios that need that config.',
+        'run/game-tests-c', 'game-tests-c',
+        [sme: true, smeConfig: 'default', smeCosts: true, launch: 'SME_DEFAULT'])
+gameTestLaunch('runGameTestsSmeBeta',
+        'Launch D: So Many Enchantments on a copy of Dregora v1.2.0 beta\'s So Many Enchantments config.',
+        'run/game-tests-d', 'game-tests-d',
+        [sme: true, smeConfig: 'dregora-beta', smeCosts: true, launch: 'SME_BETA'])
+
+// Launch A's two shards, combined into one report that fails when either shard has a failure.
+def noSmeCombined = layout.buildDirectory.file('game-tests-no-sme/report.txt')
+tasks.register('runGameTestsNoSme') {
+  group = 'verification'
+  description = 'Launch A: runs both shards of the scenarios that need no So Many Enchantments and combines their reports.'
+  dependsOn noSmeShard1, noSmeShard2
+  finalizedBy 'combineNoSmeGameTestReports'
+}
+tasks.register('combineNoSmeGameTestReports') {
+  group = 'verification'
+  description = 'Combines the two launch A shard reports into build/game-tests-no-sme/report.txt.'
+  doLast {
+    def lines = []
+    ['game-tests-a1', 'game-tests-a2'].each { folder ->
+      def report = layout.buildDirectory.file("${folder}/report.txt").get().asFile
+      if (!report.exists()) {
+        throw new GradleException("launch A wrote no report at ${report}")
+      }
+      lines += report.readLines().findAll { it.startsWith('PASS  ') || it.startsWith('FAIL  ') }
+    }
+    def failed = lines.count { it.startsWith('FAIL  ') }
+    lines << "SUMMARY  ${lines.size() - failed} passed, ${failed} failed"
+    noSmeCombined.get().asFile.parentFile.mkdirs()
+    noSmeCombined.get().asFile.text = lines.join('\n') + '\n'
+    if (failed > 0) {
+      throw new GradleException("launch A has ${failed} failing scenario(s), see ${noSmeCombined.get().asFile}")
+    }
+  }
+}
+
+tasks.register('runGameTestLaunches') {
+  group = 'verification'
+  description = 'Runs every game launch: A (two shards, combined), B, C and D.'
+  dependsOn 'runGameTestsNoSme', 'runGameTestsSmeStable', 'runGameTestsSmeDefault', 'runGameTestsSmeBeta'
 }
 
 // Dedicated-server check: boots a dedicated server with server-only overrides, joins it with a dev client
@@ -394,6 +506,38 @@ enable-query=false
         checkLog(new File(logs, 'latest.log'), 'worldgen: ')
         checkCrash('worldgen: ')
         checkReport(outputDir.get().file('report-worldgen.txt').asFile, 'worldgen: ')
+
+        // Phase four: the server runs Dregora stable's So Many Enchantments config, with enabled cost files
+        // for the upgrade targets, while the client keeps SME's default config. The client must draw the
+        // server's upgrades. A fresh world, since a world saved under SME's default config asks for a
+        // missing-mappings confirmation. The worldgen server's log is kept under its own name first.
+        new File(logs, 'latest.log').renameTo(new File(logs, 'worldgen.log'))
+        ext.writeServerProperties('sme-sync', 'FLAT', 'false', '')
+        project.copy {
+            from layout.projectDirectory.dir("${smeConfigDir}/dregora-stable")
+            into new File(serverDir, 'config')
+        }
+        project.copy {
+            from layout.projectDirectory.dir('src/gameTest/resources/dedicated-sme-costs/somanyenchantments')
+            into new File(serverDir, 'config/immersiveenchanting/enchantment_costs/somanyenchantments')
+        }
+        def smeSync = startServer('server-console-sme-sync.txt')
+        try {
+            def smeSyncClient = runPhase('sme-sync', 'report-sme-sync.txt', 'client-sme-sync.txt')
+            if (!smeSyncClient.waitFor(1000, java.util.concurrent.TimeUnit.SECONDS)) {
+                smeSyncClient.destroyForcibly().waitFor()
+                problems << 'sme-sync: the client did not finish'
+            }
+            stop(smeSync, 'the sme-sync server')
+        } finally {
+            // A client that fails to start must not leave the server holding the port.
+            if (smeSync.alive) {
+                smeSync.destroyForcibly().waitFor()
+            }
+        }
+        checkLog(new File(logs, 'latest.log'), 'sme-sync: ')
+        checkCrash('sme-sync: ')
+        checkReport(outputDir.get().file('report-sme-sync.txt').asFile, 'sme-sync: ')
 
         if (!problems.isEmpty()) {
             throw new GradleException('runServerTests failed:\n  ' + problems.join('\n  '))

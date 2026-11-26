@@ -40,8 +40,14 @@ final class ModFilterClickScenarios {
 
   static List<Scenario> all() {
     return Arrays.asList(
-        new Scenario("click-mod-filter-narrows-tree", ModFilterClickScenarios::clickNarrowsTree),
-        new Scenario("mod-filter-survives-tool-swap", ModFilterClickScenarios::survivesToolSwap));
+        new Scenario(
+            "click-mod-filter-narrows-tree",
+            Scenario.Launch.SME_DEFAULT,
+            ModFilterClickScenarios::clickNarrowsTree),
+        new Scenario(
+            "mod-filter-survives-tool-swap",
+            Scenario.Launch.SME_STABLE,
+            ModFilterClickScenarios::survivesToolSwap));
   }
 
   /**

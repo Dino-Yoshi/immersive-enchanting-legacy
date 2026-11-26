@@ -26,6 +26,25 @@ public final class CostHelper {
    */
   public static boolean canEnchant(
       EnchantingTableMenu menu, String enchantmentId, int level, EntityPlayer player) {
+    return purchase(menu, enchantmentId, level, player, true);
+  }
+
+  /**
+   * Whether the tool may take an upgrade to the enchantment at the level, and pays for it if so.
+   * Every check of {@link #canEnchant} applies except the next-level one: an upgrade's level can be
+   * above the level the tool has, since the source leaves the tool.
+   */
+  public static boolean canUpgrade(
+      EnchantingTableMenu menu, String enchantmentId, int level, EntityPlayer player) {
+    return purchase(menu, enchantmentId, level, player, false);
+  }
+
+  private static boolean purchase(
+      EnchantingTableMenu menu,
+      String enchantmentId,
+      int level,
+      EntityPlayer player,
+      boolean nextLevelOnly) {
     CostRegistry registry = CostRegistry.server();
     if (!registry.isRegistered(enchantmentId)
         || !registry.isRegistered(CostRegistry.ENCHANTING_FUELS)) {
@@ -49,7 +68,7 @@ public final class CostHelper {
     }
     boolean plainBook = tool.getItem() == Items.BOOK;
     int equipped = EnchantmentUtil.getEnchantmentLevel(tool, enchantment);
-    if (!isNextLevel(plainBook, equipped, level)) {
+    if (nextLevelOnly && !isNextLevel(plainBook, equipped, level)) {
       return false;
     }
     boolean book = plainBook || tool.getItem() == Items.ENCHANTED_BOOK;

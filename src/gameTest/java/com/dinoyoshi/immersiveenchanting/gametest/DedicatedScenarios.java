@@ -1264,7 +1264,7 @@ final class DedicatedScenarios {
   }
 
   /** Holds a named Ancient Book and right-clicks the shelf slot with it, as a player does. */
-  private static void insertBook(Harness h, BlockPos shelf, int slot, Enchantment enchantment)
+  static void insertBook(Harness h, BlockPos shelf, int slot, Enchantment enchantment)
       throws Exception {
     ItemStack book = new ItemStack(ModItems.ANCIENT_BOOK);
     EnchantmentUtil.setStoredEnchantment(book, enchantment);
@@ -1280,7 +1280,7 @@ final class DedicatedScenarios {
   }
 
   /** Empties the op player's inventory and sets the experience to the given levels. */
-  private static void resetPlayer(Harness h, int levels) throws Exception {
+  static void resetPlayer(Harness h, int levels) throws Exception {
     String player = h.clientPlayerName();
     h.runServerCommand("clear " + player);
     h.awaitUntil(
