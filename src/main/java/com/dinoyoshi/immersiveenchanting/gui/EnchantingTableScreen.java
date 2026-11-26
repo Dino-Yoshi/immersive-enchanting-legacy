@@ -192,6 +192,9 @@ public final class EnchantingTableScreen extends GuiContainer {
       updateTooltips(mouseX, mouseY);
     }
     tabButton.renderTooltip(mouseX, mouseY);
+    if (!tooltipManager.isTooltipLocked()) {
+      renderHoveredToolTip(mouseX, mouseY);
+    }
   }
 
   /** Draws the open tooltip, and drops it when no node asked for it this frame. */
