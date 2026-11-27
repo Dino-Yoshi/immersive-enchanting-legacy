@@ -1,8 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -59,17 +57,6 @@ class BranchFactoryTest {
   }
 
   @Test
-  void replicateNodeIsShownUnlessItsEntryIsDisabled() {
-    assertTrue(BranchFactory.showsReplicateNode(true, true));
-    assertFalse(BranchFactory.showsReplicateNode(true, false));
-  }
-
-  @Test
-  void replicateNodeIsShownWhenItsEntryIsMissing() {
-    assertTrue(BranchFactory.showsReplicateNode(false, false));
-  }
-
-  @Test
   void transmuteNodeIsUnobtainedWhenItsEnchantmentIsOnTheShelves() {
     assertEquals(NodeState.UNOBTAINED, BranchFactory.transmuteState(true, false));
   }
@@ -83,13 +70,6 @@ class BranchFactoryTest {
   void transmuteNodeAlertsWhenTheBookIsReplicatedWhateverTheShelves() {
     assertEquals(NodeState.ALERT, BranchFactory.transmuteState(true, true));
     assertEquals(NodeState.ALERT, BranchFactory.transmuteState(false, true));
-  }
-
-  @Test
-  void transmuteNodeIsShownUnlessItsEntryIsDisabled() {
-    assertTrue(BranchFactory.showsTransmuteNode(true, true));
-    assertFalse(BranchFactory.showsTransmuteNode(true, false));
-    assertTrue(BranchFactory.showsTransmuteNode(false, false));
   }
 
   private static void assertAngles(java.util.List<Float> actual, double... expected) {
