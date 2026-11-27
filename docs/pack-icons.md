@@ -95,6 +95,15 @@ used. A level above the pack's art therefore shows the top picture.
 If the chosen picture is missing from the pack, the node keeps the mod's
 own icon, and then the Ancient Book.
 
+## Where the pictures show
+
+Each level node shows the picture for its own level. An upgrade node shows
+the picture of the enchantment it upgrades to, at the level it gives. The
+book tab shows each unlocked enchantment's picture at its highest level.
+
+A picture taller than it is wide, such as an animated texture, is drawn as
+its top square, which is its first frame. Animation is not played.
+
 ## Not followed
 
 Where OptiFine's documentation does not describe a behaviour, the mod does
