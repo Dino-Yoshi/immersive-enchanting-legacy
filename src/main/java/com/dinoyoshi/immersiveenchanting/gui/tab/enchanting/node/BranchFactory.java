@@ -226,7 +226,7 @@ public final class BranchFactory {
               level - 1,
               nodeState(equipped, level, isAvailable),
               nodeTier(level, maxLevel),
-              new SpriteIcon(EnchantmentTextureHelper.getTexture(new ResourceLocation(id))),
+              new SpriteIcon(EnchantmentTextureHelper.getTexture(new ResourceLocation(id), level)),
               EnchantmentNodeData.create(id, level)));
     }
     Optional<TierUpgrade> upgrade = UpgradeList.client().upgradeFor(id, equipped, maxLevel);
