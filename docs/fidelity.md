@@ -190,6 +190,10 @@ The `api` package is public, as upstream's is, and everything in it except the `
 | `api.node.internal.ReplicateNodeData` | `api.node.internal.ReplicateNodeData` | Internal. |
 | `api.node.internal.TransmuteNodeData` | `api.node.internal.TransmuteNodeData` | Internal. |
 
+## Controls hint
+
+This is a port-only addition with no upstream counterpart. Upstream 6.0.1 has no hint, so the "?" in the tree's top-right corner lists drag, scroll, hold Tab and click a node. It shows on the enchanting tab only.
+
 ## Mod filter
 
 Holding Tab on a tool shows the mod filters, as upstream does. 1.12.2 has no key-release event, so the enchanting screen reads whether Tab is held once per screen tick and switches when that changes. A switch therefore lands within a tick of the key moving.
