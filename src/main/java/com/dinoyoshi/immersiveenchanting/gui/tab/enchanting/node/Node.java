@@ -67,7 +67,7 @@ public class Node extends CanvasRenderable {
     }
 
     if (icon instanceof SpriteIcon) {
-      blit(((SpriteIcon) icon).id(), ICON_SIZE, ICON_SIZE, ICON_OFFSET, ICON_OFFSET);
+      blitIcon(((SpriteIcon) icon).id(), ICON_SIZE, ICON_OFFSET, ICON_OFFSET);
     } else if (icon instanceof ItemIcon) {
       item(((ItemIcon) icon).stack(), ICON_OFFSET, ICON_OFFSET);
     }

@@ -2,11 +2,9 @@ package com.dinoyoshi.immersiveenchanting.gui.tab.book;
 
 import com.dinoyoshi.immersiveenchanting.config.ServerSettings;
 import com.dinoyoshi.immersiveenchanting.gui.core.Sprite;
-import com.dinoyoshi.immersiveenchanting.util.EnchantmentTextureHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.TextFormatting;
 
 /** One row of the book tab: an enchantment's name and icon, or an empty locked box. */
@@ -53,8 +51,7 @@ final class EnchantmentBox {
 
   private void renderIcon(int x, int y, boolean unlocked) {
     if (unlocked) {
-      ResourceLocation icon = EnchantmentTextureHelper.getTexture(new ResourceLocation(id));
-      Sprite.blit(icon, x + 91, y + 2, 16, 16, 0xFFFFFFFF);
+      Sprite.blitIcon(tab.iconOf(id), x + 91, y + 2, 16, 0xFFFFFFFF);
     } else {
       Sprite.LOCKED_ENCHANTMENT.draw(x + 89, y);
     }

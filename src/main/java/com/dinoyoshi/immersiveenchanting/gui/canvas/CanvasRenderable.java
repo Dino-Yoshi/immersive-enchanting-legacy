@@ -103,6 +103,19 @@ public abstract class CanvasRenderable {
     GlStateManager.popMatrix();
   }
 
+  /** Draws a square icon of {@code size} pixels at the object's position, moved by the offsets. */
+  protected void blitIcon(ResourceLocation texture, int size, int offsetX, int offsetY) {
+    GlStateManager.pushMatrix();
+    applyScale();
+    Sprite.blitIcon(
+        texture,
+        (int) canvasX() + offsetX,
+        (int) canvasY() + offsetY,
+        size,
+        Canvas.FULL_BRIGHTNESS);
+    GlStateManager.popMatrix();
+  }
+
   protected void item(ItemStack stack, int offsetX, int offsetY) {
     GlStateManager.pushMatrix();
     applyScale();

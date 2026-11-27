@@ -18,8 +18,8 @@ final class BookTabScenarios {
 
   private static final String SHARPNESS = "minecraft:sharpness";
   private static final String UNBREAKING = "minecraft:unbreaking";
-  private static final int TAB_BUTTON_X = 212;
-  private static final int TAB_BUTTON_Y = 144;
+  static final int TAB_BUTTON_X = 212;
+  static final int TAB_BUTTON_Y = 144;
   private static final int UNLOCKED_X = 146;
   private static final int UNLOCKED_Y = 20;
   private static final int LOCKED_X = 146;
@@ -116,7 +116,7 @@ final class BookTabScenarios {
 
   // Clicking and typing, the way a player does.
 
-  private static void clickScreen(Harness h, int dx, int dy) throws Exception {
+  static void clickScreen(Harness h, int dx, int dy) throws Exception {
     h.onClient(
         () -> {
           EnchantingTableScreen screen = screen();

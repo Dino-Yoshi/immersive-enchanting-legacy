@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting.gui.tab.book;
 
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
 import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentTextureHelper;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -120,6 +121,17 @@ public final class BookTab {
         filters,
         searchbar.query(),
         this::displayName);
+  }
+
+  /** The picture for the enchantment at its max level, as the book tab draws it. */
+  public ResourceLocation iconOf(String id) {
+    ResourceLocation location = new ResourceLocation(id);
+    Enchantment enchantment = Enchantment.REGISTRY.getObject(location);
+    int maxLevel =
+        CostRegistry.client().isRegistered(id)
+            ? CostRegistry.client().get(id).levelCosts().maxLevel()
+            : enchantment == null ? 1 : enchantment.getMaxLevel();
+    return EnchantmentTextureHelper.getTexture(location, maxLevel);
   }
 
   public boolean isUnlocked(String id) {
