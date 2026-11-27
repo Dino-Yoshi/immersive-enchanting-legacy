@@ -262,7 +262,7 @@ public final class BranchFactory {
             nodes.size(),
             nodeState(0, level, available.contains(toId)),
             nodeTier(level, targetMax),
-            new SpriteIcon(EnchantmentTextureHelper.getTexture(new ResourceLocation(toId))),
+            new SpriteIcon(EnchantmentTextureHelper.getTexture(new ResourceLocation(toId), level)),
             EnchantmentNodeData.create(toId, level)));
   }
 

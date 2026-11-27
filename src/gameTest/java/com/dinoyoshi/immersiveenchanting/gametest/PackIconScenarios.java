@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import com.dinoyoshi.immersiveenchanting.api.node.SpriteIcon;
+import com.dinoyoshi.immersiveenchanting.gui.EnchantingTableScreen;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
 import java.io.File;
 import java.io.IOException;
@@ -62,6 +63,8 @@ final class PackIconScenarios {
             expected.equals(level.getValue()),
             "sharpness level " + level.getKey() + " shows " + level.getValue());
       }
+      String bookIcon = bookTabIcon(h);
+      h.check(LEVEL_THREE_ICON.equals(bookIcon), "the book tab shows " + bookIcon);
       NodeScenarios.closeScreen(h);
     } finally {
       if (previous != null) {
@@ -79,8 +82,24 @@ final class PackIconScenarios {
     NodeScenarios.awaitNodes(h);
     String restored = sharpnessIcons(h).get(1);
     h.check(OWN_ICON.equals(restored), "after the pack was disabled level 1 shows " + restored);
+    String restoredBook = bookTabIcon(h);
+    h.check(
+        OWN_ICON.equals(restoredBook),
+        "after the pack was disabled the book tab shows " + restoredBook);
     NodeScenarios.closeScreen(h);
     return "a pack's CIT rules replace the sharpness node icons until the pack is disabled";
+  }
+
+  /** Switches the open table to its book tab and returns the icon the tab gives sharpness. */
+  private static String bookTabIcon(Harness h) throws Exception {
+    BookTabScenarios.clickScreen(
+        h, BookTabScenarios.TAB_BUTTON_X + 4, BookTabScenarios.TAB_BUTTON_Y + 4);
+    return h.onClient(
+        () ->
+            ((EnchantingTableScreen) Minecraft.getMinecraft().currentScreen)
+                .bookTab()
+                .iconOf(SHARPNESS)
+                .toString());
   }
 
   /** The folder the client reads resource packs from, with the test pack's name. */
