@@ -519,7 +519,7 @@ final class NodeScenarios {
     throw new IllegalStateException("no node on the " + branch + " branch");
   }
 
-  private static List<Node> nodeList() {
+  static List<Node> nodeList() {
     return screen().enchantingTab().branchManager().getAllNodes();
   }
 
