@@ -93,6 +93,7 @@ final class Scenarios {
     scenarios.addAll(ClashPurchaseScenarios.all());
     scenarios.addAll(NodeScenarios.all());
     scenarios.addAll(NodeSoundScenarios.all());
+    scenarios.addAll(PackIconScenarios.all());
     scenarios.addAll(BookTabScenarios.all());
     scenarios.addAll(ReplicateScenarios.all());
     scenarios.addAll(RemovalScenarios.all());
