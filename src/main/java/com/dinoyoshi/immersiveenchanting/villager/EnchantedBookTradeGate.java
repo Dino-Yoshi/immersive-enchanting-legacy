@@ -17,11 +17,11 @@ import net.minecraftforge.fml.common.registry.VillagerRegistry;
  * on. The option is read each time a trade is generated, so level-up offers follow it too, and
  * offers that already exist are never touched.
  *
- * <p>The swap is the one reflective step in the mod. Forge keeps the trade lists in the private
- * field VillagerRegistry.VillagerCareer.trades and the careers in the private field
- * VillagerProfession.careers. Both names are checked against forge-1.12.2-14.23.5.2847, the version
- * this build runs on. If a Forge update renames them, install logs once and leaves the vanilla
- * trades in place.
+ * <p>The swap is one of the mod's two reflective steps (the other is PackRuleReader). Forge keeps
+ * the trade lists in the private field VillagerRegistry.VillagerCareer.trades and the careers in
+ * the private field VillagerProfession.careers. Both names are checked against
+ * forge-1.12.2-14.23.5.2847, the version this build runs on. If a Forge update renames them,
+ * install logs once and leaves the vanilla trades in place.
  */
 public final class EnchantedBookTradeGate implements EntityVillager.ITradeList {
 
