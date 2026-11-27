@@ -95,6 +95,7 @@ final class Scenarios {
     scenarios.addAll(NodeSoundScenarios.all());
     scenarios.addAll(PackIconScenarios.all());
     scenarios.addAll(BookTabScenarios.all());
+    scenarios.addAll(ControlsHintScenarios.all());
     scenarios.addAll(ReplicateScenarios.all());
     scenarios.addAll(RemovalScenarios.all());
     scenarios.addAll(TransmuteScenarios.all());

@@ -190,6 +190,10 @@ The `api` package is public, as upstream's is, and everything in it except the `
 | `api.node.internal.ReplicateNodeData` | `api.node.internal.ReplicateNodeData` | Internal. |
 | `api.node.internal.TransmuteNodeData` | `api.node.internal.TransmuteNodeData` | Internal. |
 
+## Controls hint
+
+This is a port-only addition with no upstream counterpart. Upstream 6.0.1 has no hint, so the "?" in the tree's top-right corner lists drag, scroll, hold Tab and click a node. It shows on the enchanting tab only.
+
 ## Mod filter
 
 Holding Tab on a tool shows the mod filters, as upstream does. 1.12.2 has no key-release event, so the enchanting screen reads whether Tab is held once per screen tick and switches when that changes. A switch therefore lands within a tick of the key moving.
@@ -209,6 +213,10 @@ This is a port-only addition with no upstream counterpart. With So Many Enchantm
 ## Pack icons
 
 This is a port-only addition with no upstream counterpart. When an enabled resource pack has OptiFine-style CIT rules for enchanted books, such as RLEnchantedBooks, the level nodes, the upgrade node and the book tab show that pack's picture for the enchantment and level. The mod reads the rules itself on every resource reload, so it works without OptiFine. Without such a pack the table is unchanged. A picture taller than wide, such as an animated texture, draws as its first frame. The pack author's page is `docs/pack-icons.md`.
+
+## Config screen
+
+The four server config categories have a hover tooltip saying what each group holds. This is a port-only addition with no upstream counterpart.
 
 ## Not in the comparison
 

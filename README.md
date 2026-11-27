@@ -36,18 +36,35 @@ An operator can place a library by hand with
 it where the operator stands. `/immersiveenchanting list` shows the libraries
 recorded in the current dimension, built or still waiting for their chunks.
 
+## Controls
+
+The "?" in the top-right corner of the enchanting table's tree lists the
+table's controls when the mouse is over it:
+
+- Drag: move the view
+- Scroll: zoom
+- Hold Tab: filter by mod
+- Click a node: enchant item
+
 ## Resource packs
 
 A node can show the picture an enabled resource pack gives that
 enchantment's book, when the pack follows OptiFine's documented CIT format
 for enchanted books. RLEnchantedBooks is the example the mod is tested
 with. Packs written in another form are not supported.
-`docs/pack-icons.md` lists what a pack must contain.
+`docs/pack-icons.md` lists what a pack must contain. Without such a pack
+enabled, nodes keep their default icons.
 
 ## Modpacks
 
 Enchantments from other mods need cost files before they can be bought.
 `docs/modpack-cost-files.md` shows a pack maker how to write them.
+
+With So Many Enchantments 1.0.8 or newer, the table continues an
+enchantment's branch into SME's next tier with upgrade nodes. Without SME,
+or with an older version, there are no upgrade nodes and the table is
+unchanged. The cost file guide covers them under "Tier upgrades with So
+Many Enchantments".
 
 ## Building
 
