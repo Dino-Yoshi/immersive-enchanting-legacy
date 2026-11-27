@@ -184,7 +184,7 @@ The `api` package is public, as upstream's is, and everything in it except the `
 | `api.node.NodeIcon` | `api.node.NodeIcon` | Same. |
 | `api.node.NodePayload` | `api.node.NodePayload` | Uses `ResourceLocation`, not `ResourceId`. |
 | `api.node.NodeTemplate` | `api.node.NodeTemplate` | A final class, not a record. The title is a `String`, not a `Component`. |
-| `api.node.SpriteIcon` | `api.node.SpriteIcon` | Uses `ResourceLocation`, not `ResourceId`. |
+| `api.node.SpriteIcon` | `api.node.SpriteIcon` | Uses `ResourceLocation`, not `ResourceId`. A texture taller than wide draws only its top square. |
 | `api.node.internal.EnchantmentNodeData` | `api.node.internal.EnchantmentNodeData` | Internal. |
 | `api.node.internal.ModFilterNodeData` | `api.node.internal.ModFilterNodeData` | Internal. |
 | `api.node.internal.ReplicateNodeData` | `api.node.internal.ReplicateNodeData` | Internal. |
@@ -205,6 +205,10 @@ Against upstream's reference shots 19a to 19e (scenario `19-mod-filters`):
 ## So Many Enchantments tier upgrades
 
 This is a port-only addition with no upstream counterpart. With So Many Enchantments 1.0.8 or newer, the table continues an enchantment's branch into SME's next tier. Without SME, or with an older SME, the addition is inert and the table is unchanged. The decision is in ADR 0004, and the pack maker's guide is in `docs/modpack-cost-files.md` under "Tier upgrades with So Many Enchantments".
+
+## Pack icons
+
+This is a port-only addition with no upstream counterpart. When an enabled resource pack has OptiFine-style CIT rules for enchanted books, such as RLEnchantedBooks, the level nodes, the upgrade node and the book tab show that pack's picture for the enchantment and level. The mod reads the rules itself on every resource reload, so it works without OptiFine. Without such a pack the table is unchanged. A picture taller than wide, such as an animated texture, draws as its first frame. The pack author's page is `docs/pack-icons.md`.
 
 ## Not in the comparison
 

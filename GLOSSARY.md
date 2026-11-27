@@ -133,6 +133,13 @@ _Avoid_: mod tab, category
 **Mod icon**:
 The item drawn on a mod filter node, read from the mod icon file, which maps a mod id to an item id. A mod with no entry shows the Ancient Book.
 
+**CIT rule**:
+One rule file in a resource pack's `cit` folder, telling OptiFine which picture an item gets. The mod reads the ones for enchanted books.
+
+**Pack icon**:
+A node icon taken from a CIT rule for enchanted books in an enabled resource pack. Without a matching rule the node shows its own icon, then the Ancient Book.
+_Avoid_: RLEB icon, texture mapping
+
 **Description extension**:
 An addon's hook that adds lines to a node's tooltip each time it is drawn. Addons register one through the tooltip registration event, and it runs after the built-in lines.
 _Avoid_: tooltip plugin, layout hook
