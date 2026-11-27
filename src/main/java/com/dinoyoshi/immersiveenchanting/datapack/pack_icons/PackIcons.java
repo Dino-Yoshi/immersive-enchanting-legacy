@@ -3,6 +3,7 @@ package com.dinoyoshi.immersiveenchanting.datapack.pack_icons;
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import java.io.IOException;
 import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.enchantment.Enchantment;
 
 /** The pack icon table of the client, rebuilt on every resource reload. */
 public final class PackIcons {
@@ -17,7 +18,7 @@ public final class PackIcons {
    */
   public static void reload(IResourceManager resources) {
     try {
-      table = PackIconTable.build(PackRuleReader.read());
+      table = PackIconTable.build(PackRuleReader.read(), PackIcons::numericId);
     } catch (ReflectiveOperationException | RuntimeException | IOException e) {
       ImmersiveEnchanting.LOGGER.warn("Could not read the pack icons: {}", e.toString());
       table = PackIconTable.empty();
@@ -31,5 +32,11 @@ public final class PackIcons {
 
   public static PackIconTable table() {
     return table;
+  }
+
+  /** The numeric id of the enchantment in this world, or -1 when it is not registered. */
+  private static int numericId(String enchantmentId) {
+    Enchantment enchantment = Enchantment.getEnchantmentByLocation(enchantmentId);
+    return enchantment == null ? -1 : Enchantment.getEnchantmentID(enchantment);
   }
 }
