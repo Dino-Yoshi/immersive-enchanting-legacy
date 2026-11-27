@@ -36,6 +36,14 @@ An operator can place a library by hand with
 it where the operator stands. `/immersiveenchanting list` shows the libraries
 recorded in the current dimension, built or still waiting for their chunks.
 
+## Resource packs
+
+A node can show the picture an enabled resource pack gives that
+enchantment's book, when the pack follows OptiFine's documented CIT format
+for enchanted books. RLEnchantedBooks is the example the mod is tested
+with. Packs written in another form are not supported.
+`docs/pack-icons.md` lists what a pack must contain.
+
 ## Modpacks
 
 Enchantments from other mods need cost files before they can be bought.
