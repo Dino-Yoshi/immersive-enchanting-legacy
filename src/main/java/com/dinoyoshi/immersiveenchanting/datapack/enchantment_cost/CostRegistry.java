@@ -146,6 +146,11 @@ public final class CostRegistry {
     return costs.containsKey(id);
   }
 
+  /** Whether the tree shows this entry: hidden only when its registered entry is disabled. */
+  public boolean isShown(String id) {
+    return !isRegistered(id) || get(id).enabled();
+  }
+
   /** Whether some cost file names a file that is not an enchantment or a special entry. */
   public boolean hasUnrecognised() {
     return unrecognised;

@@ -64,7 +64,7 @@ public final class BranchFactory {
         boolean direct =
             UpgradeList.client()
                 .allowsDirectPurchase(id, EnchantmentUtil.getEnchantmentLevel(stack, enchantment));
-        if (shown && direct && (!registry.isRegistered(id) || registry.get(id).enabled())) {
+        if (shown && direct && registry.isShown(id)) {
           branches.add(buildEnchantingBranch(canvas, stack, enchantment, registry, available));
         }
       }
@@ -144,9 +144,7 @@ public final class BranchFactory {
       ItemStack stack,
       Collection<String> available,
       Canvas canvas) {
-    boolean registered = registry.isRegistered(CostRegistry.TRANSMUTE);
-    boolean enabled = registered && registry.get(CostRegistry.TRANSMUTE).enabled();
-    if (!showsTransmuteNode(registered, enabled)) {
+    if (!registry.isShown(CostRegistry.TRANSMUTE)) {
       return;
     }
     Enchantment enchantment = EnchantmentUtil.getStoredEnchantment(stack);
@@ -175,16 +173,9 @@ public final class BranchFactory {
     return onShelves ? NodeState.UNOBTAINED : NodeState.LOCKED;
   }
 
-  /** The transmute node is hidden only when its registered entry is disabled. */
-  static boolean showsTransmuteNode(boolean registered, boolean enabled) {
-    return !registered || enabled;
-  }
-
   private static void buildReplicateBranch(
       List<NodeBranch> branches, CostRegistry registry, Canvas canvas) {
-    boolean registered = registry.isRegistered(CostRegistry.REPLICATE);
-    boolean enabled = registered && registry.get(CostRegistry.REPLICATE).enabled();
-    if (!showsReplicateNode(registered, enabled)) {
+    if (!registry.isShown(CostRegistry.REPLICATE)) {
       return;
     }
     NodeTemplate node =
@@ -197,11 +188,6 @@ public final class BranchFactory {
                 EnchantmentTextureHelper.getTexture(new ResourceLocation(CostRegistry.REPLICATE))),
             ReplicateNodeData.create());
     branches.add(BranchBuilder.of(canvas, CostRegistry.REPLICATE).node(node).build());
-  }
-
-  /** The replicate node is hidden only when its registered entry is disabled. */
-  static boolean showsReplicateNode(boolean registered, boolean enabled) {
-    return !registered || enabled;
   }
 
   private static NodeBranch buildEnchantingBranch(
@@ -247,7 +233,7 @@ public final class BranchFactory {
       Collection<String> available) {
     String toId = upgrade.toId();
     boolean registered = registry.isRegistered(toId);
-    if (registered && !registry.get(toId).enabled()) {
+    if (!registry.isShown(toId)) {
       return;
     }
     Enchantment target = Enchantment.REGISTRY.getObject(new ResourceLocation(toId));
