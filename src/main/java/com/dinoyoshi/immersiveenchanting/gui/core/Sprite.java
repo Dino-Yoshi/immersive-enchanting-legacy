@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.ResourceLocation;
+import org.lwjgl.opengl.GL11;
 
 /** A texture drawn at its own size. Each PNG is bound as its own texture. */
 public enum Sprite {
@@ -79,6 +80,25 @@ public enum Sprite {
     Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
     Gui.drawModalRectWithCustomSizedTexture(x, y, 0F, 0F, width, height, width, height);
     tint(0xFFFFFFFF);
+  }
+
+  /**
+   * Draws a texture as a square of {@code size} pixels. A texture taller than it is wide shows only
+   * its top square, which is its first frame when it is an animation.
+   */
+  public static void blitIcon(ResourceLocation texture, int x, int y, int size, int argb) {
+    tint(argb);
+    Minecraft.getMinecraft().getTextureManager().bindTexture(texture);
+    int imageWidth = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+    int imageHeight = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+    Gui.drawModalRectWithCustomSizedTexture(
+        x, y, 0F, 0F, size, size, size, iconTextureHeight(size, imageWidth, imageHeight));
+    tint(0xFFFFFFFF);
+  }
+
+  /** The height a square icon of {@code size} pixels is cut from: its width scaled by the image. */
+  static int iconTextureHeight(int size, int imageWidth, int imageHeight) {
+    return imageWidth > 0 && imageHeight > imageWidth ? size * imageHeight / imageWidth : size;
   }
 
   /** Sets the colour every following draw is multiplied by. */
