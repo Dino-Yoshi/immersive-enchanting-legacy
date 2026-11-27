@@ -214,6 +214,10 @@ This is a port-only addition with no upstream counterpart. With So Many Enchantm
 
 This is a port-only addition with no upstream counterpart. When an enabled resource pack has OptiFine-style CIT rules for enchanted books, such as RLEnchantedBooks, the level nodes, the upgrade node and the book tab show that pack's picture for the enchantment and level. The mod reads the rules itself on every resource reload, so it works without OptiFine. Without such a pack the table is unchanged. A picture taller than wide, such as an animated texture, draws as its first frame. The pack author's page is `docs/pack-icons.md`.
 
+## Config screen
+
+The four server config categories have a hover tooltip saying what each group holds. This is a port-only addition with no upstream counterpart.
+
 ## Not in the comparison
 
 The scenarios use the same frame, but the captured frames vary only in the world and the HUD, which the list above covers.
