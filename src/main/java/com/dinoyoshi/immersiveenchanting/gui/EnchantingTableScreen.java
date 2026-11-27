@@ -49,6 +49,7 @@ public final class EnchantingTableScreen extends GuiContainer {
   private final TabButton tabButton;
   private final CostRenderer enchantmentCostRenderer;
   private final TooltipManager tooltipManager;
+  private final ControlsHint controlsHint = new ControlsHint(this);
   private CanvasCamera camera;
   private ScreenState state = ScreenState.ENCHANTING;
   private ItemStack lastTool = ItemStack.EMPTY;
@@ -156,6 +157,7 @@ public final class EnchantingTableScreen extends GuiContainer {
     }
     Sprite.ENCHANTING_TABLE_GUI.draw(guiLeft, guiTop);
     tabButton.render(mouseX, mouseY);
+    controlsHint.render(mouseX, mouseY);
   }
 
   /**
@@ -192,6 +194,7 @@ public final class EnchantingTableScreen extends GuiContainer {
       updateTooltips(mouseX, mouseY);
     }
     tabButton.renderTooltip(mouseX, mouseY);
+    controlsHint.renderTooltip(mouseX, mouseY);
     if (!tooltipManager.isTooltipLocked()) {
       renderHoveredToolTip(mouseX, mouseY);
     }
@@ -223,6 +226,9 @@ public final class EnchantingTableScreen extends GuiContainer {
   @Override
   public void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
     if (tabButton.onClick(mouseX, mouseY)) {
+      return;
+    }
+    if (controlsHint.contains(mouseX, mouseY)) {
       return;
     }
     if (state == ScreenState.BOOKS && bookTab.onMouseClick(mouseX, mouseY)) {
@@ -357,6 +363,10 @@ public final class EnchantingTableScreen extends GuiContainer {
     return tooltipManager;
   }
 
+  public ControlsHint controlsHint() {
+    return controlsHint;
+  }
+
   /** Draws an item at x, y with the lighting the GUI uses for items. */
   public void drawItem(ItemStack stack, int x, int y) {
     RenderHelper.enableGUIStandardItemLighting();
@@ -366,6 +376,10 @@ public final class EnchantingTableScreen extends GuiContainer {
 
   public void drawItemTooltip(ItemStack stack, int mouseX, int mouseY) {
     renderToolTip(stack, mouseX, mouseY);
+  }
+
+  public void drawTextTooltipLines(List<String> lines, int mouseX, int mouseY) {
+    drawHoveringText(lines, mouseX, mouseY);
   }
 
   public void drawTextTooltip(String text, int mouseX, int mouseY) {
