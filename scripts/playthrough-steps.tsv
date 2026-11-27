@@ -26,6 +26,7 @@
 27	a replicated book cannot be transmuted	game:transmute-replicated-refused
 28	transmute drops one book with a new enchantment, plays four sounds and closes the table	game:transmute
 29	a book whose enchantment is not on the shelves cannot be transmuted	game:transmute-not-on-shelf
+29a	an Ancient Book's tooltip shows its uses on Shift, and a replicated copy cannot be transmuted	game:ancient-book-tooltip
 30	a server cost override is what the client sees and pays	server:dedicated-costs-synced,server:dedicated-enchant-pays-override
 31	locked names are readable when the server turns obfuscation off	game:locked-galactic
 32	with the ancient book requirement off every enchantment is unlocked	game:ancient-book-requirement-off
