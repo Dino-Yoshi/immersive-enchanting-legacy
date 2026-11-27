@@ -101,6 +101,7 @@ The original steps, kept as the reference the runner covers. Steps marked in `sc
 - [ ] 27. Put the replicated copy in the centre slot: the transmute node warns that replicated books can't be transmuted, and clicking it does nothing.
 - [ ] 28. Transmute: put the original Sharpness book in the centre slot with 10 levels and a lapis, and click the transmute node. One book drops, storing a different enchantment that isn't on the shelves. The action bar names it, the table closes, and you hear the transmute sounds.
 - [ ] 29. Put an Ancient Book whose enchantment isn't on the shelves (Efficiency) in the centre slot: the transmute node is locked.
+- [ ] 29a. Hover the original Sharpness book: it says "Hold Shift for uses". Hold Shift: "Use in Chiseled Bookshelf" and "Transmutable in Table". On the replicated copy, Shift shows "Use in Chiseled Bookshelf" and "Cannot be Transmuted". Checked by the game tests.
 
 ### Server settings and multiplayer
 

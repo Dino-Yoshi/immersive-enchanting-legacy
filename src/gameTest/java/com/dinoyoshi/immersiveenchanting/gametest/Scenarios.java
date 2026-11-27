@@ -5,15 +5,21 @@ import com.dinoyoshi.immersiveenchanting.block.ChiseledBookshelfBlock;
 import com.dinoyoshi.immersiveenchanting.block.ModBlocks;
 import com.dinoyoshi.immersiveenchanting.block.entity.ChiseledBookshelfBlockEntity;
 import com.dinoyoshi.immersiveenchanting.config.ClientConfig;
+import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
+import com.dinoyoshi.immersiveenchanting.config.ServerSettings;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostRegistry;
+import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.ItemLookup;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.Cost;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.CostHolder;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.codec.ItemCost;
+import com.dinoyoshi.immersiveenchanting.item.AncientBookTooltip;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.function.BiFunction;
 import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
@@ -565,6 +571,166 @@ final class Scenarios {
         hasLine(withAddedBy, TextFormatting.BLUE, "Added by Minecraft"),
         "no blue Added by Minecraft line in " + withAddedBy);
 
+    ItemStack sharpnessStack =
+        h.onClient(() -> Minecraft.getMinecraft().player.inventory.getStackInSlot(sharpnessSlot));
+    ItemStack replicatedStack =
+        h.onClient(() -> Minecraft.getMinecraft().player.inventory.getStackInSlot(replicatedSlot));
+    CostRegistry savedCosts = h.onClient(CostRegistry::client);
+    ServerSettings savedSettings = h.onClient(ServerSettings::client);
+    CostRegistry noTransmute =
+        CostRegistry.load(
+            Collections.singletonMap(
+                "immersiveenchanting/transmute",
+                "{\"enabled\": false, \"levels\": {\"1\": [{\"item_cost\": {\"item\": \"minecraft:cactus\"}}]}}"),
+            null,
+            new ItemLookup() {
+              @Override
+              public boolean hasItem(String id) {
+                return true;
+              }
+
+              @Override
+              public boolean hasOreName(String name) {
+                return true;
+              }
+            },
+            Collections.<String>emptyList());
+    BiFunction<List<String>, Integer, List<String>> lastLines =
+        (lines, count) -> {
+          List<String> texts = new ArrayList<>();
+          for (String line : lines) {
+            texts.add(stripped(line));
+          }
+          return texts.subList(texts.size() - count, texts.size());
+        };
+    try {
+      h.onClient(
+          () -> {
+            AncientBookTooltip.setShiftKeyReader(() -> false);
+            return null;
+          });
+      List<String> sharpPlain = h.onClient(() -> tooltip(sharpnessStack));
+      List<String> replicatedPlain = h.onClient(() -> tooltip(replicatedStack));
+      h.check(
+          hasLine(sharpPlain, TextFormatting.DARK_GRAY, "Hold Shift for uses")
+              && lastLines.apply(sharpPlain, 1).equals(Arrays.asList("Hold Shift for uses"))
+              && hasLine(replicatedPlain, TextFormatting.DARK_GRAY, "Hold Shift for uses")
+              && lastLines.apply(replicatedPlain, 1).equals(Arrays.asList("Hold Shift for uses")),
+          "no Hold Shift for uses prompt without Shift: " + sharpPlain + " " + replicatedPlain);
+      h.check(
+          !hasText(sharpPlain, "Use in Chiseled Bookshelf")
+              && !hasText(replicatedPlain, "Use in Chiseled Bookshelf"),
+          "uses shown without Shift: " + sharpPlain + " " + replicatedPlain);
+
+      h.onClient(
+          () -> {
+            AncientBookTooltip.setShiftKeyReader(() -> true);
+            return null;
+          });
+      List<String> sharpShift = h.onClient(() -> tooltip(sharpnessStack));
+      List<String> replicatedShift = h.onClient(() -> tooltip(replicatedStack));
+      h.check(
+          lastLines
+                  .apply(sharpShift, 2)
+                  .equals(Arrays.asList("Use in Chiseled Bookshelf", "Transmutable in Table"))
+              && hasLine(sharpShift, TextFormatting.GRAY, "Use in Chiseled Bookshelf")
+              && hasLine(sharpShift, TextFormatting.GRAY, "Transmutable in Table"),
+          "Sharpness uses with Shift are wrong: " + sharpShift);
+      h.check(
+          lastLines
+                  .apply(replicatedShift, 3)
+                  .equals(
+                      Arrays.asList(
+                          "Replicated", "Use in Chiseled Bookshelf", "Cannot be Transmuted"))
+              && hasLine(replicatedShift, TextFormatting.GRAY, "Cannot be Transmuted"),
+          "replicated uses with Shift are wrong: " + replicatedShift);
+      h.check(
+          !hasText(sharpShift, "Hold Shift for uses")
+              && !hasText(replicatedShift, "Hold Shift for uses"),
+          "the prompt shows with Shift: " + sharpShift + " " + replicatedShift);
+
+      h.onServer(
+          () -> {
+            ServerConfig.enchantingtable.disableAncientBookRequirement = true;
+            return null;
+          });
+      h.onClient(
+          () -> {
+            ServerSettings.setClient(ServerSettings.current());
+            return null;
+          });
+      List<String> noRequirement = h.onClient(() -> tooltip(sharpnessStack));
+      h.check(
+          !hasText(noRequirement, "Use in Chiseled Bookshelf")
+              && lastLines.apply(noRequirement, 1).equals(Arrays.asList("Transmutable in Table")),
+          "requirement off still shows the bookshelf line: " + noRequirement);
+      h.onServer(
+          () -> {
+            ServerConfig.enchantingtable.disableAncientBookRequirement = false;
+            return null;
+          });
+      h.onClient(
+          () -> {
+            ServerSettings.setClient(savedSettings);
+            return null;
+          });
+
+      h.onClient(
+          () -> {
+            CostRegistry.setClient(noTransmute);
+            return null;
+          });
+      List<String> noTransmuteShift = h.onClient(() -> tooltip(sharpnessStack));
+      List<String> replicatedNoTransmute = h.onClient(() -> tooltip(replicatedStack));
+      h.check(
+          lastLines.apply(noTransmuteShift, 1).equals(Arrays.asList("Use in Chiseled Bookshelf"))
+              && !hasText(noTransmuteShift, "Transmutable"),
+          "transmute off still shows a transmute line: " + noTransmuteShift);
+      h.check(
+          !hasText(replicatedNoTransmute, "Cannot be Transmuted"),
+          "transmute off still shows Cannot be Transmuted: " + replicatedNoTransmute);
+
+      h.onServer(
+          () -> {
+            ServerConfig.enchantingtable.disableAncientBookRequirement = true;
+            return null;
+          });
+      h.onClient(
+          () -> {
+            ServerSettings.setClient(ServerSettings.current());
+            return null;
+          });
+      List<String> noUses = h.onClient(() -> tooltip(sharpnessStack));
+      h.onClient(
+          () -> {
+            AncientBookTooltip.setShiftKeyReader(() -> false);
+            return null;
+          });
+      List<String> noUsesPlain = h.onClient(() -> tooltip(sharpnessStack));
+      h.check(
+          !hasText(noUses, "Use in Chiseled Bookshelf")
+              && !hasText(noUses, "Transmutable")
+              && !hasText(noUses, "Cannot be Transmuted")
+              && !hasText(noUses, "Hold Shift for uses"),
+          "both off still shows a use line with Shift: " + noUses);
+      h.check(
+          !hasText(noUsesPlain, "Hold Shift for uses"),
+          "both off still shows the prompt: " + noUsesPlain);
+    } finally {
+      h.onClient(
+          () -> {
+            AncientBookTooltip.setShiftKeyReader(null);
+            CostRegistry.setClient(savedCosts);
+            ServerSettings.setClient(savedSettings);
+            return null;
+          });
+      h.onServer(
+          () -> {
+            ServerConfig.enchantingtable.disableAncientBookRequirement = false;
+            return null;
+          });
+    }
+
     h.onClient(
         () -> {
           Minecraft mc = Minecraft.getMinecraft();
@@ -577,7 +743,7 @@ final class Scenarios {
           Minecraft.getMinecraft().displayGuiScreen(null);
           return null;
         });
-    return "Knowledge of Sharpness, Replicated and Added by lines as upstream";
+    return "Knowledge of Sharpness, Replicated, Added by and Shift uses lines";
   }
 
   /** Slot of the first client-side Ancient Book that is, or is not, replicated; -1 if none. */

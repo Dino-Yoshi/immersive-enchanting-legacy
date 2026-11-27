@@ -190,6 +190,10 @@ The `api` package is public, as upstream's is, and everything in it except the `
 | `api.node.internal.ReplicateNodeData` | `api.node.internal.ReplicateNodeData` | Internal. |
 | `api.node.internal.TransmuteNodeData` | `api.node.internal.TransmuteNodeData` | Internal. |
 
+## Ancient Book uses
+
+This is a port-only addition with no upstream counterpart. Upstream 6.0.1 has no Shift lines. The Ancient Book tooltip says "Hold Shift for uses", and holding Shift shows "Use in Chiseled Bookshelf" and "Transmutable in Table" or, on a replicated copy, "Cannot be Transmuted". Each line follows the server's synced settings: the bookshelf line needs the Ancient Book requirement, and the transmute line needs the transmute node.
+
 ## Controls hint
 
 This is a port-only addition with no upstream counterpart. Upstream 6.0.1 has no hint, so the "?" in the tree's top-right corner lists drag, scroll, hold Tab and click a node. It shows on the enchanting tab only.

@@ -62,5 +62,6 @@ final class AncientBook extends Item {
           TextFormatting.GRAY
               + I18n.format("item.immersiveenchanting.ancient_book.desc.replicated"));
     }
+    AncientBookTooltip.addUses(stack, tooltip);
   }
 }

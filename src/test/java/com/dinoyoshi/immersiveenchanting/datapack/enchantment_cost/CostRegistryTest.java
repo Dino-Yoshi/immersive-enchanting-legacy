@@ -183,6 +183,41 @@ class CostRegistryTest {
   }
 
   @Test
+  void entryIsShownWhenEnabled() {
+    CostRegistry registry = load(defaults(SHARPNESS, CACTUS_ONCE));
+    assertTrue(registry.isShown(SHARPNESS));
+  }
+
+  @Test
+  void entryIsHiddenWhenDisabled() {
+    CostRegistry registry = load(defaults(SHARPNESS, DISABLED_CACTUS));
+    assertFalse(registry.isShown(SHARPNESS));
+  }
+
+  @Test
+  void entryIsShownWhenMissing() {
+    CostRegistry registry =
+        CostRegistry.load(
+            Collections.<String, String>emptyMap(), configDir, FakeItems.known(), ENCHANTMENTS);
+    assertTrue(registry.isShown(SHARPNESS));
+  }
+
+  @Test
+  void specialEntriesFollowTheSameRule() {
+    Map<String, String> defaults = new HashMap<>();
+    defaults.put("immersiveenchanting/transmute", DISABLED_CACTUS);
+    defaults.put("immersiveenchanting/replicate", CACTUS_ONCE);
+    CostRegistry registry = load(defaults);
+    assertFalse(registry.isShown(CostRegistry.TRANSMUTE));
+    assertTrue(registry.isShown(CostRegistry.REPLICATE));
+    CostRegistry empty =
+        CostRegistry.load(
+            Collections.<String, String>emptyMap(), configDir, FakeItems.known(), ENCHANTMENTS);
+    assertTrue(empty.isShown(CostRegistry.TRANSMUTE));
+    assertTrue(empty.isShown(CostRegistry.REPLICATE));
+  }
+
+  @Test
   void enabledEnchantmentIsNotListedAsDisabled() {
     CostRegistry registry = load(defaults(SHARPNESS, CACTUS_ONCE));
     assertEquals(
