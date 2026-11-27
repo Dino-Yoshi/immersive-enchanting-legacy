@@ -29,6 +29,13 @@ final class ConfigScreenScenarios {
           "Enchanted Book Loot Settings",
           "Enchanted Book Trade Settings");
 
+  private static final List<String> SERVER_COMMENTS =
+      Arrays.asList(
+          "How far the enchanting table looks for chiseled bookshelves.",
+          "What players can do at the enchanting table.",
+          "What happens to vanilla enchanted books found in chests.",
+          "Whether librarians sell vanilla enchanted books.");
+
   private ConfigScreenScenarios() {}
 
   static List<Scenario> all() {
@@ -38,7 +45,7 @@ final class ConfigScreenScenarios {
 
   /**
    * Opens the config screen the way the Mods list does, then each of its category screens, and
-   * reads the category buttons on every one of them.
+   * reads the category buttons on every one of them, and the comments of the server categories.
    */
   private static String categoryTitles(Harness h) throws Exception {
     Minecraft mc = Minecraft.getMinecraft();
@@ -63,6 +70,8 @@ final class ConfigScreenScenarios {
         List<String> labels = h.onClient(() -> categoryLabels(child));
         if (name.endsWith("server")) {
           h.check(SERVER_TITLES.equals(labels), "the server categories are " + labels);
+          List<String> comments = h.onClient(() -> categoryComments(child));
+          h.check(SERVER_COMMENTS.equals(comments), "the server category comments are " + comments);
         }
         report.append("; ").append(name).append(": ").append(labels);
       }
@@ -102,6 +111,15 @@ final class ConfigScreenScenarios {
       labels.add(((GuiButton) read(entry, "btnSelectCategory")).displayString);
     }
     return labels;
+  }
+
+  /** The comments of the category buttons on a config screen, in the order they are listed. */
+  private static List<String> categoryComments(GuiScreen screen) throws Exception {
+    List<String> comments = new ArrayList<>();
+    for (Object entry : categoryEntries(screen)) {
+      comments.add(((IConfigElement) read(entry, "configElement")).getComment());
+    }
+    return comments;
   }
 
   private static String elementName(Object entry) throws Exception {
