@@ -32,6 +32,7 @@ final class Suite {
   private static final String AFTER_RESTART = "after-restart";
   private static final String WORLDGEN = "worldgen";
   private static final String SME_SYNC = "sme-sync";
+  private static final String LOOTTWEAKER = "loottweaker";
   private static final String DEFAULT_REPORT = "build/game-tests/report.txt";
   private static final boolean PREVIEW = Boolean.getBoolean("immersiveenchanting.gameTestPreview");
   private static final boolean MAXIMIZED =
@@ -74,6 +75,8 @@ final class Suite {
           scenarios.addAll(NaturalLibraryScenarios.all());
         } else if (SME_SYNC.equals(System.getProperty(PHASE_PROPERTY))) {
           scenarios.addAll(DedicatedUpgradeScenarios.all());
+        } else if (LOOTTWEAKER.equals(System.getProperty(PHASE_PROPERTY))) {
+          scenarios.addAll(LootTweakerScenarios.all());
         } else {
           scenarios.addAll(DedicatedScenarios.all());
           scenarios.addAll(LibraryScenarios.all());
