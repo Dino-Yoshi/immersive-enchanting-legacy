@@ -6,6 +6,8 @@ docs/*	-	-
 *.md	-	-
 .scratch/*	-	-
 scripts/affected-tests.*	-	-
+# The pack run is started by hand (scripts/pack-run/run.sh) and is required for release, so no Gradle task.
+scripts/pack-run/*	-	-
 build.gradle	test runGameTestLaunches runServerTests	-
 gradle.properties	test runGameTestLaunches runServerTests	-
 src/test/resources/sme-fixtures/*	test runGameTestsSmeStable runGameTestsSmeDefault runGameTestsSmeBeta	sme-fixture
