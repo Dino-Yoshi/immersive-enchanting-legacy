@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.GameType;
@@ -26,9 +27,10 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
- * Opens a fresh flat world from the main menu, rolls the dungeon chest loot table in real chests
- * after the join, writes the record to {@code packrun/record.tsv} in the game folder, then quits.
- * The pack run's verifier reads the record and the log.
+ * Opens a fresh flat world from the main menu, rolls the pack's loot tables after the join (the
+ * dungeon chest, fishing and zombies), kills champions of every tier, writes the record to {@code
+ * packrun/record.tsv} in the game folder, then quits. The pack run's verifier reads the record and
+ * the log.
  */
 @Mod(
     modid = "packrun",
@@ -41,6 +43,9 @@ public final class PackRun {
   static final String WORLD = "packrun";
   static final String DUNGEON = "minecraft:chests/simple_dungeon";
   static final int DUNGEON_ROLLS = 200;
+  static final String FISHING = "fishingmadebetter:fishing_combined";
+  static final String ZOMBIE = "minecraft:entities/zombie";
+  static final int TABLE_ROLLS = 400;
   private static final String[] MODS = {"immersiveenchanting", "loottweaker", "champions"};
   private static final Logger LOGGER = LogManager.getLogger("packrun");
   private static final int TICKS_IN_WORLD = 400;
@@ -101,6 +106,9 @@ public final class PackRun {
     WorldServer world = server.getWorld(0);
     EntityPlayerMP player = server.getPlayerList().getPlayers().get(0);
     List<String> lines = new ArrayList<>(LootRolls.roll(world, player, DUNGEON, DUNGEON_ROLLS));
+    lines.addAll(LootRolls.rollTable(world, player, FISHING, TABLE_ROLLS, null));
+    lines.addAll(LootRolls.rollTable(world, player, ZOMBIE, TABLE_ROLLS, new EntityZombie(world)));
+    lines.addAll(ChampionKills.run(server, world, player));
     for (String mod : MODS) {
       lines.add("mod\t" + mod + "\t" + version(mod));
     }
