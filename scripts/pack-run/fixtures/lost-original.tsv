@@ -1,0 +1,31 @@
+loot	minecraft:chests/simple_dungeon	iceandfire:armor_copper_metal_boots:0	1
+loot	minecraft:chests/simple_dungeon	iceandfire:armor_copper_metal_chestplate:0	1
+loot	minecraft:chests/simple_dungeon	iceandfire:armor_copper_metal_helmet:0	2
+loot	minecraft:chests/simple_dungeon	iceandfire:armor_copper_metal_leggings:0	3
+loot	minecraft:chests/simple_dungeon	spartanshields:shield_tower_copper:0	2
+loot	minecraft:chests/simple_dungeon	spartanweaponry:battleaxe_copper:0	4
+loot	minecraft:chests/simple_dungeon	spartanweaponry:boomerang_copper:0	6
+loot	minecraft:chests/simple_dungeon	spartanweaponry:crossbow_copper:0	4
+loot	minecraft:chests/simple_dungeon	spartanweaponry:dagger_copper:0	3
+loot	minecraft:chests/simple_dungeon	spartanweaponry:glaive_copper:0	5
+loot	minecraft:chests/simple_dungeon	spartanweaponry:greatsword_copper:0	5
+loot	minecraft:chests/simple_dungeon	spartanweaponry:hammer_copper:0	3
+loot	minecraft:chests/simple_dungeon	spartanweaponry:javelin_copper:0	4
+loot	minecraft:chests/simple_dungeon	spartanweaponry:katana_copper:0	8
+loot	minecraft:chests/simple_dungeon	spartanweaponry:lance_copper:0	5
+loot	minecraft:chests/simple_dungeon	spartanweaponry:longbow_copper:0	3
+loot	minecraft:chests/simple_dungeon	spartanweaponry:longsword_copper:0	4
+loot	minecraft:chests/simple_dungeon	spartanweaponry:mace_copper:0	5
+loot	minecraft:chests/simple_dungeon	spartanweaponry:pike_copper:0	2
+loot	minecraft:chests/simple_dungeon	spartanweaponry:rapier_copper:0	3
+loot	minecraft:chests/simple_dungeon	spartanweaponry:saber_copper:0	3
+loot	minecraft:chests/simple_dungeon	spartanweaponry:spear_copper:0	3
+loot	minecraft:chests/simple_dungeon	spartanweaponry:staff_copper:0	7
+loot	minecraft:chests/simple_dungeon	spartanweaponry:throwing_axe_copper:0	3
+loot	minecraft:chests/simple_dungeon	spartanweaponry:throwing_knife_copper:0	4
+loot	minecraft:chests/simple_dungeon	spartanweaponry:warhammer_copper:0	4
+rolls	minecraft:chests/simple_dungeon	200
+mod	immersiveenchanting	1.0.0
+mod	loottweaker	0.3.1
+mod	champions	1.12.2-1.0.11.10
+done
