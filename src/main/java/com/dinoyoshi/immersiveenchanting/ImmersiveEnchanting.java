@@ -27,7 +27,8 @@ import org.apache.logging.log4j.Logger;
     modid = ImmersiveEnchanting.MODID,
     name = "Immersive Enchanting Legacy",
     version = Tags.VERSION,
-    acceptableRemoteVersions = "*")
+    acceptableRemoteVersions = "*",
+    dependencies = "after:loottweaker")
 public final class ImmersiveEnchanting {
 
   public static final String MODID = "immersiveenchanting";

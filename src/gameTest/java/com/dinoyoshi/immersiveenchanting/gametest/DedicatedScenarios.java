@@ -563,7 +563,7 @@ final class DedicatedScenarios {
   }
 
   /** The reply to one sample command: rolls by Ancient Book count, and the books' enchantments. */
-  private static final class Sample {
+  static final class Sample {
 
     private final Map<Integer, Integer> rollsByBooks = new TreeMap<>();
     private final Map<String, Integer> enchantments = new TreeMap<>();
@@ -585,7 +585,7 @@ final class DedicatedScenarios {
     }
   }
 
-  private static Sample sample(Harness h, String table, int count, long seed) throws Exception {
+  static Sample sample(Harness h, String table, int count, long seed) throws Exception {
     return sample(h, table, count, seed, "");
   }
 
@@ -770,7 +770,7 @@ final class DedicatedScenarios {
         + " fishing tables, with containers and opened chests unchanged";
   }
 
-  private static void setLootMode(Harness h, String mode) throws Exception {
+  static void setLootMode(Harness h, String mode) throws Exception {
     reply(h, "ietestloot mode " + mode, LootCommand.MODE_REPLY);
   }
 
@@ -820,7 +820,7 @@ final class DedicatedScenarios {
   }
 
   /** Each enchantment appears in exactly the given number of Ancient Books, and no vanilla book. */
-  private static void expectBooks(
+  static void expectBooks(
       Harness h, String what, List<String> tokens, int sharpness, int looting, int unbreaking) {
     expectCount(h, what, tokens, ANCIENT_SHARPNESS, sharpness);
     expectCount(h, what, tokens, ANCIENT_LOOTING, looting);
@@ -838,7 +838,7 @@ final class DedicatedScenarios {
         what + " gave " + count + " of " + token + ", not " + expected + ": " + tokens);
   }
 
-  private static void expectHas(Harness h, String what, List<String> tokens, String token) {
+  static void expectHas(Harness h, String what, List<String> tokens, String token) {
     h.check(tokens.contains(token), what + " lost " + token + ": " + tokens);
   }
 

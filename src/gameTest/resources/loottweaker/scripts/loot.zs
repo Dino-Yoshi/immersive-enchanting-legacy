@@ -5,6 +5,14 @@ val dungeon = LootTweaker.getTable("minecraft:chests/simple_dungeon");
 val dungeonMarker = dungeon.addPool("ietest_marker", 1, 1, 0, 0);
 dungeonMarker.addItemEntry(<minecraft:prismarine_crystals>, 1, 0, [], []);
 
+// A vanilla enchanted book in a new pool, which must come out as an Ancient Book.
+val dungeonBook = dungeon.addPool("ietest_book", 1, 1, 0, 0);
+dungeonBook.addItemEntry(<minecraft:enchanted_book>.withTag({StoredEnchantments: [{id: "minecraft:protection", lvl: 1 as short}]}), 1, 0, [], []);
+
+// The vanilla pool named main, which Forge names for the first pool without a name, gets an emerald
+// that always rolls.
+dungeon.getPool("main").addItemEntry(<minecraft:emerald>, 1000000, 0, [], []);
+
 val fishing = LootTweaker.getTable("minecraft:gameplay/fishing");
 val fishingMarker = fishing.addPool("ietest_marker", 1, 1, 0, 0);
 fishingMarker.addItemEntry(<minecraft:prismarine_crystals>, 1, 0, [], []);
