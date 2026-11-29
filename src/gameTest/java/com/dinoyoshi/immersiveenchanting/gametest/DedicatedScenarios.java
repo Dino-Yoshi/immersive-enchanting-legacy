@@ -774,7 +774,7 @@ final class DedicatedScenarios {
     reply(h, "ietestloot mode " + mode, LootCommand.MODE_REPLY);
   }
 
-  private static List<String> roll(Harness h, String table) throws Exception {
+  static List<String> roll(Harness h, String table) throws Exception {
     return roll(h, table, LOOT_SEED);
   }
 
@@ -783,7 +783,7 @@ final class DedicatedScenarios {
   }
 
   /** Opens a new chest at the position with the table's loot, or the prefilled one. */
-  private static List<String> chest(Harness h, BlockPos pos, String source) throws Exception {
+  static List<String> chest(Harness h, BlockPos pos, String source) throws Exception {
     return chest(h, pos, source, LOOT_SEED);
   }
 
