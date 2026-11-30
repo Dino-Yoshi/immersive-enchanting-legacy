@@ -6,13 +6,18 @@ docs/*	-	-
 *.md	-	-
 .scratch/*	-	-
 scripts/affected-tests.*	-	-
-build.gradle	test runGameTestLaunches runServerTests	-
-gradle.properties	test runGameTestLaunches runServerTests	-
+# The pack run is started by hand (scripts/pack-run/run.sh) and is required for release, so no Gradle task.
+scripts/pack-run/*	-	-
+build.gradle	test runGameTestLaunches runServerTests runLootTweakerServerTests	-
+gradle.properties	test runGameTestLaunches runServerTests runLootTweakerServerTests	-
 src/test/resources/sme-fixtures/*	test runGameTestsSmeStable runGameTestsSmeDefault runGameTestsSmeBeta	sme-fixture
 src/test/*	test	-
 src/gameTest/resources/sme-configs/player-beta/*	runGameTestsSmeBeta	-
 src/gameTest/resources/sme-configs/*	runGameTestsSmeStable	-
 src/gameTest/resources/sme-costs/*	runGameTestsSmeStable runGameTestsSmeDefault	-
+src/gameTest/resources/loottweaker/*	runLootTweakerServerTests	-
+libs/test/LootTweaker*	runLootTweakerServerTests	-
+libs/test/CraftTweaker*	runLootTweakerServerTests	-
 src/gameTest/resources/dedicated/*	runServerTests	-
 src/gameTest/resources/overrides/mod_icons.json	runGameTestsSmeStable	mod-icon
 src/gameTest/resources/overrides/*	runGameTestsNoSme	-
@@ -20,10 +25,15 @@ src/gameTest/resources/*	runGameTestLaunches	-
 src/gameTest/java/*/gametest/ModFilter*.java	runGameTestsSmeStable runGameTestsSmeDefault	mod,filter
 src/gameTest/java/*/gametest/ModIconScenarios.java	runGameTestsSmeStable	mod-icon
 src/gameTest/java/*/gametest/SmeRecipeScenarios.java	runGameTestsSmeStable runGameTestsSmeDefault runGameTestsSmeBeta	sme-fixture
-src/gameTest/java/*/gametest/Dedicated*.java	runServerTests	-
-src/gameTest/java/*/gametest/Harness.java	runGameTestLaunches runServerTests	-
-src/gameTest/java/*/gametest/Suite.java	runGameTestLaunches runServerTests	-
-src/gameTest/java/*/gametest/Report.java	runGameTestLaunches runServerTests	-
+src/gameTest/java/*/gametest/LootTweaker*.java	runLootTweakerServerTests	-
+src/gameTest/java/*/gametest/Dedicated*.java	runServerTests runLootTweakerServerTests	-
+src/gameTest/java/*/gametest/Harness.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
+src/gameTest/java/*/gametest/Suite.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
+src/gameTest/java/*/gametest/Report.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
+src/gameTest/java/*/gametest/LootCommand.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
 src/gameTest/java/*	runGameTestLaunches	-
 src/main/java/*/gui/*	test runGameTestLaunches	-
+src/main/java/*/loot/*	test runGameTestLaunches runServerTests runLootTweakerServerTests	-
+src/main/java/*/ImmersiveEnchanting.java	test runGameTestLaunches runServerTests runLootTweakerServerTests	-
+src/main/java/*/event/LootTableWrapHandler.java	test runGameTestLaunches runServerTests runLootTweakerServerTests	-
 src/main/java/*	test runGameTestLaunches runServerTests	-

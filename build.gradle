@@ -58,6 +58,69 @@ configurations {
         canBeConsumed = false
         canBeResolved = true
     }
+    // LootTweaker and CraftTweaker, for the runLootTweakerServerTests launch only.
+    lootTweakerMods {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+}
+
+// CraftTweaker's jar lists META-INF/crafttweaker_at.cfg twice, with two different access transformer files,
+// and the remapper rejects a jar with a repeated entry. This copy, only for the remapping, joins the two files
+// under one name and keeps the first of any other repeated entry. The licensed jar in libs/test is unchanged.
+def craftTweakerJar = file('libs/test/CraftTweaker2-1.12-4.1.20.718.jar')
+def craftTweakerRemapJar = layout.buildDirectory.file('libs/test/CraftTweaker2-remap-input.jar')
+def craftTweakerRemapInput = tasks.register('craftTweakerRemapInput') {
+    inputs.file(craftTweakerJar)
+    outputs.file(craftTweakerRemapJar)
+    doLast {
+        def zip = new java.util.zip.ZipFile(craftTweakerJar)
+        def entries = new LinkedHashMap<String, byte[]>()
+        zip.entries().each { entry ->
+            if (entry.isDirectory()) {
+                return
+            }
+            def bytes = zip.getInputStream(entry).bytes
+            if (!entries.containsKey(entry.name)) {
+                entries[entry.name] = bytes
+            } else if (entry.name.endsWith('_at.cfg')) {
+                def joined = new ByteArrayOutputStream()
+                joined.write(entries[entry.name])
+                joined.write('\n'.bytes)
+                joined.write(bytes)
+                entries[entry.name] = joined.toByteArray()
+            }
+        }
+        zip.close()
+        def out = craftTweakerRemapJar.get().asFile
+        out.parentFile.mkdirs()
+        new java.util.zip.ZipOutputStream(new FileOutputStream(out)).withCloseable { zos ->
+            entries.each { name, bytes ->
+                zos.putNextEntry(new java.util.zip.ZipEntry(name))
+                zos.write(bytes)
+                zos.closeEntry()
+            }
+        }
+    }
+}
+
+// The LootTweaker jar that runLootTweakerServerTests loads. -PlootTweakerVersion picks 0.3.1 (the default)
+// or 0.5.1. Both are MIT (libs/test/LootTweaker-LICENSE.txt).
+def lootTweakerJars = ['0.3.1': 'LootTweaker-0.3.1+MC1.12.2.jar', '0.5.1': 'LootTweaker-0.5.1+MC1.12.2-DLS0.jar']
+def lootTweakerVersion = findProperty('lootTweakerVersion') ?: '0.3.1'
+if (!lootTweakerJars.containsKey(lootTweakerVersion)) {
+    throw new GradleException("lootTweakerVersion must be one of ${lootTweakerJars.keySet()}, not ${lootTweakerVersion}")
+}
+def lootTweakerJar = lootTweakerJars[lootTweakerVersion]
+// LootTweaker 0.5.1 carries Daomephsta Loot Shared as a jar inside its own jar, which the launch needs as a file.
+def lootSharedJar = layout.buildDirectory.file('libs/test/DaomephstaLootShared-0.0.2+MC1.12.2.jar')
+def lootSharedExtract = tasks.register('lootSharedExtract', Copy) {
+    from(zipTree(file("libs/test/${lootTweakerJar}"))) {
+        include 'META-INF/libraries/DaomephstaLootShared-0.0.2+MC1.12.2.jar'
+        eachFile { it.relativePath = new org.gradle.api.file.RelativePath(true, it.name) }
+        includeEmptyDirs = false
+    }
+    into layout.buildDirectory.dir('libs/test')
 }
 
 dependencies {
@@ -65,18 +128,31 @@ dependencies {
     compileOnly rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
     testMods rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
     testMods files('libs/test/FermiumBooter-1.6.3.jar')
+    lootTweakerMods rfg.deobf(files("libs/test/${lootTweakerJar}"))
+    lootTweakerMods rfg.deobf(files(craftTweakerRemapJar).builtBy(craftTweakerRemapInput))
+    // LootTweaker 0.5.1 is a Mixin mod, so the launch loads Mixin from FermiumBooter, as the test mods do.
+    lootTweakerMods files('libs/test/FermiumBooter-1.6.3.jar')
+    if (lootTweakerVersion == '0.5.1') {
+        lootTweakerMods rfg.deobf(files(lootSharedJar).builtBy(lootSharedExtract))
+    }
 }
 
 def testModProgramArgs = ['--tweakClass', 'org.spongepowered.asm.launch.MixinTweaker']
 // Cost files for So Many Enchantments, all disabled, copied into the game and server config folders.
 def smeCostDir = 'src/gameTest/resources/sme-costs'
-def testModJvmArgs = {
+// The refmap names SRG members, so the run maps it to MCP names.
+def mixinRefMapJvmArgs = {
     [
-        '-Dfml.coreMods.load=fermiumbooter.FermiumPlugin,com.shultrea.rin.SoManyEnchantmentsPlugin',
         '-Dmixin.env.remapRefMap=true',
         '-Dmixin.env.refMapRemappingFile=' +
                 tasks.named('generateForgeSrgMappings', GenSrgMappingsTask).get().srgToMcp.get().asFile.absolutePath
     ]
+}
+def testModJvmArgs = {
+    ['-Dfml.coreMods.load=fermiumbooter.FermiumPlugin,com.shultrea.rin.SoManyEnchantmentsPlugin'] + mixinRefMapJvmArgs()
+}
+def lootTweakerJvmArgs = {
+    ['-Dfml.coreMods.load=fermiumbooter.FermiumPlugin'] + mixinRefMapJvmArgs()
 }
 
 processResources {
@@ -96,7 +172,7 @@ jar {
 
 spotless {
     java {
-        target 'src/*/java/**/*.java'
+        target 'src/*/java/**/*.java', 'scripts/pack-run/helper/src/*/java/**/*.java'
         googleJavaFormat('1.35.0')
     }
 }
@@ -282,6 +358,88 @@ tasks.register('runGameTestLaunches') {
   dependsOn 'runGameTestsNoSme', 'runGameTestsSmeStable', 'runGameTestsSmeDefault', 'runGameTestsSmeBeta'
 }
 
+// Dedicated-server helpers shared by the server tasks. Each check adds its problems to the list it gets.
+def writeDedicatedServerProperties = { File serverDir, int port, String levelName, String levelType,
+        String structures, String levelSeed ->
+    new File(serverDir, 'server.properties').text = """\
+online-mode=false
+server-ip=127.0.0.1
+server-port=${port}
+level-name=${levelName}
+level-type=${levelType}
+level-seed=${levelSeed}
+generate-structures=${structures}
+spawn-protection=0
+spawn-animals=false
+spawn-monsters=false
+spawn-npcs=true
+gamemode=survival
+difficulty=peaceful
+max-players=4
+view-distance=10
+white-list=false
+enable-rcon=false
+enable-query=false
+"""
+}
+
+// Boots the server from its command line on its test world and waits until it is up.
+def startDedicatedServer = { List<String> command, File serverDir, File console ->
+    def process = new ProcessBuilder(command).directory(serverDir)
+            .redirectErrorStream(true).redirectOutput(console).start()
+    def latest = new File(serverDir, 'logs/latest.log')
+    def bootDeadline = System.currentTimeMillis() + 300_000L
+    while (!(latest.exists() && latest.text.contains('Done ('))) {
+        if (!process.alive) {
+            throw new GradleException("the dedicated server exited while booting, see ${console}")
+        }
+        if (System.currentTimeMillis() > bootDeadline) {
+            process.destroyForcibly()
+            throw new GradleException("the dedicated server did not finish booting, see ${console}")
+        }
+        Thread.sleep(1000L)
+    }
+    return process
+}
+
+def stopDedicatedProcess = { List problems, Process process, String name ->
+    if (!process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) {
+        process.destroyForcibly().waitFor()
+        problems << "${name} did not stop after the client finished"
+    }
+    if (process.exitValue() != 0) {
+        problems << "${name} exited with ${process.exitValue()}"
+    }
+}
+
+def checkDedicatedLog = { List problems, File log, String prefix ->
+    if (!log.exists()) {
+        problems << "${prefix}the server wrote no log"
+        return
+    }
+    log.readLines().findAll { line ->
+        // FermiumBooter logs this for each mixin config it enqueues, and the name has "Exception".
+        if (line.contains('FermiumMixinConfig enqueueing mixin(s)') && line.contains('Exceptions To Crash Reports')) {
+            return false
+        }
+        ['NoClassDefFoundError', 'ClassNotFoundException', 'invalid side', 'Exception', 'loaded a new chunk'].any { line.contains(it) }
+    }.each { problems << "${prefix}server log: ${it}" }
+}
+
+def checkDedicatedCrash = { List problems, File serverDir, String prefix ->
+    if (new File(serverDir, 'crash-reports').exists()) {
+        problems << "${prefix}the server wrote a crash report, see ${new File(serverDir, 'crash-reports')}"
+    }
+}
+
+def checkDedicatedReport = { List problems, File report, String prefix ->
+    if (!report.exists()) {
+        problems << "${prefix}the client wrote no report"
+    } else {
+        report.readLines().findAll { it.startsWith('FAIL') }.each { problems << prefix + it }
+    }
+}
+
 // Dedicated-server check: boots a dedicated server with server-only overrides, joins it with a dev client
 // and runs the dedicated scenarios. Kept out of build and check, like runGameTests.
 tasks.register('runServerTests', JavaExec) {
@@ -311,26 +469,7 @@ tasks.register('runServerTests', JavaExec) {
         new File(serverDir, 'eula.txt').text = 'eula=true\n'
         // The phases share one server folder. Each phase writes its world's settings before it starts.
         def writeServerProperties = { String levelName, String levelType, String structures, String levelSeed ->
-            new File(serverDir, 'server.properties').text = """\
-online-mode=false
-server-ip=127.0.0.1
-server-port=${serverPort}
-level-name=${levelName}
-level-type=${levelType}
-level-seed=${levelSeed}
-generate-structures=${structures}
-spawn-protection=0
-spawn-animals=false
-spawn-monsters=false
-spawn-npcs=true
-gamemode=survival
-difficulty=peaceful
-max-players=4
-view-distance=10
-white-list=false
-enable-rcon=false
-enable-query=false
-"""
+            writeDedicatedServerProperties(serverDir, serverPort, levelName, levelType, structures, levelSeed)
         }
         // The shared test world is flat, so its other scenarios keep their ground.
         writeServerProperties('world', 'FLAT', 'false', '')
@@ -355,22 +494,7 @@ enable-query=false
                 server.calculateArgs() + testModProgramArgs
         // Boots the server on the test world and waits until it is up. Both phases start it this way.
         def startServer = { String consoleName ->
-            def serverConsole = new File(outputDir.get().asFile, consoleName)
-            def process = new ProcessBuilder(serverCmd).directory(serverDir)
-                    .redirectErrorStream(true).redirectOutput(serverConsole).start()
-            def latest = new File(serverDir, 'logs/latest.log')
-            def bootDeadline = System.currentTimeMillis() + 300_000L
-            while (!(latest.exists() && latest.text.contains('Done ('))) {
-                if (!process.alive) {
-                    throw new GradleException("the dedicated server exited while booting, see ${serverConsole}")
-                }
-                if (System.currentTimeMillis() > bootDeadline) {
-                    process.destroyForcibly()
-                    throw new GradleException("the dedicated server did not finish booting, see ${serverConsole}")
-                }
-                Thread.sleep(1000L)
-            }
-            return process
+            startDedicatedServer(serverCmd, serverDir, new File(outputDir.get().asFile, consoleName))
         }
         ext.startServer = startServer
         ext.writeServerProperties = writeServerProperties
@@ -421,40 +545,10 @@ enable-query=false
     doLast {
         def problems = []
         def logs = new File(serverDir, 'logs')
-        def stop = { Process process, String name ->
-            if (!process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)) {
-                process.destroyForcibly().waitFor()
-                problems << "${name} did not stop after the client finished"
-            }
-            if (process.exitValue() != 0) {
-                problems << "${name} exited with ${process.exitValue()}"
-            }
-        }
-        def checkLog = { File log, String prefix ->
-            if (!log.exists()) {
-                problems << "${prefix}the server wrote no log"
-                return
-            }
-            log.readLines().findAll { line ->
-                // FermiumBooter logs this for each mixin config it enqueues, and the name has "Exception".
-                if (line.contains('FermiumMixinConfig enqueueing mixin(s)') && line.contains('Exceptions To Crash Reports')) {
-                    return false
-                }
-                ['NoClassDefFoundError', 'ClassNotFoundException', 'invalid side', 'Exception', 'loaded a new chunk'].any { line.contains(it) }
-            }.each { problems << "${prefix}server log: ${it}" }
-        }
-        def checkCrash = { String prefix ->
-            if (new File(serverDir, 'crash-reports').exists()) {
-                problems << "${prefix}the server wrote a crash report, see run/server-tests/server/crash-reports"
-            }
-        }
-        def checkReport = { File report, String prefix ->
-            if (!report.exists()) {
-                problems << "${prefix}the client wrote no report"
-            } else {
-                report.readLines().findAll { it.startsWith('FAIL') }.each { problems << prefix + it }
-            }
-        }
+        def stop = { Process process, String name -> stopDedicatedProcess(problems, process, name) }
+        def checkLog = { File log, String prefix -> checkDedicatedLog(problems, log, prefix) }
+        def checkCrash = { String prefix -> checkDedicatedCrash(problems, serverDir, prefix) }
+        def checkReport = { File report, String prefix -> checkDedicatedReport(problems, report, prefix) }
 
         // Phase one: the server the first client joined. Its log is kept under its own name.
         stop(ext.serverProcess, 'the server')
@@ -541,6 +635,93 @@ enable-query=false
 
         if (!problems.isEmpty()) {
             throw new GradleException('runServerTests failed:\n  ' + problems.join('\n  '))
+        }
+    }
+}
+
+// LootTweaker check: boots a dedicated server with LootTweaker and CraftTweaker, whose scripts/ folder edits
+// loot tables, and joins it with a dev client for the loottweaker phase. No So Many Enchantments. FermiumBooter
+// supplies Mixin for LootTweaker 0.5.1. Kept out of build and check, like runServerTests.
+// Run it on 0.5.1 with: ./gradlew runLootTweakerServerTests -PlootTweakerVersion=0.5.1
+tasks.register('runLootTweakerServerTests', JavaExec) {
+    group = 'verification'
+    description = 'Boots a dedicated server with LootTweaker and CraftTweaker, joins it with a dev client and runs the loot table scenarios. Fails when a scenario or the server fails.'
+    dependsOn tasks.named('gameTestClasses')
+    dependsOn { tasks.named('runClient').get().dependsOn }
+    dependsOn { tasks.named('runServer').get().dependsOn }
+    // The client classpath includes the launcher jar, which only this task builds.
+    dependsOn tasks.named('packageMcLauncher')
+    // The classpath is resolved when the task runs, so the remapping input is built first.
+    dependsOn craftTweakerRemapInput
+    dependsOn lootSharedExtract
+    // The scenario report decides the result, so the client's exit code does not stop the server cleanup.
+    ignoreExitValue = true
+    def outputDir = layout.buildDirectory.dir('loottweaker-tests')
+    def runDir = layout.projectDirectory.dir('run/loottweaker-tests').asFile
+    def serverDir = new File(runDir, 'server')
+    def clientDir = new File(runDir, 'client')
+    def serverPort = 25578
+    doFirst {
+        def client = tasks.named('runClient').get()
+        def server = tasks.named('runServer').get()
+        project.delete(runDir, outputDir.get().asFile)
+        serverDir.mkdirs()
+        clientDir.mkdirs()
+        outputDir.get().asFile.mkdirs()
+
+        new File(serverDir, 'eula.txt').text = 'eula=true\n'
+        // The flat preset of the default world, with strongholds: their chests are the structure chests.
+        writeDedicatedServerProperties(serverDir, serverPort, 'world', 'FLAT', 'true', '20261129')
+        new File(serverDir, 'server.properties').append(
+                'generator-settings=3;minecraft:bedrock,2*minecraft:dirt,minecraft:grass;1;stronghold\n')
+        // The dev player is the op. Offline mode names the player by its offline UUID.
+        def opUuid = UUID.nameUUIDFromBytes('OfflinePlayer:Developer'.getBytes('UTF-8'))
+        new File(serverDir, 'ops.json').text =
+                """[{"uuid":"${opUuid}","name":"Developer","level":4,"bypassesPlayerLimit":false}]\n"""
+        // CraftTweaker runs the scripts in the game folder's scripts directory.
+        project.copy {
+            from layout.projectDirectory.dir('src/gameTest/resources/loottweaker/scripts')
+            into new File(serverDir, 'scripts')
+        }
+
+        def javaExe = server.javaLauncher.get().executablePath.asFile.absolutePath
+        def serverCmd = [javaExe] + server.calculateJvmArgs() + lootTweakerJvmArgs() +
+                ['-classpath', (server.classpath + sourceSets.gameTest.output + configurations.lootTweakerMods).asPath,
+                 server.mainClass.get()] +
+                server.calculateArgs() + testModProgramArgs
+        ext.serverProcess = startDedicatedServer(serverCmd, serverDir, new File(outputDir.get().asFile, 'server-console.txt'))
+
+        mainClass.set(client.mainClass.get())
+        classpath = client.classpath + sourceSets.gameTest.output + configurations.lootTweakerMods
+        def clientArgs = new ArrayList<String>(client.calculateArgs())
+        def gameDirArg = clientArgs.indexOf('--gameDir')
+        if (gameDirArg >= 0) {
+            clientArgs[gameDirArg + 1] = clientDir.absolutePath
+        }
+        clientArgs += ['--server', '127.0.0.1', '--port', "${serverPort}"]
+        clientArgs += testModProgramArgs
+        args = clientArgs
+        def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
+        jvmArgs = client.calculateJvmArgs() + props + lootTweakerJvmArgs() + [
+            '-Dimmersiveenchanting.gameTestMode=dedicated',
+            '-Dimmersiveenchanting.gameTestPhase=loottweaker',
+            "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
+            "-Dimmersiveenchanting.gameTestDir=${outputDir.get().asFile.absolutePath}"
+        ]
+        workingDir = clientDir
+    }
+    doLast {
+        def problems = []
+        stopDedicatedProcess(problems, ext.serverProcess, 'the server')
+        checkDedicatedLog(problems, new File(serverDir, 'logs/latest.log'), '')
+        checkDedicatedCrash(problems, serverDir, '')
+        def report = outputDir.get().file('report.txt').asFile
+        checkDedicatedReport(problems, report, '')
+        if (report.exists() && !report.readLines().any { it.startsWith('PASS') || it.startsWith('FAIL') }) {
+            problems << 'the client ran no loot table scenario'
+        }
+        if (!problems.isEmpty()) {
+            throw new GradleException('runLootTweakerServerTests failed:\n  ' + problems.join('\n  '))
         }
     }
 }

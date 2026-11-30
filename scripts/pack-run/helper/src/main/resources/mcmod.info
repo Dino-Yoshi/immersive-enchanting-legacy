@@ -1,0 +1,7 @@
+[{
+  "modid": "packrun",
+  "name": "Pack Run",
+  "description": "Opens a test world, rolls the dungeon chest loot table, records what came out, then quits. For the pack run only.",
+  "version": "1.0.0",
+  "mcversion": "1.12.2"
+}]

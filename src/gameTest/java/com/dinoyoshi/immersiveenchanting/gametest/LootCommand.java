@@ -20,6 +20,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Enchantments;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
@@ -43,6 +44,10 @@ import net.minecraft.world.storage.loot.LootTable;
  * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;table&gt; &lt;seed&gt;   a new chest rolled from a table
  * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; prefilled        a new chest holding books
  * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; reopen           the chest there, opened again
+ * /ietestloot structure &lt;name&gt;                  replies with the x and z of the nearest structure
+ * /ietestloot natural &lt;prefix&gt; &lt;min&gt;            opens the loaded chests the world generated
+ *     with a table starting with the prefix, near the player, once there are at least min; before
+ *     that it only counts them
  * </pre>
  */
 final class LootCommand extends CommandBase {
@@ -51,9 +56,12 @@ final class LootCommand extends CommandBase {
   static final String MODE_REPLY = "ietest loot mode: ";
   static final String CHEST_REPLY = "ietest chest: ";
   static final String SAMPLE_REPLY = "ietest sample: ";
+  static final String STRUCTURE_REPLY = "ietest structure: ";
+  static final String NATURAL_REPLY = "ietest natural: ";
 
   private static final String NAME = "ietestloot";
   private static final int CHEST_SLOTS = 27;
+  private static final int NATURAL_RANGE = 96;
 
   /** The seed of the i-th roll in a sample. Consecutive seeds correlate, so they are spread out. */
   static long sampleSeed(long base, int index) {
@@ -72,7 +80,8 @@ final class LootCommand extends CommandBase {
   public String getUsage(ICommandSender sender) {
     return "/ietestloot table <table> <seed> | sample <table> <count> <seed> [flat|themed]"
         + " | mode <REPLACE|REMOVE>"
-        + " | chest <x> <y> <z> <table> <seed> | chest <x> <y> <z> prefilled|reopen";
+        + " | chest <x> <y> <z> <table> <seed> | chest <x> <y> <z> prefilled|reopen"
+        + " | structure <name> | natural <prefix> <min>";
   }
 
   @Override
@@ -98,6 +107,10 @@ final class LootCommand extends CommandBase {
       reply(sender, MODE_REPLY + ServerConfig.loot.enchantedBookLootMode);
     } else if (args.length >= 5 && "chest".equals(args[0])) {
       chest(server, sender, args);
+    } else if (args.length == 2 && "structure".equals(args[0])) {
+      structure(server, sender, args[1]);
+    } else if (args.length == 3 && "natural".equals(args[0])) {
+      natural(server, sender, args[1], parseInt(args[2]));
     } else {
       throw new WrongUsageException(getUsage(sender));
     }
@@ -201,6 +214,56 @@ final class LootCommand extends CommandBase {
     }
     player.closeScreen();
     reply(sender, CHEST_REPLY + describe(contents));
+  }
+
+  /** Replies with the position of the structure of the name nearest to the player. */
+  private static void structure(MinecraftServer server, ICommandSender sender, String name)
+      throws CommandException {
+    BlockPos found =
+        server
+            .getWorld(0)
+            .findNearestStructure(name, getCommandSenderAsPlayer(sender).getPosition(), true);
+    if (found == null) {
+      throw new CommandException("no " + name + " structure in the world");
+    }
+    reply(sender, STRUCTURE_REPLY + found.getX() + " " + found.getZ());
+  }
+
+  /**
+   * Opens each loaded chest near the player whose table starts with the prefix, as a player opening
+   * it does, once there are at least min of them. A chest the world generated keeps its table until
+   * it is first opened, so a count below min leaves them all for a later call.
+   */
+  private static void natural(MinecraftServer server, ICommandSender sender, String prefix, int min)
+      throws CommandException {
+    EntityPlayerMP player = getCommandSenderAsPlayer(sender);
+    List<TileEntityChest> chests = new ArrayList<>();
+    for (TileEntity tile : server.getWorld(0).loadedTileEntityList) {
+      if (tile instanceof TileEntityChest
+          && player.getDistanceSq(tile.getPos()) <= NATURAL_RANGE * NATURAL_RANGE
+          && lootTableName(tile).startsWith(prefix)) {
+        chests.add((TileEntityChest) tile);
+      }
+    }
+    List<ItemStack> contents = new ArrayList<>();
+    if (chests.size() >= min) {
+      for (TileEntityChest chest : chests) {
+        player.displayGUIChest(chest);
+        for (int slot = 0; slot < CHEST_SLOTS; slot++) {
+          contents.add(chest.getStackInSlot(slot));
+        }
+        player.closeScreen();
+      }
+    }
+    String body = describe(contents);
+    reply(
+        sender,
+        NATURAL_REPLY + "chests=" + chests.size() + ("none".equals(body) ? "" : " " + body));
+  }
+
+  private static String lootTableName(TileEntity tile) {
+    NBTTagCompound nbt = tile.writeToNBT(new NBTTagCompound());
+    return nbt.hasKey("LootTable", 8) ? nbt.getString("LootTable") : "";
   }
 
   private static ItemStack vanillaBook() {

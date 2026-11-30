@@ -3,7 +3,7 @@
 # scripts/affected-tests.tsv. A path the table does not know prints the "run everything" commands.
 #
 # Usage: scripts/affected-tests.sh [--base <ref>] [--fail-fast] [--self-test] [path...]
-#   --base       the branch to diff against (default feature/book-uses)
+#   --base       the branch to diff against (default fix/loottweaker-tables)
 #   --fail-fast  add -PgameTestFailFast=true to the game commands, for merge checks
 #   path...      check these paths instead of the diff against the base
 #   --self-test  check the mapping for a few sample paths and exit
@@ -11,7 +11,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 table="$here/affected-tests.tsv"
-base=feature/book-uses
+base=fix/loottweaker-tables
 fail_fast=
 self_test=
 paths=()
@@ -59,7 +59,7 @@ plan() {
 }
 
 plan_everything() {
-  command_for "test runGameTestLaunches runServerTests" "-"
+  command_for "test runGameTestLaunches runServerTests runLootTweakerServerTests" "-"
 }
 
 # Prints "./gradlew <tasks> [-PgameTestOnly=<filter>] [-PgameTestFailFast=true]".
@@ -94,8 +94,18 @@ if [ -n "$self_test" ]; then
     src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/ModFilterScenarios.java
   check "./gradlew test runGameTestLaunches" \
     src/main/java/com/dinoyoshi/immersiveenchanting/gui/tab/enchanting/EnchantingTab.java
+  check "./gradlew test runGameTestLaunches runServerTests runLootTweakerServerTests" \
+    src/main/java/com/dinoyoshi/immersiveenchanting/loot/LootInjection.java
+  check "./gradlew runLootTweakerServerTests" \
+    src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/LootTweakerScenarios.java
+  check "./gradlew runLootTweakerServerTests" src/gameTest/resources/loottweaker/scripts/loot.zs
+  check "./gradlew runLootTweakerServerTests" libs/test/LootTweaker-0.3.1+MC1.12.2.jar
+  check "./gradlew test runGameTestLaunches runServerTests runLootTweakerServerTests" \
+    src/main/java/com/dinoyoshi/immersiveenchanting/event/LootTableWrapHandler.java
+  check "./gradlew test runGameTestLaunches runServerTests" \
+    src/main/java/com/dinoyoshi/immersiveenchanting/networking/ClientPackets.java
   check "unknown path, run everything: some/new/path.txt
-./gradlew test runGameTestLaunches runServerTests" some/new/path.txt
+./gradlew test runGameTestLaunches runServerTests runLootTweakerServerTests" some/new/path.txt
   [ "$failures" -eq 0 ] || exit 1
   echo "all sample paths map as expected"
   exit 0

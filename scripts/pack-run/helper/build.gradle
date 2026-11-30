@@ -1,0 +1,29 @@
+// The helper mod the pack run drops into its copy of the pack. It is test-only and never part of this mod.
+plugins {
+    id 'java'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.3'
+}
+
+group = 'com.dinoyoshi.immersiveenchanting.packrun'
+version = project.mod_version
+
+base {
+    archivesName = 'packrun'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(8)
+        vendor = JvmVendorSpec.AZUL
+    }
+}
+
+minecraft {
+    mcVersion = '1.12.2'
+    mcpMappingChannel = project.mapping_channel
+    mcpMappingVersion = project.mapping_version
+}
+
+repositories {
+    mavenCentral()
+}
