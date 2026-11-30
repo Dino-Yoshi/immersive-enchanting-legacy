@@ -2,12 +2,10 @@ package com.dinoyoshi.immersiveenchanting.packrun;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -32,10 +30,6 @@ final class ChampionKills {
   private static final String CAPABILITY = "champions:championship";
   private static final String CHAMPIONS_CONFIG = "c4.champions.common.config.ConfigHandler";
   private static final String CHAMPIONS_HELPER = "c4.champions.common.util.ChampionHelper";
-  private static final String BOOK_CONFIG = "com.dinoyoshi.immersiveenchanting.config.ServerConfig";
-  private static final String BOOK_LOOT_CONFIG =
-      "com.dinoyoshi.immersiveenchanting.config.ServerConfig$Loot";
-  private static final String[] BOOK_MODES = {"REPLACE", "REMOVE", "KEEP"};
   private static final String BOOK = "minecraft:book";
   private static final String ENCHANTED_BOOK = "minecraft:enchanted_book";
   private static final String UNKNOWN_ITEM = "packrun:missing_item";
@@ -45,30 +39,28 @@ final class ChampionKills {
   /** Must run on the server thread. */
   static List<String> run(MinecraftServer server, WorldServer world, EntityPlayer player) {
     server.setDifficultyForAllWorlds(EnumDifficulty.HARD);
-    Object loot = get(field(BOOK_CONFIG, "loot"), null);
-    Field bookMode = field(BOOK_LOOT_CONFIG, "enchantedBookLootMode");
-    Field lootSource = field(CHAMPIONS_CONFIG, "lootSource");
-    Field lootDrops = field(CHAMPIONS_CONFIG, "lootDrops");
-    Field parsedDrops = field(CHAMPIONS_HELPER, "drops");
-    Object savedMode = get(bookMode, loot);
-    Object savedSource = get(lootSource, null);
-    Object savedDrops = get(lootDrops, null);
+    Field lootSource = Reflect.field(Reflect.type(CHAMPIONS_CONFIG), "lootSource");
+    Field lootDrops = Reflect.field(Reflect.type(CHAMPIONS_CONFIG), "lootDrops");
+    Field parsedDrops = Reflect.field(Reflect.type(CHAMPIONS_HELPER), "drops");
+    Object savedMode = BookMode.save();
+    Object savedSource = Reflect.get(lootSource, null);
+    Object savedDrops = Reflect.get(lootDrops, null);
     List<String> rows = new ArrayList<>();
     try {
-      for (String mode : BOOK_MODES) {
-        set(bookMode, loot, constant(bookMode.getType(), mode));
+      for (String mode : BookMode.MODES) {
+        BookMode.set(mode);
         for (Setup setup : setups()) {
-          set(lootSource, null, constant(lootSource.getType(), setup.source));
-          set(lootDrops, null, setup.lootDrops);
+          Reflect.set(lootSource, null, Reflect.constant(lootSource.getType(), setup.source));
+          Reflect.set(lootDrops, null, setup.lootDrops);
           parseDrops(parsedDrops);
           rows.addAll(killTiers(world, player, mode, setup));
         }
       }
     } finally {
-      set(lootSource, null, savedSource);
-      set(lootDrops, null, savedDrops);
+      Reflect.set(lootSource, null, savedSource);
+      Reflect.set(lootDrops, null, savedDrops);
       parseDrops(parsedDrops);
-      set(bookMode, loot, savedMode);
+      BookMode.restore(savedMode);
     }
     return rows;
   }
@@ -102,10 +94,12 @@ final class ChampionKills {
       Map<String, Integer> drops = new TreeMap<>();
       for (int kill = 0; kill < setup.kills; kill++) {
         EntityZombie zombie = spawn(world, player, tier, kill);
-        Set<Integer> itemsBefore = itemIds(world);
+        Set<Integer> itemsBefore = Drops.itemIds(world);
         zombie.attackEntityFrom(DamageSource.causePlayerDamage(player), Float.MAX_VALUE);
         rows.add("champion\t" + label + "\t" + tier + "\t" + actualTier(zombie));
-        collectDrops(world, itemsBefore, drops);
+        for (ItemStack stack : Drops.since(world, itemsBefore)) {
+          drops.merge(LootRolls.key(stack), stack.getCount(), Integer::sum);
+        }
       }
       for (Map.Entry<String, Integer> entry : drops.entrySet()) {
         rows.add("drop\t" + label + "\t" + tier + "\t" + entry.getKey() + "\t" + entry.getValue());
@@ -141,72 +135,14 @@ final class ChampionKills {
     return nbt.getCompoundTag("ForgeCaps").getCompoundTag(CAPABILITY).getInteger("tier");
   }
 
-  private static Set<Integer> itemIds(WorldServer world) {
-    Set<Integer> ids = new HashSet<>();
-    for (EntityItem item : world.getEntities(EntityItem.class, item -> true)) {
-      ids.add(item.getEntityId());
-    }
-    return ids;
-  }
-
-  /** Counts the stacks of the items a kill dropped, then removes them from the world. */
-  private static void collectDrops(
-      WorldServer world, Set<Integer> itemsBefore, Map<String, Integer> drops) {
-    for (EntityItem item : world.getEntities(EntityItem.class, item -> true)) {
-      if (itemsBefore.contains(item.getEntityId()) || item.isDead) {
-        continue;
-      }
-      ItemStack stack = item.getItem();
-      if (!stack.isEmpty()) {
-        drops.merge(LootRolls.key(stack), stack.getCount(), Integer::sum);
-      }
-      world.removeEntity(item);
-    }
-  }
-
   /** Champions only adds to its drop map when it parses the list, so the map is cleared first. */
   private static void parseDrops(Field parsedDrops) {
-    ((Map<?, ?>) get(parsedDrops, null)).clear();
+    ((Map<?, ?>) Reflect.get(parsedDrops, null)).clear();
     try {
       Class.forName(CHAMPIONS_HELPER).getMethod("parseConfigs").invoke(null);
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  private static Field field(String className, String name) {
-    try {
-      Field field = Class.forName(className).getDeclaredField(name);
-      field.setAccessible(true);
-      return field;
-    } catch (ReflectiveOperationException e) {
-      throw new IllegalStateException(e);
-    }
-  }
-
-  private static Object get(Field field, Object target) {
-    try {
-      return field.get(target);
-    } catch (IllegalAccessException e) {
-      throw new IllegalStateException(e);
-    }
-  }
-
-  private static void set(Field field, Object target, Object value) {
-    try {
-      field.set(target, value);
-    } catch (IllegalAccessException e) {
-      throw new IllegalStateException(e);
-    }
-  }
-
-  private static Object constant(Class<?> type, String name) {
-    for (Object value : type.getEnumConstants()) {
-      if (((Enum<?>) value).name().equals(name)) {
-        return value;
-      }
-    }
-    throw new IllegalArgumentException("no " + name + " in " + type.getName());
   }
 
   /** One loot setup: its source, the case name the record gives it, its kills and its list. */
