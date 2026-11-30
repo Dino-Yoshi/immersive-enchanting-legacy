@@ -62,11 +62,22 @@ SME's live upgrade recipes as the server reads them, sent to each player at logi
 A placeholder cost file written by the generate command: every level costs 1 air and 0 XP (free), to be copied out and edited.
 
 **Vanilla enchanted book**:
-The vanilla `enchanted_book` item. Loot and villager trades stop producing it; a table never reads it.
+The vanilla `enchanted_book` item. Under replace and remove, loot stops producing it; under keep, loot still does. Villager trades stop offering it while `disableEnchantedBookTrades` is on. A table never reads it.
 _Avoid_: Ancient Book
 
+**Generated book**:
+A vanilla enchanted book that a loot table or a mob's death creates. The loot mode applies to generated books only.
+_Avoid_: new book, loot book
+
+**Never changed**:
+A book that already exists when the mode runs keeps its item, enchantments and levels exactly. Books in an inventory, a container, an item frame, a mob's gear, a book thrown or spilled, and the books a player drops on death are never changed.
+_Avoid_: converted, protected
+
+**Mob drop**:
+A drop from a mob's death: from its loot table, added by another mod, or spawned at its spot while its drop event runs. A player's death drops are not mob drops.
+
 **Loot wrapper**:
-A loot table that stands in for a loaded vanilla one and post-filters its generated stacks: it injects Ancient Books and replaces or removes vanilla enchanted books. Only loot-table output passes through it; books already stored in a container do not.
+A loot table that stands in for a loaded vanilla one and post-filters its generated stacks: it injects Ancient Books and applies the loot mode to generated vanilla enchanted books. It covers chests, fishing and mob loot tables. Books already stored in a container do not pass through it.
 _Avoid_: loot modifier, loot hook
 
 **Loot injection**:
@@ -80,7 +91,13 @@ The loot injection layer with a chance (0.1, or 0.5 for end city and stronghold 
 The loot injection layer with a chance (0.25) to add Ancient Books from one structure's curated list. End city and stronghold library draw from any Enabled enchantment instead.
 
 **Replace mode**:
-The default `enchantedBookLootMode`. Each vanilla enchanted book in loot becomes one Ancient Book per enchantment, dropping the level. The other mode, remove, deletes the book.
+The default `enchantedBookLootMode`. Each generated book becomes one Ancient Book per enchantment, dropping the level.
+
+**Remove mode**:
+The `enchantedBookLootMode` that deletes each generated book.
+
+**Keep mode**:
+The `enchantedBookLootMode` that leaves each generated book vanilla, with its levels. An anvil can then apply it, which skips the table's costs.
 
 **Ancient Library**:
 A generated building in the desert, the jungle or the End, packed with Chiseled Bookshelves that hold books and Ancient Books. Each variant is 19 by 26 by 21 blocks, rotates at random and has three spawners.
