@@ -123,6 +123,7 @@ final class Scenarios {
     scenarios.addAll(NodeApiScenarios.all());
     scenarios.addAll(TooltipApiScenarios.all());
     scenarios.addAll(ConfigScreenScenarios.all());
+    scenarios.addAll(MobDropScenarios.noSme());
     return scenarios;
   }
 
