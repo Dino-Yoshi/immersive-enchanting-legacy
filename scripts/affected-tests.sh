@@ -3,7 +3,7 @@
 # scripts/affected-tests.tsv. A path the table does not know prints the "run everything" commands.
 #
 # Usage: scripts/affected-tests.sh [--base <ref>] [--fail-fast] [--self-test] [path...]
-#   --base       the branch to diff against (default fix/loottweaker-tables)
+#   --base       the branch to diff against (default feature/generated-books)
 #   --fail-fast  add -PgameTestFailFast=true to the game commands, for merge checks
 #   path...      check these paths instead of the diff against the base
 #   --self-test  check the mapping for a few sample paths and exit
@@ -11,7 +11,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 table="$here/affected-tests.tsv"
-base=fix/loottweaker-tables
+base=feature/generated-books
 fail_fast=
 self_test=
 paths=()

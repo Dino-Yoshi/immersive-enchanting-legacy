@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.dinoyoshi.immersiveenchanting.config.ServerConfig.EnchantedBookLootMode;
 import org.junit.jupiter.api.Test;
 
 class ServerConfigDefaultsTest {
@@ -30,6 +31,13 @@ class ServerConfigDefaultsTest {
     ServerConfig.EnchantingTable table = new ServerConfig.EnchantingTable();
 
     assertFalse(table.disableAncientBookRequirement);
+  }
+
+  @Test
+  void replacesEnchantedBookLootByDefault() {
+    ServerConfig.Loot loot = new ServerConfig.Loot();
+
+    assertEquals(EnchantedBookLootMode.REPLACE, loot.enchantedBookLootMode);
   }
 
   @Test

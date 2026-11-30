@@ -73,14 +73,18 @@ final class Suite {
           scenarios.addAll(LibraryScenarios.afterRestart());
         } else if (WORLDGEN.equals(System.getProperty(PHASE_PROPERTY))) {
           scenarios.addAll(NaturalLibraryScenarios.all());
+          scenarios.addAll(FishingStructureScenarios.structures());
         } else if (SME_SYNC.equals(System.getProperty(PHASE_PROPERTY))) {
           scenarios.addAll(DedicatedUpgradeScenarios.all());
         } else if (LOOTTWEAKER.equals(System.getProperty(PHASE_PROPERTY))) {
           scenarios.addAll(LootTweakerScenarios.all());
         } else {
           scenarios.addAll(DedicatedScenarios.all());
+          scenarios.addAll(MobDropScenarios.dedicated());
+          scenarios.addAll(SpawnedDropScenarios.dedicated());
           scenarios.addAll(LibraryScenarios.all());
           scenarios.addAll(LibraryShelfScenarios.all());
+          scenarios.addAll(FishingStructureScenarios.fishing());
         }
       } else {
         harness.launchWorld(WORLD_NAME);

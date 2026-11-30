@@ -34,13 +34,14 @@ import net.minecraft.world.storage.loot.LootTable;
 /**
  * Development-only server command. It rolls a loot table with the world's own loot table manager,
  * or opens a chest, and replies with the stacks it produced. Each stack is one token: its item id,
- * then an equals sign and its enchantments joined by plus signs. Subcommands:
+ * then an equals sign and its enchantments joined by plus signs, each with its level after an at
+ * sign when the stack is not an Ancient Book. Subcommands:
  *
  * <pre>
  * /ietestloot table &lt;table&gt; &lt;seed&gt;
  * /ietestloot sample &lt;table&gt; &lt;count&gt; &lt;seed&gt; [flat|themed]   the Ancient Book counts of
  *     many rolls, or of one injection layer alone
- * /ietestloot mode &lt;REPLACE|REMOVE&gt;
+ * /ietestloot mode [&lt;REPLACE|REMOVE|KEEP&gt;]   replies with the current mode when no mode is given
  * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;table&gt; &lt;seed&gt;   a new chest rolled from a table
  * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; prefilled        a new chest holding books
  * /ietestloot chest &lt;x&gt; &lt;y&gt; &lt;z&gt; reopen           the chest there, opened again
@@ -60,7 +61,7 @@ final class LootCommand extends CommandBase {
   static final String NATURAL_REPLY = "ietest natural: ";
 
   private static final String NAME = "ietestloot";
-  private static final int CHEST_SLOTS = 27;
+  static final int CHEST_SLOTS = 27;
   private static final int NATURAL_RANGE = 96;
 
   /** The seed of the i-th roll in a sample. Consecutive seeds correlate, so they are spread out. */
@@ -79,7 +80,7 @@ final class LootCommand extends CommandBase {
   @Override
   public String getUsage(ICommandSender sender) {
     return "/ietestloot table <table> <seed> | sample <table> <count> <seed> [flat|themed]"
-        + " | mode <REPLACE|REMOVE>"
+        + " | mode [<REPLACE|REMOVE|KEEP>]"
         + " | chest <x> <y> <z> <table> <seed> | chest <x> <y> <z> prefilled|reopen"
         + " | structure <name> | natural <prefix> <min>";
   }
@@ -102,6 +103,8 @@ final class LootCommand extends CommandBase {
       reply(sender, LOOT_REPLY + describe(loot));
     } else if ((args.length == 4 || args.length == 5) && "sample".equals(args[0])) {
       sample(server, sender, args);
+    } else if (args.length == 1 && "mode".equals(args[0])) {
+      reply(sender, MODE_REPLY + ServerConfig.loot.enchantedBookLootMode);
     } else if (args.length == 2 && "mode".equals(args[0])) {
       ServerConfig.loot.enchantedBookLootMode = parseMode(args[1]);
       reply(sender, MODE_REPLY + ServerConfig.loot.enchantedBookLootMode);
@@ -180,7 +183,7 @@ final class LootCommand extends CommandBase {
         return mode;
       }
     }
-    throw new WrongUsageException("/ietestloot mode <REPLACE|REMOVE>");
+    throw new WrongUsageException("/ietestloot mode <REPLACE|REMOVE|KEEP>");
   }
 
   private static void chest(MinecraftServer server, ICommandSender sender, String[] args)
@@ -189,6 +192,7 @@ final class LootCommand extends CommandBase {
     String source = args[4];
     WorldServer world = server.getWorld(0);
     if (!"reopen".equals(source)) {
+      world.setBlockToAir(pos);
       world.setBlockState(pos, Blocks.CHEST.getDefaultState());
     }
     TileEntity tile = world.getTileEntity(pos);
@@ -261,12 +265,12 @@ final class LootCommand extends CommandBase {
         NATURAL_REPLY + "chests=" + chests.size() + ("none".equals(body) ? "" : " " + body));
   }
 
-  private static String lootTableName(TileEntity tile) {
+  static String lootTableName(TileEntity tile) {
     NBTTagCompound nbt = tile.writeToNBT(new NBTTagCompound());
     return nbt.hasKey("LootTable", 8) ? nbt.getString("LootTable") : "";
   }
 
-  private static ItemStack vanillaBook() {
+  static ItemStack vanillaBook() {
     Map<Enchantment, Integer> enchantments = new LinkedHashMap<>();
     enchantments.put(Enchantments.SHARPNESS, 2);
     enchantments.put(Enchantments.LOOTING, 1);
@@ -281,7 +285,7 @@ final class LootCommand extends CommandBase {
     return book;
   }
 
-  private static String describe(List<ItemStack> stacks) {
+  static String describe(List<ItemStack> stacks) {
     List<String> tokens = new ArrayList<>();
     for (ItemStack stack : stacks) {
       if (stack.isEmpty()) {
@@ -303,8 +307,9 @@ final class LootCommand extends CommandBase {
         enchantments.add(stored.getRegistryName().toString());
       }
     } else {
-      for (Enchantment enchantment : EnchantmentUtil.getEnchantments(stack).keySet()) {
-        enchantments.add(enchantment.getRegistryName().toString());
+      for (Map.Entry<Enchantment, Integer> entry :
+          EnchantmentUtil.getEnchantments(stack).entrySet()) {
+        enchantments.add(entry.getKey().getRegistryName() + "@" + entry.getValue());
       }
     }
     return enchantments.isEmpty() ? id : id + "=" + String.join("+", enchantments);

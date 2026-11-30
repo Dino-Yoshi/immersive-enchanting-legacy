@@ -68,7 +68,9 @@ final class DedicatedScenarios {
   private static final long LOOT_SEED = 7L;
   private static final String VANILLA_ID = "minecraft:enchanted_book";
   private static final String VANILLA_BOOK =
-      "minecraft:enchanted_book=minecraft:sharpness+minecraft:looting";
+      "minecraft:enchanted_book=minecraft:sharpness@2+minecraft:looting@1";
+  private static final String RIGGED_VANILLA_BOOK =
+      "minecraft:enchanted_book=minecraft:sharpness@2+minecraft:looting@1+minecraft:unbreaking@3";
   private static final String ANCIENT_SHARPNESS = ANCIENT_BOOK + "=minecraft:sharpness";
   private static final String ANCIENT_LOOTING = ANCIENT_BOOK + "=minecraft:looting";
   private static final String ANCIENT_UNBREAKING = ANCIENT_BOOK + "=minecraft:unbreaking";
@@ -119,6 +121,7 @@ final class DedicatedScenarios {
         new Scenario(
             "dedicated-remove-replicate-transmute", DedicatedScenarios::removeReplicateTransmute),
         new Scenario("dedicated-loot-replace-and-remove", DedicatedScenarios::lootReplaceAndRemove),
+        new Scenario("dedicated-loot-keep", DedicatedScenarios::lootKeep),
         new Scenario("dedicated-flat-layer-rates", DedicatedScenarios::flatLayerRates),
         new Scenario(
             "dedicated-flat-layer-excludes-disabled",
@@ -619,11 +622,12 @@ final class DedicatedScenarios {
   /**
    * With the option on, forty new librarians and their level-ups offer no enchanted book. With it
    * off, enchanted book offers come back. A book already on a villager stays after the option is
-   * on.
+   * on. The check runs in keep mode, which the option does not depend on.
    */
   private static String librarianEnchantedBookTrades(Harness h) throws Exception {
     h.teleport(1901.5, 4, 3.5, 180F, 0F);
     int withVanillaBook;
+    setLootMode(h, "KEEP");
     try {
       setTradeOption(h, true);
       List<String> fresh = spawnedOffers(h, 40);
@@ -651,6 +655,7 @@ final class DedicatedScenarios {
     } finally {
       reply(h, "ietesttrade clear", TradeCommand.SPAWN_REPLY);
       setTradeOption(h, true);
+      setLootMode(h, "REPLACE");
     }
     return "no enchanted book in 40 new librarians or after level-up, "
         + withVanillaBook
@@ -770,6 +775,81 @@ final class DedicatedScenarios {
         + " fishing tables, with containers and opened chests unchanged";
   }
 
+  /**
+   * Switches replace, keep and remove at runtime in one server. Each roll of the Simple Dungeon and
+   * fishing tables follows the mode: keep gives the rigged vanilla book as one vanilla book with
+   * its levels, and remove and replace behave as before. The rigged Ancient Book and the injected
+   * Ancient Books are there in every mode, and an opened chest keeps its loot and a prefilled chest
+   * keeps its book when the mode changes.
+   */
+  private static String lootKeep(Harness h) throws Exception {
+    BlockPos dungeonChest = new BlockPos(1900, 4, 0);
+    BlockPos prefilledChest = new BlockPos(1902, 4, 0);
+    BlockPos keepChest = new BlockPos(1904, 4, 0);
+    h.teleport(1901.5, 4, 3.5, 180F, 0F);
+    setLootMode(h, "REPLACE");
+    List<String> opened;
+    List<String> prefilled;
+    List<Long> injectedSeeds = new ArrayList<>();
+    List<List<String>> injected = new ArrayList<>();
+    try {
+      opened = chest(h, dungeonChest, LootRig.DUNGEON);
+      expectBooks(h, "the Simple Dungeon chest in replace mode", opened, 2, 1, 1);
+      prefilled = chest(h, prefilledChest, "prefilled");
+      for (int i = 0; i < SURVIVE_SEARCH && injectedSeeds.size() < SURVIVE_FIRINGS; i++) {
+        long seed = LootCommand.sampleSeed(FLAT_SEED, i);
+        List<String> books = ancientBooks(roll(h, DESERT_PYRAMID, seed));
+        if (!books.isEmpty()) {
+          injectedSeeds.add(seed);
+          injected.add(books);
+        }
+      }
+      h.check(
+          injectedSeeds.size() == SURVIVE_FIRINGS,
+          DESERT_PYRAMID + " injected only " + injectedSeeds.size() + " books in replace mode");
+    } finally {
+      setLootMode(h, "REPLACE");
+    }
+
+    for (String mode : Arrays.asList("KEEP", "REMOVE")) {
+      setLootMode(h, mode);
+      try {
+        if ("KEEP".equals(mode)) {
+          expectKeptBook(h, "the Simple Dungeon table in keep mode", roll(h, LootRig.DUNGEON));
+          expectKeptBook(h, "the fishing table in keep mode", roll(h, LootRig.FISHING));
+          expectKeptBook(
+              h, "a new Simple Dungeon chest in keep mode", chest(h, keepChest, LootRig.DUNGEON));
+        } else {
+          expectBooks(
+              h, "the Simple Dungeon table in remove mode", roll(h, LootRig.DUNGEON), 1, 0, 0);
+          expectBooks(h, "the fishing table in remove mode", roll(h, LootRig.FISHING), 1, 0, 0);
+        }
+        expectSame(
+            h,
+            "reopening the Simple Dungeon chest in " + mode.toLowerCase(Locale.ROOT) + " mode",
+            opened,
+            chest(h, dungeonChest, "reopen"));
+        expectSame(
+            h,
+            "reopening the prefilled chest in " + mode.toLowerCase(Locale.ROOT) + " mode",
+            prefilled,
+            chest(h, prefilledChest, "reopen"));
+        for (int i = 0; i < injectedSeeds.size(); i++) {
+          expectKept(
+              h,
+              DESERT_PYRAMID,
+              mode.toLowerCase(Locale.ROOT),
+              injected.get(i),
+              ancientBooks(roll(h, DESERT_PYRAMID, injectedSeeds.get(i))));
+        }
+      } finally {
+        setLootMode(h, "REPLACE");
+      }
+    }
+    return "keep leaves the rigged book vanilla with its levels, remove deletes it, replace makes"
+        + " Ancient Books, injected books survive every mode, and opened chests keep their loot";
+  }
+
   static void setLootMode(Harness h, String mode) throws Exception {
     reply(h, "ietestloot mode " + mode, LootCommand.MODE_REPLY);
   }
@@ -828,6 +908,16 @@ final class DedicatedScenarios {
     for (String token : tokens) {
       h.check(!token.startsWith(VANILLA_ID), what + " still has a vanilla book: " + tokens);
     }
+  }
+
+  /**
+   * The rigged vanilla book comes out whole, with its levels, and the rigged Ancient Book stays.
+   */
+  private static void expectKeptBook(Harness h, String what, List<String> tokens) {
+    expectCount(h, what, tokens, RIGGED_VANILLA_BOOK, 1);
+    expectCount(h, what, tokens, ANCIENT_SHARPNESS, 1);
+    expectCount(h, what, tokens, ANCIENT_LOOTING, 0);
+    expectCount(h, what, tokens, ANCIENT_UNBREAKING, 0);
   }
 
   private static void expectCount(
