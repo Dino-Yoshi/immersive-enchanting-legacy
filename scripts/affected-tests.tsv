@@ -31,6 +31,9 @@ src/gameTest/java/*/gametest/Harness.java	runGameTestLaunches runServerTests run
 src/gameTest/java/*/gametest/Suite.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
 src/gameTest/java/*/gametest/Report.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
 src/gameTest/java/*/gametest/LootCommand.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
+src/gameTest/java/*/gametest/LootRig.java	runServerTests runLootTweakerServerTests	-
+src/gameTest/java/*/gametest/CatchCommand.java	runServerTests	-
+src/gameTest/java/*/gametest/FishingStructure*.java	runServerTests	-
 src/gameTest/java/*	runGameTestLaunches	-
 src/main/java/*/gui/*	test runGameTestLaunches	-
 src/main/java/*/loot/*	test runGameTestLaunches runServerTests runLootTweakerServerTests	-

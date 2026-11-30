@@ -61,7 +61,7 @@ final class LootCommand extends CommandBase {
   static final String NATURAL_REPLY = "ietest natural: ";
 
   private static final String NAME = "ietestloot";
-  private static final int CHEST_SLOTS = 27;
+  static final int CHEST_SLOTS = 27;
   private static final int NATURAL_RANGE = 96;
 
   /** The seed of the i-th roll in a sample. Consecutive seeds correlate, so they are spread out. */
@@ -265,12 +265,12 @@ final class LootCommand extends CommandBase {
         NATURAL_REPLY + "chests=" + chests.size() + ("none".equals(body) ? "" : " " + body));
   }
 
-  private static String lootTableName(TileEntity tile) {
+  static String lootTableName(TileEntity tile) {
     NBTTagCompound nbt = tile.writeToNBT(new NBTTagCompound());
     return nbt.hasKey("LootTable", 8) ? nbt.getString("LootTable") : "";
   }
 
-  private static ItemStack vanillaBook() {
+  static ItemStack vanillaBook() {
     Map<Enchantment, Integer> enchantments = new LinkedHashMap<>();
     enchantments.put(Enchantments.SHARPNESS, 2);
     enchantments.put(Enchantments.LOOTING, 1);
@@ -285,7 +285,7 @@ final class LootCommand extends CommandBase {
     return book;
   }
 
-  private static String describe(List<ItemStack> stacks) {
+  static String describe(List<ItemStack> stacks) {
     List<String> tokens = new ArrayList<>();
     for (ItemStack stack : stacks) {
       if (stack.isEmpty()) {
