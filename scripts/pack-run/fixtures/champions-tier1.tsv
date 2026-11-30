@@ -1,0 +1,245 @@
+champion	REPLACE	LOOT_TABLE	table	1	1
+champion	REPLACE	LOOT_TABLE	table	1	1
+champion	REPLACE	LOOT_TABLE	table	1	1
+champion	REPLACE	LOOT_TABLE	table	1	1
+champion	REPLACE	LOOT_TABLE	table	1	1
+champion	REPLACE	LOOT_TABLE	table	1	1
+champion	REPLACE	LOOT_TABLE	table	1	1
+champion	REPLACE	LOOT_TABLE	table	1	1
+champion	REPLACE	LOOT_TABLE	table	1	1
+champion	REPLACE	LOOT_TABLE	table	1	1
+drop	REPLACE	LOOT_TABLE	table	1	immersiveenchanting:ancient_book:0=minecraft:feather_falling	1
+drop	REPLACE	LOOT_TABLE	table	1	immersiveenchanting:ancient_book:0=minecraft:power	1
+drop	REPLACE	LOOT_TABLE	table	1	immersiveenchanting:ancient_book:0=minecraft:sharpness	1
+drop	REPLACE	LOOT_TABLE	table	1	immersiveenchanting:ancient_book:0=somanyenchantments:blessededge	1
+drop	REPLACE	LOOT_TABLE	table	1	immersiveenchanting:ancient_book:0=somanyenchantments:bluntness	1
+drop	REPLACE	LOOT_TABLE	table	1	immersiveenchanting:ancient_book:0=somanyenchantments:clearskiesfavor	1
+drop	REPLACE	LOOT_TABLE	table	1	immersiveenchanting:ancient_book:0=somanyenchantments:magmawalker	1
+drop	REPLACE	LOOT_TABLE	table	1	immersiveenchanting:ancient_book:0=somanyenchantments:purgingblade	1
+drop	REPLACE	LOOT_TABLE	table	1	immersiveenchanting:ancient_book:0=somanyenchantments:smelter	1
+drop	REPLACE	LOOT_TABLE	table	1	immersiveenchanting:ancient_book:0=somanyenchantments:supremebaneofarthropods	1
+drop	REPLACE	LOOT_TABLE	table	1	minecraft:rotten_flesh:0	20
+champion	REPLACE	CONFIG	plain	1	1
+champion	REPLACE	CONFIG	plain	1	1
+champion	REPLACE	CONFIG	plain	1	1
+champion	REPLACE	CONFIG	plain	1	1
+champion	REPLACE	CONFIG	plain	1	1
+drop	REPLACE	CONFIG	plain	1	minecraft:book:0	5
+drop	REPLACE	CONFIG	plain	1	minecraft:rotten_flesh:0	7
+champion	REPLACE	CONFIG	stored	1	1
+champion	REPLACE	CONFIG	stored	1	1
+champion	REPLACE	CONFIG	stored	1	1
+champion	REPLACE	CONFIG	stored	1	1
+champion	REPLACE	CONFIG	stored	1	1
+drop	REPLACE	CONFIG	stored	1	minecraft:rotten_flesh:0	6
+champion	REPLACE	CONFIG	empty	1	1
+champion	REPLACE	CONFIG	empty	1	1
+champion	REPLACE	CONFIG	empty	1	1
+champion	REPLACE	CONFIG	empty	1	1
+champion	REPLACE	CONFIG	empty	1	1
+drop	REPLACE	CONFIG	empty	1	minecraft:rotten_flesh:0	8
+champion	REPLACE	CONFIG	unknown	1	1
+champion	REPLACE	CONFIG	unknown	1	1
+champion	REPLACE	CONFIG	unknown	1	1
+champion	REPLACE	CONFIG	unknown	1	1
+champion	REPLACE	CONFIG	unknown	1	1
+drop	REPLACE	CONFIG	unknown	1	minecraft:rotten_flesh:0	10
+champion	REPLACE	BOTH	plain	1	1
+champion	REPLACE	BOTH	plain	1	1
+champion	REPLACE	BOTH	plain	1	1
+champion	REPLACE	BOTH	plain	1	1
+champion	REPLACE	BOTH	plain	1	1
+drop	REPLACE	BOTH	plain	1	immersiveenchanting:ancient_book:0=somanyenchantments:burningthorns	1
+drop	REPLACE	BOTH	plain	1	immersiveenchanting:ancient_book:0=somanyenchantments:curseofdecay	1
+drop	REPLACE	BOTH	plain	1	immersiveenchanting:ancient_book:0=somanyenchantments:lesserfireaspect	1
+drop	REPLACE	BOTH	plain	1	immersiveenchanting:ancient_book:0=somanyenchantments:swifterslashes	1
+drop	REPLACE	BOTH	plain	1	immersiveenchanting:ancient_book:0=switchbow:cooldownreduce	1
+drop	REPLACE	BOTH	plain	1	minecraft:book:0	5
+drop	REPLACE	BOTH	plain	1	minecraft:rotten_flesh:0	10
+champion	REPLACE	BOTH	stored	1	1
+champion	REPLACE	BOTH	stored	1	1
+champion	REPLACE	BOTH	stored	1	1
+champion	REPLACE	BOTH	stored	1	1
+champion	REPLACE	BOTH	stored	1	1
+drop	REPLACE	BOTH	stored	1	immersiveenchanting:ancient_book:0=minecraft:fire_aspect	1
+drop	REPLACE	BOTH	stored	1	immersiveenchanting:ancient_book:0=mujmajnkraftsbettersurvival:diamonds	1
+drop	REPLACE	BOTH	stored	1	immersiveenchanting:ancient_book:0=somanyenchantments:solsblessing	1
+drop	REPLACE	BOTH	stored	1	immersiveenchanting:ancient_book:0=somanyenchantments:viper	1
+drop	REPLACE	BOTH	stored	1	immersiveenchanting:ancient_book:0=somanyenchantments:wintersgrace	1
+drop	REPLACE	BOTH	stored	1	minecraft:rotten_flesh:0	2
+champion	REPLACE	BOTH	empty	1	1
+champion	REPLACE	BOTH	empty	1	1
+champion	REPLACE	BOTH	empty	1	1
+champion	REPLACE	BOTH	empty	1	1
+champion	REPLACE	BOTH	empty	1	1
+drop	REPLACE	BOTH	empty	1	immersiveenchanting:ancient_book:0=minecraft:infinity	1
+drop	REPLACE	BOTH	empty	1	immersiveenchanting:ancient_book:0=somanyenchantments:advancedblastprotection	1
+drop	REPLACE	BOTH	empty	1	immersiveenchanting:ancient_book:0=somanyenchantments:supremesmite	1
+drop	REPLACE	BOTH	empty	1	immersiveenchanting:ancient_book:0=somanyenchantments:viper	1
+drop	REPLACE	BOTH	empty	1	immersiveenchanting:ancient_book:0=spartanweaponry:propulsion	1
+drop	REPLACE	BOTH	empty	1	minecraft:rotten_flesh:0	5
+champion	REPLACE	BOTH	unknown	1	1
+champion	REPLACE	BOTH	unknown	1	1
+champion	REPLACE	BOTH	unknown	1	1
+champion	REPLACE	BOTH	unknown	1	1
+champion	REPLACE	BOTH	unknown	1	1
+drop	REPLACE	BOTH	unknown	1	immersiveenchanting:ancient_book:0=charm:harming_curse	1
+drop	REPLACE	BOTH	unknown	1	immersiveenchanting:ancient_book:0=somanyenchantments:ancientsealedcurses	1
+drop	REPLACE	BOTH	unknown	1	immersiveenchanting:ancient_book:0=somanyenchantments:evasion	1
+drop	REPLACE	BOTH	unknown	1	immersiveenchanting:ancient_book:0=somanyenchantments:smelter	1
+drop	REPLACE	BOTH	unknown	1	immersiveenchanting:ancient_book:0=somanyenchantments:subjectmathematics	1
+drop	REPLACE	BOTH	unknown	1	minecraft:rotten_flesh:0	8
+champion	REMOVE	LOOT_TABLE	table	1	1
+champion	REMOVE	LOOT_TABLE	table	1	1
+champion	REMOVE	LOOT_TABLE	table	1	1
+champion	REMOVE	LOOT_TABLE	table	1	1
+champion	REMOVE	LOOT_TABLE	table	1	1
+champion	REMOVE	LOOT_TABLE	table	1	1
+champion	REMOVE	LOOT_TABLE	table	1	1
+champion	REMOVE	LOOT_TABLE	table	1	1
+champion	REMOVE	LOOT_TABLE	table	1	1
+champion	REMOVE	LOOT_TABLE	table	1	1
+drop	REMOVE	LOOT_TABLE	table	1	minecraft:rotten_flesh:0	13
+champion	REMOVE	CONFIG	plain	1	1
+champion	REMOVE	CONFIG	plain	1	1
+champion	REMOVE	CONFIG	plain	1	1
+champion	REMOVE	CONFIG	plain	1	1
+champion	REMOVE	CONFIG	plain	1	1
+drop	REMOVE	CONFIG	plain	1	minecraft:book:0	5
+drop	REMOVE	CONFIG	plain	1	minecraft:rotten_flesh:0	10
+champion	REMOVE	CONFIG	stored	1	1
+champion	REMOVE	CONFIG	stored	1	1
+champion	REMOVE	CONFIG	stored	1	1
+champion	REMOVE	CONFIG	stored	1	1
+champion	REMOVE	CONFIG	stored	1	1
+drop	REMOVE	CONFIG	stored	1	minecraft:rotten_flesh:0	11
+champion	REMOVE	CONFIG	empty	1	1
+champion	REMOVE	CONFIG	empty	1	1
+champion	REMOVE	CONFIG	empty	1	1
+champion	REMOVE	CONFIG	empty	1	1
+champion	REMOVE	CONFIG	empty	1	1
+drop	REMOVE	CONFIG	empty	1	minecraft:rotten_flesh:0	5
+champion	REMOVE	CONFIG	unknown	1	1
+champion	REMOVE	CONFIG	unknown	1	1
+champion	REMOVE	CONFIG	unknown	1	1
+champion	REMOVE	CONFIG	unknown	1	1
+champion	REMOVE	CONFIG	unknown	1	1
+drop	REMOVE	CONFIG	unknown	1	minecraft:rotten_flesh:0	6
+champion	REMOVE	BOTH	plain	1	1
+champion	REMOVE	BOTH	plain	1	1
+champion	REMOVE	BOTH	plain	1	1
+champion	REMOVE	BOTH	plain	1	1
+champion	REMOVE	BOTH	plain	1	1
+drop	REMOVE	BOTH	plain	1	minecraft:book:0	5
+drop	REMOVE	BOTH	plain	1	minecraft:rotten_flesh:0	5
+champion	REMOVE	BOTH	stored	1	1
+champion	REMOVE	BOTH	stored	1	1
+champion	REMOVE	BOTH	stored	1	1
+champion	REMOVE	BOTH	stored	1	1
+champion	REMOVE	BOTH	stored	1	1
+drop	REMOVE	BOTH	stored	1	minecraft:rotten_flesh:0	5
+champion	REMOVE	BOTH	empty	1	1
+champion	REMOVE	BOTH	empty	1	1
+champion	REMOVE	BOTH	empty	1	1
+champion	REMOVE	BOTH	empty	1	1
+champion	REMOVE	BOTH	empty	1	1
+drop	REMOVE	BOTH	empty	1	minecraft:rotten_flesh:0	7
+champion	REMOVE	BOTH	unknown	1	1
+champion	REMOVE	BOTH	unknown	1	1
+champion	REMOVE	BOTH	unknown	1	1
+champion	REMOVE	BOTH	unknown	1	1
+champion	REMOVE	BOTH	unknown	1	1
+drop	REMOVE	BOTH	unknown	1	minecraft:rotten_flesh:0	8
+champion	KEEP	LOOT_TABLE	table	1	1
+champion	KEEP	LOOT_TABLE	table	1	1
+champion	KEEP	LOOT_TABLE	table	1	1
+champion	KEEP	LOOT_TABLE	table	1	1
+champion	KEEP	LOOT_TABLE	table	1	1
+champion	KEEP	LOOT_TABLE	table	1	1
+champion	KEEP	LOOT_TABLE	table	1	1
+champion	KEEP	LOOT_TABLE	table	1	1
+champion	KEEP	LOOT_TABLE	table	1	1
+champion	KEEP	LOOT_TABLE	table	1	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:enchanted_book:0=charm:magnetic	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:enchanted_book:0=defiledlands:sharpshooter	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:enchanted_book:0=minecraft:feather_falling	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:enchanted_book:0=minecraft:frost_walker	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:enchanted_book:0=minecraft:infinity	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:enchanted_book:0=somanyenchantments:advancedlure	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:enchanted_book:0=somanyenchantments:ancientswordmastery	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:enchanted_book:0=somanyenchantments:culling	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:enchanted_book:0=somanyenchantments:truestrike	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:enchanted_book:0=somanyenchantments:unpredictable	1
+drop	KEEP	LOOT_TABLE	table	1	minecraft:rotten_flesh:0	16
+champion	KEEP	CONFIG	plain	1	1
+champion	KEEP	CONFIG	plain	1	1
+champion	KEEP	CONFIG	plain	1	1
+champion	KEEP	CONFIG	plain	1	1
+champion	KEEP	CONFIG	plain	1	1
+drop	KEEP	CONFIG	plain	1	minecraft:book:0	5
+drop	KEEP	CONFIG	plain	1	minecraft:rotten_flesh:0	9
+champion	KEEP	CONFIG	stored	1	1
+champion	KEEP	CONFIG	stored	1	1
+champion	KEEP	CONFIG	stored	1	1
+champion	KEEP	CONFIG	stored	1	1
+champion	KEEP	CONFIG	stored	1	1
+drop	KEEP	CONFIG	stored	1	minecraft:enchanted_book:0	5
+drop	KEEP	CONFIG	stored	1	minecraft:rotten_flesh:0	5
+champion	KEEP	CONFIG	empty	1	1
+champion	KEEP	CONFIG	empty	1	1
+champion	KEEP	CONFIG	empty	1	1
+champion	KEEP	CONFIG	empty	1	1
+champion	KEEP	CONFIG	empty	1	1
+drop	KEEP	CONFIG	empty	1	minecraft:rotten_flesh:0	8
+champion	KEEP	CONFIG	unknown	1	1
+champion	KEEP	CONFIG	unknown	1	1
+champion	KEEP	CONFIG	unknown	1	1
+champion	KEEP	CONFIG	unknown	1	1
+champion	KEEP	CONFIG	unknown	1	1
+drop	KEEP	CONFIG	unknown	1	minecraft:rotten_flesh:0	5
+champion	KEEP	BOTH	plain	1	1
+champion	KEEP	BOTH	plain	1	1
+champion	KEEP	BOTH	plain	1	1
+champion	KEEP	BOTH	plain	1	1
+champion	KEEP	BOTH	plain	1	1
+drop	KEEP	BOTH	plain	1	minecraft:book:0	5
+drop	KEEP	BOTH	plain	1	minecraft:enchanted_book:0=charm:harming_curse	1
+drop	KEEP	BOTH	plain	1	minecraft:enchanted_book:0=minecraft:fortune	1
+drop	KEEP	BOTH	plain	1	minecraft:enchanted_book:0=somanyenchantments:advancedfireprotection	1
+drop	KEEP	BOTH	plain	1	minecraft:enchanted_book:0=somanyenchantments:extinguish	1
+drop	KEEP	BOTH	plain	1	minecraft:enchanted_book:0=somanyenchantments:supremebaneofarthropods	1
+drop	KEEP	BOTH	plain	1	minecraft:rotten_flesh:0	8
+champion	KEEP	BOTH	stored	1	1
+champion	KEEP	BOTH	stored	1	1
+champion	KEEP	BOTH	stored	1	1
+champion	KEEP	BOTH	stored	1	1
+champion	KEEP	BOTH	stored	1	1
+drop	KEEP	BOTH	stored	1	minecraft:enchanted_book:0	5
+drop	KEEP	BOTH	stored	1	minecraft:enchanted_book:0=defiledlands:destructive	1
+drop	KEEP	BOTH	stored	1	minecraft:enchanted_book:0=somanyenchantments:levitator	1
+drop	KEEP	BOTH	stored	1	minecraft:enchanted_book:0=somanyenchantments:purgingblade	1
+drop	KEEP	BOTH	stored	1	minecraft:enchanted_book:0=somanyenchantments:reinforcedsharpness	1
+drop	KEEP	BOTH	stored	1	minecraft:enchanted_book:0=somanyenchantments:supremeflame	1
+drop	KEEP	BOTH	stored	1	minecraft:rotten_flesh:0	6
+champion	KEEP	BOTH	empty	1	1
+champion	KEEP	BOTH	empty	1	1
+champion	KEEP	BOTH	empty	1	1
+champion	KEEP	BOTH	empty	1	1
+champion	KEEP	BOTH	empty	1	1
+drop	KEEP	BOTH	empty	1	minecraft:enchanted_book:0=mujmajnkraftsbettersurvival:agility	1
+drop	KEEP	BOTH	empty	1	minecraft:enchanted_book:0=simpledifficulty:heating	1
+drop	KEEP	BOTH	empty	1	minecraft:enchanted_book:0=somanyenchantments:dragging	1
+drop	KEEP	BOTH	empty	1	minecraft:enchanted_book:0=somanyenchantments:wintersgrace	1
+drop	KEEP	BOTH	empty	1	minecraft:enchanted_book:0=spartanweaponry:spreadshot	1
+drop	KEEP	BOTH	empty	1	minecraft:rotten_flesh:0	8
+champion	KEEP	BOTH	unknown	1	1
+champion	KEEP	BOTH	unknown	1	1
+champion	KEEP	BOTH	unknown	1	1
+champion	KEEP	BOTH	unknown	1	1
+champion	KEEP	BOTH	unknown	1	1
+drop	KEEP	BOTH	unknown	1	minecraft:enchanted_book:0=somanyenchantments:atomicdeconstructor	1
+drop	KEEP	BOTH	unknown	1	minecraft:enchanted_book:0=somanyenchantments:magicprotection	1
+drop	KEEP	BOTH	unknown	1	minecraft:enchanted_book:0=somanyenchantments:subjectchemistry	1
+drop	KEEP	BOTH	unknown	1	minecraft:enchanted_book:0=somanyenchantments:wintersgrace	1
+drop	KEEP	BOTH	unknown	1	minecraft:enchanted_book:0=spartanweaponry:supercharge	1
+drop	KEEP	BOTH	unknown	1	minecraft:rotten_flesh:0	8

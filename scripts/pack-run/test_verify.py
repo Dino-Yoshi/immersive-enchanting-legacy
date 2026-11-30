@@ -6,6 +6,7 @@ from verify import (
     FISHING,
     ZOMBIE,
     added_items_for,
+    champion_problems,
     check,
     item_of,
     summary,
@@ -85,13 +86,52 @@ ZOMBIE_ROWS = [
 ]
 
 
-def champion_rows(tier, kills=2):
-    rows = ["champion\t%d\t%d" % (tier, tier) for _ in range(kills)]
-    rows.append("drop\t%d\t%s\t%d" % (tier, LOOTING_BOOK, kills))
+MODES = ("REPLACE", "REMOVE", "KEEP")
+CASES = [
+    ("LOOT_TABLE", "table"),
+    ("CONFIG", "plain"), ("CONFIG", "stored"), ("CONFIG", "empty"), ("CONFIG", "unknown"),
+    ("BOTH", "plain"), ("BOTH", "stored"), ("BOTH", "empty"), ("BOTH", "unknown"),
+]
+ENCHANTED_BOOK = "minecraft:enchanted_book:0=minecraft:sharpness"
+EMPTY_BOOK = "minecraft:enchanted_book:0"
+ROTTEN_FLESH = "minecraft:rotten_flesh:0"
+
+
+PLAIN_BOOK = "minecraft:book:0"
+
+
+def books_per_kill(source, case, tier):
+    """The (enchanted, empty) books a kill gives: the table's tier books, then a stored entry."""
+    table = 0 if source == "CONFIG" else tier
+    return table, 1 if case == "stored" else 0
+
+
+def plain_per_kill(case):
+    return 1 if case == "plain" else 0
+
+
+def champion_case_rows(mode, source, case):
+    kills = 10 if source == "LOOT_TABLE" else 5
+    label = "\t".join([mode, source, case])
+    rows = []
+    for tier in range(1, 6):
+        rows += ["champion\t%s\t%d\t%d" % (label, tier, tier) for _ in range(kills)]
+        enchanted, empty = books_per_kill(source, case, tier)
+        kept = mode == "KEEP"
+        counts = [
+            (LOOTING_BOOK, enchanted * kills if mode == "REPLACE" else 0),
+            (ENCHANTED_BOOK, enchanted * kills if kept else 0),
+            (EMPTY_BOOK, empty * kills if kept else 0),
+            (PLAIN_BOOK, plain_per_kill(case) * kills),
+            (ROTTEN_FLESH, kills),
+        ]
+        rows += ["drop\t%s\t%d\t%s\t%d" % (label, tier, key, count)
+                 for key, count in counts if count]
     return rows
 
 
-CHAMPION_ROWS = [row for tier in range(1, 6) for row in champion_rows(tier)]
+CHAMPION_ROWS = [row for mode in MODES for source, case in CASES
+                 for row in champion_case_rows(mode, source, case)]
 
 
 def record_of(rows, mods=ALL_MODS, finished=True):
@@ -182,30 +222,103 @@ class CheckTest(unittest.TestCase):
                          problems_of(rows))
 
     def test_missingChampionTierIsReported(self):
-        rows = without(good_rows(), "champion\t3\t", "drop\t3\t")
-        self.assertEqual(["champion tier 3 was not killed"], problems_of(rows))
+        rows = without(good_rows(), "champion\tREPLACE\tCONFIG\tplain\t3\t")
+        self.assertEqual(["champion tier 3 was not killed in REPLACE CONFIG plain"],
+                         problems_of(rows))
 
     def test_championSpawnedAtAnotherTierIsReported(self):
-        rows = [row.replace("champion\t2\t2", "champion\t2\t4") for row in good_rows()]
-        self.assertEqual(["champion tier 2 spawned as tier 4"],
+        rows = [row.replace("champion\tKEEP\tBOTH\tplain\t2\t2",
+                            "champion\tKEEP\tBOTH\tplain\t2\t4") for row in good_rows()]
+        self.assertEqual(["champion tier 2 in KEEP BOTH plain spawned as tier 4"],
                          problems_of(rows))
 
-    def test_championTierWithoutAncientBookIsReported(self):
-        rows = without(good_rows(), "drop\t4\t")
-        self.assertEqual(["champion tier 4 dropped no Ancient Book"],
+    def test_replaceWithTooFewAncientBooksIsReported(self):
+        rows = without(good_rows(), "drop\tREPLACE\tLOOT_TABLE\ttable\t2\t" + ANCIENT)
+        self.assertEqual(
+            ["champion tier 2 in REPLACE LOOT_TABLE table dropped 0 Ancient Books over 10 kills, "
+             "expected 20"],
+            problems_of(rows))
+
+    def test_bothSourceNeedsTableBooksIsReported(self):
+        rows = without(good_rows(), "drop\tREPLACE\tBOTH\tplain\t2\t" + ANCIENT)
+        self.assertEqual(
+            ["champion tier 2 in REPLACE BOTH plain dropped 0 Ancient Books over 5 kills, "
+             "expected 10"],
+            problems_of(rows))
+
+    def test_plainBookLeftOutIsReported(self):
+        rows = without(good_rows(), "drop\tKEEP\tCONFIG\tplain\t3\t" + PLAIN_BOOK)
+        self.assertEqual(
+            ["champion tier 3 in KEEP CONFIG plain dropped 0 plain books, expected 5"],
+            problems_of(rows))
+
+    def test_plainBookConvertedOrExtraIsReported(self):
+        rows = good_rows() + ["drop\tREPLACE\tCONFIG\tplain\t1\t%s\t1" % PLAIN_BOOK]
+        self.assertEqual(
+            ["champion tier 1 in REPLACE CONFIG plain dropped 6 plain books, expected 5"],
+            problems_of(rows))
+
+    def test_plainConfigBookIsNotEnchantedInKeep(self):
+        rows = good_rows() + ["drop\tKEEP\tCONFIG\tplain\t2\t%s\t1" % ENCHANTED_BOOK]
+        self.assertEqual(
+            ["champion tier 2 in KEEP CONFIG plain dropped 1 vanilla enchanted books, "
+             "expected 0"],
+            problems_of(rows))
+
+    def test_replaceWithMoreThanTwoAncientBooksPerBookIsReported(self):
+        rows = good_rows() + ["drop\tREPLACE\tLOOT_TABLE\ttable\t1\t%s\t11" % LOOTING_BOOK]
+        self.assertEqual(
+            ["champion tier 1 in REPLACE LOOT_TABLE table dropped 21 Ancient Books over 10 kills, "
+             "expected at most 20"],
+            problems_of(rows))
+
+    def test_removeWithAncientBooksIsReported(self):
+        rows = good_rows() + ["drop\tREMOVE\tBOTH\tempty\t3\t%s\t1" % LOOTING_BOOK]
+        self.assertEqual(
+            ["champion tier 3 in REMOVE BOTH empty dropped 1 Ancient Books over 5 kills, "
+             "expected at most 0"],
+            problems_of(rows))
+
+    def test_configEmptyListDroppingABookIsReported(self):
+        rows = good_rows() + ["drop\tREPLACE\tCONFIG\tempty\t1\t%s\t1" % LOOTING_BOOK]
+        self.assertEqual(
+            ["champion tier 1 in REPLACE CONFIG empty dropped 1 Ancient Books over 5 kills, "
+             "expected at most 0"],
+            problems_of(rows))
+
+    def test_replaceWithVanillaEnchantedBookIsReported(self):
+        rows = good_rows() + ["drop\tREPLACE\tLOOT_TABLE\ttable\t1\t%s\t1" % ENCHANTED_BOOK]
+        self.assertEqual(
+            ["champion tier 1 in REPLACE LOOT_TABLE table dropped 1 vanilla enchanted books, "
+             "expected 0"],
+            problems_of(rows))
+
+    def test_replaceWithEmptyVanillaBookIsReported(self):
+        rows = good_rows() + ["drop\tREPLACE\tCONFIG\tstored\t2\t%s\t1" % EMPTY_BOOK]
+        self.assertEqual(
+            ["champion tier 2 in REPLACE CONFIG stored dropped 1 empty vanilla books, "
+             "expected 0"],
+            problems_of(rows))
+
+    def test_keepWithoutVanillaBookIsReported(self):
+        rows = without(good_rows(), "drop\tKEEP\tCONFIG\tstored\t4\t" + EMPTY_BOOK)
+        self.assertEqual(
+            ["champion tier 4 in KEEP CONFIG stored dropped 0 empty vanilla books, expected 5"],
+            problems_of(rows))
+
+    def test_keepWithAncientBooksIsReported(self):
+        rows = good_rows() + ["drop\tKEEP\tLOOT_TABLE\ttable\t5\t%s\t1" % LOOTING_BOOK]
+        self.assertEqual(
+            ["champion tier 5 in KEEP LOOT_TABLE table dropped 1 Ancient Books over 10 kills, "
+             "expected at most 0"],
+            problems_of(rows))
+
+    def test_championKillsWithoutRottenFleshAreReported(self):
+        rows = [row for row in good_rows()
+                if not (row.startswith("drop\tREPLACE\tCONFIG\tunknown\t")
+                        and "rotten" in row)]
+        self.assertEqual(["champion kills in REPLACE CONFIG unknown dropped no rotten flesh"],
                          problems_of(rows))
-
-    def test_tierFiveNeedsOneBookPerKillIsReported(self):
-        rows = without(good_rows(), "drop\t5\t") + ["drop\t5\t%s\t1" % LOOTING_BOOK]
-        self.assertEqual(
-            ["champion tier 5 dropped 1 Ancient Books over 2 kills, not one per kill"],
-            problems_of(rows))
-
-    def test_tierOneOverTwoBooksPerKillIsReported(self):
-        rows = without(good_rows(), "drop\t1\t") + ["drop\t1\t%s\t5" % LOOTING_BOOK]
-        self.assertEqual(
-            ["champion tier 1 dropped 5 Ancient Books over 2 kills, more than 2 per kill"],
-            problems_of(rows))
 
     def test_vanillaEnchantedBookAnywhereIsReported(self):
         rows = good_rows() + [
@@ -262,6 +375,29 @@ class CheckTest(unittest.TestCase):
 def lost_record():
     with open(LOST_RECORD, encoding="utf-8") as f:
         return f.read()
+
+
+CHAMPIONS_FIXTURE = os.path.join(HERE, "fixtures", "champions-tier1.tsv")
+
+
+def champions_fixture():
+    with open(CHAMPIONS_FIXTURE, encoding="utf-8") as f:
+        return [line.split("\t") for line in f.read().splitlines() if line]
+
+
+class ChampionRecordTest(unittest.TestCase):
+    """Tier 1 of a real pack run, every mode and loot case. Fails when the live output changes."""
+
+    def test_recordedChampionRowsPassEveryCase(self):
+        self.assertEqual([], champion_problems(champions_fixture(), tiers=(1,)))
+
+    def test_recordedRunWithoutItsPlainBooksFails(self):
+        rows = [row for row in champions_fixture()
+                if not (row[0] == "drop" and row[1:4] == ["KEEP", "CONFIG", "plain"]
+                        and row[5] == "minecraft:book:0")]
+        self.assertEqual(
+            ["champion tier 1 in KEEP CONFIG plain dropped 0 plain books, expected 5"],
+            champion_problems(rows, tiers=(1,)))
 
 
 class RecordedRunTest(unittest.TestCase):
@@ -363,7 +499,15 @@ class SummaryTest(unittest.TestCase):
                 "dungeon added loot: madeup:widget",
                 "fishing added loot: madeup:fish",
                 "zombie added loot: minecraft:skull",
-                "champion kills by tier: 1=2, 2=2, 3=2, 4=2, 5=2",
+                "champions LOOT_TABLE REPLACE: 50 kills, 150 Ancient Books, 0 vanilla books",
+                "champions LOOT_TABLE REMOVE: 50 kills, 0 Ancient Books, 0 vanilla books",
+                "champions LOOT_TABLE KEEP: 50 kills, 0 Ancient Books, 150 vanilla books",
+                "champions CONFIG REPLACE: 100 kills, 0 Ancient Books, 0 vanilla books",
+                "champions CONFIG REMOVE: 100 kills, 0 Ancient Books, 0 vanilla books",
+                "champions CONFIG KEEP: 100 kills, 0 Ancient Books, 25 vanilla books",
+                "champions BOTH REPLACE: 100 kills, 300 Ancient Books, 0 vanilla books",
+                "champions BOTH REMOVE: 100 kills, 0 Ancient Books, 0 vanilla books",
+                "champions BOTH KEEP: 100 kills, 0 Ancient Books, 325 vanilla books",
                 "mods: immersiveenchanting 1.0.0, loottweaker 0.3.1, champions 1.0.11.10",
             ],
             summary(record_of(good_rows()), SCRIPTS),

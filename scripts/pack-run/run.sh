@@ -1,7 +1,8 @@
 #!/bin/sh
 # Starts the real Dregora beta 3.0 pack headless with a candidate jar of this mod, has the pack-run
-# helper roll the dungeon chest loot table, and checks that the pack kept its original loot and its
-# added loot. The instance itself is only read: the game runs in a copy under run/pack/instance.
+# helper roll the dungeon chest, fishing and zombie loot tables and kill champions under each loot
+# source and book mode, and checks that the pack kept its original loot, its added loot and its
+# books. The instance itself is only read: the game runs in a copy under run/pack/instance.
 #
 #   scripts/pack-run/run.sh                    build this repo and run its production jar
 #   scripts/pack-run/run.sh <candidate.jar>    run that jar (a relative path is from your folder)

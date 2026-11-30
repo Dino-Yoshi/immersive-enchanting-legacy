@@ -28,9 +28,9 @@ import org.apache.logging.log4j.Logger;
 
 /**
  * Opens a fresh flat world from the main menu, rolls the pack's loot tables after the join (the
- * dungeon chest, fishing and zombies), kills champions of every tier, writes the record to {@code
- * packrun/record.tsv} in the game folder, then quits. The pack run's verifier reads the record and
- * the log.
+ * dungeon chest, fishing and zombies), kills champions of every tier under each loot setup and book
+ * mode, writes the record to {@code packrun/record.tsv} in the game folder, then quits. The pack
+ * run's verifier reads the record and the log.
  */
 @Mod(
     modid = "packrun",
