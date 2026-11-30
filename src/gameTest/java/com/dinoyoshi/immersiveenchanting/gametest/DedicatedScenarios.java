@@ -799,7 +799,7 @@ final class DedicatedScenarios {
   }
 
   /** Clears the chat, runs the command, and returns the tokens of the reply that has the prefix. */
-  private static List<String> reply(Harness h, String command, String prefix) throws Exception {
+  static List<String> reply(Harness h, String command, String prefix) throws Exception {
     clearChat(h);
     h.runServerCommand(command);
     h.awaitUntil(
