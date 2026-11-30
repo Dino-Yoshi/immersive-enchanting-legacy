@@ -8,9 +8,9 @@ import net.minecraft.util.math.BlockPos;
 
 /**
  * Scenarios for a dedicated server that runs LootTweaker and CraftTweaker. The server's loot.zs
- * script edits the Simple Dungeon and fishing tables, so these check that the edited tables keep
- * their original loot, roll the script's items, convert their enchanted books and get injected
- * Ancient Books.
+ * script edits the Simple Dungeon, stronghold and fishing tables, so these check that the edited
+ * tables keep their original loot, roll the script's items, convert their enchanted books and get
+ * injected Ancient Books. The stronghold chests are ones the world generated.
  */
 final class LootTweakerScenarios {
 
@@ -37,6 +37,13 @@ final class LootTweakerScenarios {
   private static final int INJECTION_SAMPLES = 4000;
   private static final long SEED = 7L;
   private static final BlockPos DUNGEON_CHEST = new BlockPos(1900, 4, 0);
+  private static final String STRONGHOLD = "Stronghold";
+  private static final String STRONGHOLD_CHESTS = "minecraft:chests/stronghold_";
+  private static final String CHESTS_PREFIX = "chests=";
+  private static final int STRUCTURE_TICKS = 200;
+  private static final int STRUCTURE_ATTEMPTS = 30;
+  private static final int CHEST_WAIT_TICKS = 20;
+  private static final int MIN_STRONGHOLD_CHESTS = 2;
 
   private LootTweakerScenarios() {}
 
@@ -68,7 +75,10 @@ final class LootTweakerScenarios {
         new Scenario("loottweaker-fishing-table-marker", LootTweakerScenarios::fishingTableMarker),
         new Scenario(
             "loottweaker-fishing-table-converts-books",
-            LootTweakerScenarios::fishingTableConvertsBooks));
+            LootTweakerScenarios::fishingTableConvertsBooks),
+        new Scenario(
+            "loottweaker-structure-chests-keep-loot-and-convert-books",
+            LootTweakerScenarios::structureChestsKeepLootAndConvertBooks));
   }
 
   private static String dungeonTableOriginalLoot(Harness h) throws Exception {
@@ -158,6 +168,44 @@ final class LootTweakerScenarios {
     List<String> rolled = DedicatedScenarios.roll(h, LootRig.FISHING);
     DedicatedScenarios.expectBooks(h, "the fishing table", rolled, 2, 1, 1);
     return "the fishing table converts its enchanted books to Ancient Books";
+  }
+
+  /**
+   * Walks to the nearest stronghold, which the flat world generated, and opens its corridor chests.
+   * Each chest keeps its own loot, and the script's marker and book come out of every one.
+   */
+  private static String structureChestsKeepLootAndConvertBooks(Harness h) throws Exception {
+    DedicatedScenarios.setLootMode(h, "REPLACE");
+    List<String> at =
+        DedicatedScenarios.reply(
+            h, "ietestloot structure " + STRONGHOLD, LootCommand.STRUCTURE_REPLY);
+    h.teleport(Integer.parseInt(at.get(0)) + 0.5, 4, Integer.parseInt(at.get(1)) + 0.5, 0F, 0F);
+    h.awaitTicks(STRUCTURE_TICKS);
+    String natural = "ietestloot natural " + STRONGHOLD_CHESTS + " " + MIN_STRONGHOLD_CHESTS;
+    List<String> tokens = DedicatedScenarios.reply(h, natural, LootCommand.NATURAL_REPLY);
+    for (int attempt = 1;
+        chestCount(tokens) < MIN_STRONGHOLD_CHESTS && attempt < STRUCTURE_ATTEMPTS;
+        attempt++) {
+      h.awaitTicks(CHEST_WAIT_TICKS);
+      tokens = DedicatedScenarios.reply(h, natural, LootCommand.NATURAL_REPLY);
+    }
+    int chests = chestCount(tokens);
+    List<String> loot = tokens.subList(1, tokens.size());
+    h.check(
+        chests >= MIN_STRONGHOLD_CHESTS,
+        "the stronghold has " + chests + " loaded chests, not " + MIN_STRONGHOLD_CHESTS);
+    expectAtLeast(h, "the stronghold chests", loot, MARKER, chests);
+    expectAtLeast(h, "the stronghold chests", loot, PROTECTION_ANCIENT, chests);
+    h.check(
+        !loot.contains(VANILLA_BOOK), "the stronghold chests still have a vanilla book: " + loot);
+    h.check(
+        loot.stream().anyMatch(t -> !t.equals(MARKER) && !t.startsWith(ANCIENT_BOOK)),
+        "the stronghold chests lost their original loot: " + loot);
+    return "the " + chests + " stronghold chests keep their loot, the script's item and books";
+  }
+
+  private static int chestCount(List<String> tokens) {
+    return Integer.parseInt(tokens.get(0).substring(CHESTS_PREFIX.length()));
   }
 
   /** The table's own dungeon loot, and the script's converted book. */

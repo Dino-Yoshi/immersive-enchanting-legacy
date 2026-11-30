@@ -670,7 +670,10 @@ tasks.register('runLootTweakerServerTests', JavaExec) {
         outputDir.get().asFile.mkdirs()
 
         new File(serverDir, 'eula.txt').text = 'eula=true\n'
-        writeDedicatedServerProperties(serverDir, serverPort, 'world', 'FLAT', 'false', '')
+        // The flat preset of the default world, with strongholds: their chests are the structure chests.
+        writeDedicatedServerProperties(serverDir, serverPort, 'world', 'FLAT', 'true', '20261129')
+        new File(serverDir, 'server.properties').append(
+                'generator-settings=3;minecraft:bedrock,2*minecraft:dirt,minecraft:grass;1;stronghold\n')
         // The dev player is the op. Offline mode names the player by its offline UUID.
         def opUuid = UUID.nameUUIDFromBytes('OfflinePlayer:Developer'.getBytes('UTF-8'))
         new File(serverDir, 'ops.json').text =

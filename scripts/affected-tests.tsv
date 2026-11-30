@@ -30,6 +30,7 @@ src/gameTest/java/*/gametest/Dedicated*.java	runServerTests runLootTweakerServer
 src/gameTest/java/*/gametest/Harness.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
 src/gameTest/java/*/gametest/Suite.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
 src/gameTest/java/*/gametest/Report.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
+src/gameTest/java/*/gametest/LootCommand.java	runGameTestLaunches runServerTests runLootTweakerServerTests	-
 src/gameTest/java/*	runGameTestLaunches	-
 src/main/java/*/gui/*	test runGameTestLaunches	-
 src/main/java/*/loot/*	test runGameTestLaunches runServerTests runLootTweakerServerTests	-
