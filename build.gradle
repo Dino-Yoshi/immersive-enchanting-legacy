@@ -104,25 +104,55 @@ def craftTweakerRemapInput = tasks.register('craftTweakerRemapInput') {
     }
 }
 
+// The LootTweaker jar that runLootTweakerServerTests loads. -PlootTweakerVersion picks 0.3.1 (the default)
+// or 0.5.1. Both are MIT (libs/test/LootTweaker-LICENSE.txt).
+def lootTweakerJars = ['0.3.1': 'LootTweaker-0.3.1+MC1.12.2.jar', '0.5.1': 'LootTweaker-0.5.1+MC1.12.2-DLS0.jar']
+def lootTweakerVersion = findProperty('lootTweakerVersion') ?: '0.3.1'
+if (!lootTweakerJars.containsKey(lootTweakerVersion)) {
+    throw new GradleException("lootTweakerVersion must be one of ${lootTweakerJars.keySet()}, not ${lootTweakerVersion}")
+}
+def lootTweakerJar = lootTweakerJars[lootTweakerVersion]
+// LootTweaker 0.5.1 carries Daomephsta Loot Shared as a jar inside its own jar, which the launch needs as a file.
+def lootSharedJar = layout.buildDirectory.file('libs/test/DaomephstaLootShared-0.0.2+MC1.12.2.jar')
+def lootSharedExtract = tasks.register('lootSharedExtract', Copy) {
+    from(zipTree(file("libs/test/${lootTweakerJar}"))) {
+        include 'META-INF/libraries/DaomephstaLootShared-0.0.2+MC1.12.2.jar'
+        eachFile { it.relativePath = new org.gradle.api.file.RelativePath(true, it.name) }
+        includeEmptyDirs = false
+    }
+    into layout.buildDirectory.dir('libs/test')
+}
+
 dependencies {
     // So Many Enchantments is read only when present, so it is compile-only and never bundled.
     compileOnly rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
     testMods rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
     testMods files('libs/test/FermiumBooter-1.6.3.jar')
-    lootTweakerMods rfg.deobf(files('libs/test/LootTweaker-0.3.1+MC1.12.2.jar'))
+    lootTweakerMods rfg.deobf(files("libs/test/${lootTweakerJar}"))
     lootTweakerMods rfg.deobf(files(craftTweakerRemapJar).builtBy(craftTweakerRemapInput))
+    // LootTweaker 0.5.1 is a Mixin mod, so the launch loads Mixin from FermiumBooter, as the test mods do.
+    lootTweakerMods files('libs/test/FermiumBooter-1.6.3.jar')
+    if (lootTweakerVersion == '0.5.1') {
+        lootTweakerMods rfg.deobf(files(lootSharedJar).builtBy(lootSharedExtract))
+    }
 }
 
 def testModProgramArgs = ['--tweakClass', 'org.spongepowered.asm.launch.MixinTweaker']
 // Cost files for So Many Enchantments, all disabled, copied into the game and server config folders.
 def smeCostDir = 'src/gameTest/resources/sme-costs'
-def testModJvmArgs = {
+// The refmap names SRG members, so the run maps it to MCP names.
+def mixinRefMapJvmArgs = {
     [
-        '-Dfml.coreMods.load=fermiumbooter.FermiumPlugin,com.shultrea.rin.SoManyEnchantmentsPlugin',
         '-Dmixin.env.remapRefMap=true',
         '-Dmixin.env.refMapRemappingFile=' +
                 tasks.named('generateForgeSrgMappings', GenSrgMappingsTask).get().srgToMcp.get().asFile.absolutePath
     ]
+}
+def testModJvmArgs = {
+    ['-Dfml.coreMods.load=fermiumbooter.FermiumPlugin,com.shultrea.rin.SoManyEnchantmentsPlugin'] + mixinRefMapJvmArgs()
+}
+def lootTweakerJvmArgs = {
+    ['-Dfml.coreMods.load=fermiumbooter.FermiumPlugin'] + mixinRefMapJvmArgs()
 }
 
 processResources {
@@ -610,8 +640,9 @@ tasks.register('runServerTests', JavaExec) {
 }
 
 // LootTweaker check: boots a dedicated server with LootTweaker and CraftTweaker, whose scripts/ folder edits
-// loot tables, and joins it with a dev client for the loottweaker phase. No So Many Enchantments and no test
-// mods. Kept out of build and check, like runServerTests.
+// loot tables, and joins it with a dev client for the loottweaker phase. No So Many Enchantments. FermiumBooter
+// supplies Mixin for LootTweaker 0.5.1. Kept out of build and check, like runServerTests.
+// Run it on 0.5.1 with: ./gradlew runLootTweakerServerTests -PlootTweakerVersion=0.5.1
 tasks.register('runLootTweakerServerTests', JavaExec) {
     group = 'verification'
     description = 'Boots a dedicated server with LootTweaker and CraftTweaker, joins it with a dev client and runs the loot table scenarios. Fails when a scenario or the server fails.'
@@ -622,6 +653,7 @@ tasks.register('runLootTweakerServerTests', JavaExec) {
     dependsOn tasks.named('packageMcLauncher')
     // The classpath is resolved when the task runs, so the remapping input is built first.
     dependsOn craftTweakerRemapInput
+    dependsOn lootSharedExtract
     // The scenario report decides the result, so the client's exit code does not stop the server cleanup.
     ignoreExitValue = true
     def outputDir = layout.buildDirectory.dir('loottweaker-tests')
@@ -650,10 +682,10 @@ tasks.register('runLootTweakerServerTests', JavaExec) {
         }
 
         def javaExe = server.javaLauncher.get().executablePath.asFile.absolutePath
-        def serverCmd = [javaExe] + server.calculateJvmArgs() +
+        def serverCmd = [javaExe] + server.calculateJvmArgs() + lootTweakerJvmArgs() +
                 ['-classpath', (server.classpath + sourceSets.gameTest.output + configurations.lootTweakerMods).asPath,
                  server.mainClass.get()] +
-                server.calculateArgs()
+                server.calculateArgs() + testModProgramArgs
         ext.serverProcess = startDedicatedServer(serverCmd, serverDir, new File(outputDir.get().asFile, 'server-console.txt'))
 
         mainClass.set(client.mainClass.get())
@@ -664,9 +696,10 @@ tasks.register('runLootTweakerServerTests', JavaExec) {
             clientArgs[gameDirArg + 1] = clientDir.absolutePath
         }
         clientArgs += ['--server', '127.0.0.1', '--port', "${serverPort}"]
+        clientArgs += testModProgramArgs
         args = clientArgs
         def props = client.systemProperties.collect { key, value -> "-D${key}=${value}" }
-        jvmArgs = client.calculateJvmArgs() + props + [
+        jvmArgs = client.calculateJvmArgs() + props + lootTweakerJvmArgs() + [
             '-Dimmersiveenchanting.gameTestMode=dedicated',
             '-Dimmersiveenchanting.gameTestPhase=loottweaker',
             "-Dimmersiveenchanting.gameTestReport=${outputDir.get().file('report.txt').asFile.absolutePath}",
