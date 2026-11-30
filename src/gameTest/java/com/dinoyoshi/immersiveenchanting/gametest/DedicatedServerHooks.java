@@ -43,6 +43,7 @@ public final class DedicatedServerHooks {
     event.registerServerCommand(new CatchCommand());
     event.registerServerCommand(new TradeCommand());
     event.registerServerCommand(new LibraryTestCommand());
+    event.registerServerCommand(new MobDropCommand());
   }
 
   /**

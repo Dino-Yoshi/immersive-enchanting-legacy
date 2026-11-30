@@ -80,6 +80,7 @@ final class Suite {
           scenarios.addAll(LootTweakerScenarios.all());
         } else {
           scenarios.addAll(DedicatedScenarios.all());
+          scenarios.addAll(MobDropScenarios.dedicated());
           scenarios.addAll(LibraryScenarios.all());
           scenarios.addAll(LibraryShelfScenarios.all());
           scenarios.addAll(FishingStructureScenarios.fishing());
