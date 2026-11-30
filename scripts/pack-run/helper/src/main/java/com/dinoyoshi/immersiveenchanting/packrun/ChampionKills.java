@@ -114,22 +114,23 @@ final class ChampionKills {
 
   private static EntityZombie spawn(WorldServer world, EntityPlayer player, int tier, int kill) {
     EntityZombie zombie = Zombies.at(world, player, kill);
-    zombie.readFromNBT(championNbt(tier));
+    setTier(zombie, tier);
     world.spawnEntity(zombie);
     return zombie;
   }
 
-  private static NBTTagCompound championNbt(int tier) {
+  /** Sets the champion tier before the zombie joins a world. Tier 0 keeps it from becoming one. */
+  static void setTier(EntityZombie zombie, int tier) {
     NBTTagCompound championship = new NBTTagCompound();
     championship.setInteger("tier", tier);
     NBTTagCompound caps = new NBTTagCompound();
     caps.setTag(CAPABILITY, championship);
     NBTTagCompound nbt = new NBTTagCompound();
     nbt.setTag("ForgeCaps", caps);
-    return nbt;
+    zombie.readFromNBT(nbt);
   }
 
-  private static int actualTier(EntityZombie zombie) {
+  static int actualTier(EntityZombie zombie) {
     NBTTagCompound nbt = new NBTTagCompound();
     zombie.writeToNBT(nbt);
     return nbt.getCompoundTag("ForgeCaps").getCompoundTag(CAPABILITY).getInteger("tier");

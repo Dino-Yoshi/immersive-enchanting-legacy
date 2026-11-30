@@ -24,6 +24,11 @@ REPLACE and REMOVE leave no vanilla enchanted book in a generated container. A s
 NBT. A player's death drop and a mob pickup hold their enchanted book once, with its NBT, among any
 other drops. The OTG world must open and scan within its cap; a timeout fails the run and reports the
 measured time.
+
+Infernal Mobs kills give books from the pack's drop lists, one per item of the tier. In the books
+case REPLACE turns each into an Ancient Book, KEEP keeps it vanilla and REMOVE drops none. A list
+without books gives none. The pack's own list gives no vanilla book in REPLACE or REMOVE and no
+Ancient Book in KEEP or REMOVE. A carried, a dropped and a tossed book in each kill keep their NBT.
 """
 
 import os
@@ -39,7 +44,7 @@ SCRIPTS = {
     FISHING: "LootTweaker_FMB.zs",
     ZOMBIE: "Shiv.zs",
 }
-MODS = ("immersiveenchanting", "loottweaker", "champions")
+MODS = ("immersiveenchanting", "loottweaker", "champions", "infernalmobs")
 NOT_LOADED = "not loaded"
 TIERS = range(1, 6)
 ANCIENT = "immersiveenchanting:ancient_book"
@@ -56,6 +61,10 @@ CHAMPION_CASES = (
 )
 ROTTEN_FLESH = "minecraft:rotten_flesh"
 PLAIN_BOOK = "minecraft:book"
+INFERNAL_CASES = ("books", "nobooks", "pack")
+INFERNAL_TIERS = (1, 2, 3)
+INFERNAL_KILLS = 10
+DROPPED_KINDS = ("carried", "dropped", "tossed")
 
 LOG_LINE = re.compile(r"^\[[^\]]*\] \[[^\]]*/(WARN|ERROR|FATAL)\] \[immersiveenchanting\]: (.*)")
 # The pack ships no cost file for these enchantments, so the mod logs each one at join. Anything
@@ -312,6 +321,130 @@ def tier_problems(case_rows, mode, source, case, tier, kills, label):
     return problems
 
 
+def infernal_tier(size):
+    """The tier Infernal Mobs gives a mob with this many modifiers, or 0 for none."""
+    if 1 <= size <= 5:
+        return 1
+    if 6 <= size <= 10:
+        return 2
+    return 3 if size >= 11 else 0
+
+
+def infernal_is_book(key):
+    return item_of(key) in (VANILLA_BOOK, ANCIENT, PLAIN_BOOK)
+
+
+def infernal_problems(rows):
+    problems = []
+    for mode in CHAMPION_MODES:
+        for case in INFERNAL_CASES:
+            problems += infernal_case_problems(rows, mode, case)
+        problems += dropped_problems(rows, mode)
+    return problems
+
+
+def infernal_case_problems(rows, mode, case):
+    problems = []
+    for tier in INFERNAL_TIERS:
+        label = "infernal %s %s tier %d: " % (mode, case, tier)
+        kills = [row for row in rows
+                 if row[0] == "infernal" and row[1:4] == [mode, case, str(tier)]]
+        if len(kills) != INFERNAL_KILLS:
+            problems.append(label + "%d kills, expected %d" % (len(kills), INFERNAL_KILLS))
+            continue
+        wrong = [int(row[4]) for row in kills if infernal_tier(int(row[4])) != tier]
+        if wrong:
+            problems.append(label + "applied %d modifiers, which is tier %d, not %d"
+                            % (wrong[0], infernal_tier(wrong[0]), tier))
+            continue
+        champions = sum(1 for row in kills if int(row[5]))
+        if champions:
+            problems.append(label + "%d of the mobs were champions, expected none" % champions)
+            continue
+        drops = [row for row in rows
+                 if row[0] == "infernaldrop" and row[1:4] == [mode, case, str(tier)]]
+        if case == "books":
+            problems += infernal_books_problems(drops, mode, label, tier * INFERNAL_KILLS)
+        elif case == "nobooks":
+            problems += infernal_nobooks_problems(drops, label)
+        else:
+            problems += infernal_pack_problems(drops, mode, label)
+    return problems
+
+
+def infernal_count(drops, keep):
+    return sum(int(row[5]) for row in drops if keep(row[4]))
+
+
+def infernal_books_problems(drops, mode, label, spawned):
+    """Every book a kill spawns is an enchanted book, one per tier's item: REPLACE turns each into
+    an Ancient Book, KEEP keeps it vanilla, REMOVE gives none."""
+    ancient = infernal_count(drops, is_ancient)
+    vanilla = infernal_count(drops, is_vanilla_enchanted)
+    problems = []
+    if mode == "REPLACE" and ancient != spawned:
+        problems.append(label + "%d Ancient Books, expected %d" % (ancient, spawned))
+    if mode in ("REPLACE", "REMOVE") and vanilla:
+        problems.append(label + "%d vanilla enchanted books, expected none" % vanilla)
+    if mode == "REMOVE" and ancient:
+        problems.append(label + "%d Ancient Books, expected none" % ancient)
+    if mode == "KEEP" and vanilla != spawned:
+        problems.append(label + "%d vanilla enchanted books, expected %d" % (vanilla, spawned))
+    if mode == "KEEP" and ancient:
+        problems.append(label + "%d Ancient Books, expected none" % ancient)
+    return problems
+
+
+def infernal_nobooks_problems(drops, label):
+    if not sum(int(row[5]) for row in drops):
+        return [label + "dropped nothing"]
+    books = sorted({row[4] for row in drops if infernal_is_book(row[4])})
+    return [label + "dropped a book (%s)" % books[0]] if books else []
+
+
+def infernal_pack_problems(drops, mode, label):
+    """The pack's own list: no vanilla book in REPLACE or REMOVE, no Ancient Book in KEEP or REMOVE."""
+    problems = []
+    vanilla = infernal_count(drops, is_vanilla_enchanted)
+    ancient = infernal_count(drops, is_ancient)
+    if mode in ("REPLACE", "REMOVE") and vanilla:
+        problems.append(label + "%d vanilla enchanted books, expected none" % vanilla)
+    if mode in ("KEEP", "REMOVE") and ancient:
+        problems.append(label + "%d Ancient Books, expected none" % ancient)
+    return problems
+
+
+def dropped_problems(rows, mode):
+    """The carried, dropped and tossed books of a kill keep their NBT."""
+    problems = []
+    for kind in DROPPED_KINDS:
+        found = [row for row in rows if row[0] == kind and row[1] == mode]
+        if not found:
+            problems.append("%s book row missing in %s" % (kind, mode))
+        for row in found:
+            before, after = row[3], row[4]
+            if not before or before != after:
+                problems.append("%s book changed in %s: %s became %s"
+                                % (kind, mode, before or "nothing", after or "nothing"))
+    return problems
+
+
+def infernal_summary(rows):
+    lines = []
+    for case in INFERNAL_CASES:
+        for mode in CHAMPION_MODES:
+            kills = sum(1 for row in rows
+                        if row[0] == "infernal" and row[1:3] == [mode, case])
+            drops = [row for row in rows
+                     if row[0] == "infernaldrop" and row[1:3] == [mode, case]]
+            lines.append(
+                "infernal %s %s: %d kills, %d Ancient Books, %d vanilla books"
+                % (case, mode, kills, infernal_count(drops, is_ancient),
+                   infernal_count(drops, is_vanilla_enchanted))
+            )
+    return lines
+
+
 def champion_summary(rows):
     lines = []
     for source in CHAMPION_SOURCES:
@@ -496,6 +629,7 @@ def record_checks(rows, scripts):
         + fishing_problems(rows, added[FISHING])
         + zombie_problems(rows, added[ZOMBIE])
         + champion_problems(rows)
+        + infernal_problems(rows)
         + catch_problems(rows)
         + container_problems(rows)
         + table_book_problems(rows)
@@ -545,6 +679,7 @@ def summary(record_text, scripts):
         found = sorted(added & set(counts))
         lines.append("%s added loot: %s" % (label, ", ".join(found) if found else "MISSING"))
     lines += champion_summary(rows)
+    lines += infernal_summary(rows)
     lines += world_summary(rows)
     lines.append(
         "mods: " + ", ".join("%s %s" % (mod, versions.get(mod, "missing")) for mod in MODS)
