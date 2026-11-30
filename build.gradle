@@ -417,13 +417,30 @@ def checkDedicatedLog = { List problems, File log, String prefix ->
         problems << "${prefix}the server wrote no log"
         return
     }
-    log.readLines().findAll { line ->
+    def lines = log.readLines()
+    // The spawned-drop scenario throws once from a listener on purpose, and Forge logs that throw
+    // on the line before the message. Only that pair is expected.
+    def expected = [] as Set
+    lines.eachWithIndex { line, i ->
+        if (line.contains('the test listener throws once')) {
+            expected << i
+            if (i > 0 && lines[i - 1].contains('Exception caught during firing event')) {
+                expected << (i - 1)
+            }
+        }
+    }
+    lines.eachWithIndex { line, i ->
+        if (expected.contains(i)) {
+            return
+        }
         // FermiumBooter logs this for each mixin config it enqueues, and the name has "Exception".
         if (line.contains('FermiumMixinConfig enqueueing mixin(s)') && line.contains('Exceptions To Crash Reports')) {
-            return false
+            return
         }
-        ['NoClassDefFoundError', 'ClassNotFoundException', 'invalid side', 'Exception', 'loaded a new chunk'].any { line.contains(it) }
-    }.each { problems << "${prefix}server log: ${it}" }
+        if (['NoClassDefFoundError', 'ClassNotFoundException', 'invalid side', 'Exception', 'loaded a new chunk'].any { line.contains(it) }) {
+            problems << "${prefix}server log: ${line}"
+        }
+    }
 }
 
 def checkDedicatedCrash = { List problems, File serverDir, String prefix ->

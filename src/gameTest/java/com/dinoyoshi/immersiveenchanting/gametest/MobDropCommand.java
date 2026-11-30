@@ -102,15 +102,8 @@ final class MobDropCommand extends CommandBase {
     } else if (args.length == 5 && "animal".equals(args[0])) {
       WorldServer world = server.getWorld(0);
       AbstractChestHorse animal = chestedAnimal(world, args[1]);
-      animal.setPosition(parseDouble(args[2]), parseDouble(args[3]), parseDouble(args[4]));
-      animal.onInitialSpawn(world.getDifficultyForLocation(animal.getPosition()), null);
-      world.spawnEntity(animal);
-      animal.replaceItemInInventory(CHEST_TOGGLE_SLOT, ItemStack.EMPTY);
-      animal.replaceItemInInventory(CHEST_TOGGLE_SLOT, new ItemStack(Blocks.CHEST));
-      IInventory chest =
-          ObfuscationReflectionHelper.getPrivateValue(
-              AbstractHorse.class, animal, "horseChest", "field_110296_bG");
-      chest.setInventorySlotContents(FIRST_CHEST_SLOT, carriedBook());
+      spawnWithBookInChest(
+          world, animal, parseDouble(args[2]), parseDouble(args[3]), parseDouble(args[4]));
       List<ItemStack> drops = dropsOf(world, animal);
       animal.setDead();
       reply(sender, describe(drops));
@@ -145,7 +138,21 @@ final class MobDropCommand extends CommandBase {
     }
   }
 
-  private static EntityLiving living(WorldServer world, String name) throws CommandException {
+  /** Spawns the chested animal at the spot, with a chest that holds a vanilla book. */
+  static void spawnWithBookInChest(
+      WorldServer world, AbstractChestHorse animal, double x, double y, double z) {
+    animal.setPosition(x, y, z);
+    animal.onInitialSpawn(world.getDifficultyForLocation(animal.getPosition()), null);
+    world.spawnEntity(animal);
+    animal.replaceItemInInventory(CHEST_TOGGLE_SLOT, ItemStack.EMPTY);
+    animal.replaceItemInInventory(CHEST_TOGGLE_SLOT, new ItemStack(Blocks.CHEST));
+    IInventory chest =
+        ObfuscationReflectionHelper.getPrivateValue(
+            AbstractHorse.class, animal, "horseChest", "field_110296_bG");
+    chest.setInventorySlotContents(FIRST_CHEST_SLOT, carriedBook());
+  }
+
+  static EntityLiving living(WorldServer world, String name) throws CommandException {
     Entity entity = EntityList.createEntityByIDFromName(new ResourceLocation(name), world);
     if (!(entity instanceof EntityLiving)) {
       throw new CommandException("no mob " + name);
@@ -171,13 +178,18 @@ final class MobDropCommand extends CommandBase {
     return drops;
   }
 
-  /** Kills the entity and reads and removes the drops that appeared around it. */
-  static List<ItemStack> dropsOf(WorldServer world, EntityLivingBase entity) {
+  /** Kills the entity, so its drops are made. */
+  static void kill(EntityLivingBase entity) {
     entity.attackEntityFrom(DamageSource.OUT_OF_WORLD, Float.MAX_VALUE);
     // An attack can be refused, leaving the entity alive, so it dies here instead.
     if (entity.getHealth() > 0) {
       entity.onDeath(DamageSource.OUT_OF_WORLD);
     }
+  }
+
+  /** Kills the entity and reads and removes the drops that appeared around it. */
+  static List<ItemStack> dropsOf(WorldServer world, EntityLivingBase entity) {
+    kill(entity);
     AxisAlignedBB area = entity.getEntityBoundingBox().grow(AREA_GROW);
     List<ItemStack> stacks = new ArrayList<>();
     for (EntityItem item : world.getEntitiesWithinAABB(EntityItem.class, area)) {

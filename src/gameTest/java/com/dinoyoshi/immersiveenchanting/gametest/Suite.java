@@ -81,6 +81,7 @@ final class Suite {
         } else {
           scenarios.addAll(DedicatedScenarios.all());
           scenarios.addAll(MobDropScenarios.dedicated());
+          scenarios.addAll(SpawnedDropScenarios.dedicated());
           scenarios.addAll(LibraryScenarios.all());
           scenarios.addAll(LibraryShelfScenarios.all());
           scenarios.addAll(FishingStructureScenarios.fishing());
