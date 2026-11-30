@@ -1,6 +1,8 @@
 package com.dinoyoshi.immersiveenchanting.loot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig.EnchantedBookLootMode;
 import java.util.Arrays;
@@ -52,6 +54,17 @@ class BookRulesTest {
         Collections.emptyList(),
         BookRules.enchantmentsBecomingBooks(
             EnchantedBookLootMode.REMOVE, stored("sharpness", "unbreaking", "mending")));
+  }
+
+  @Test
+  void keepLeavesTheBookAsItIsWhateverItStores() {
+    assertTrue(BookRules.keepsBookAsIs(EnchantedBookLootMode.KEEP));
+  }
+
+  @Test
+  void replaceAndRemoveDoNotKeepTheBook() {
+    assertFalse(BookRules.keepsBookAsIs(EnchantedBookLootMode.REPLACE));
+    assertFalse(BookRules.keepsBookAsIs(EnchantedBookLootMode.REMOVE));
   }
 
   private static List<String> stored(String... enchantments) {
