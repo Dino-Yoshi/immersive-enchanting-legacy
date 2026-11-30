@@ -26,8 +26,10 @@ final class EnchantedBookLoot {
     for (ItemStack stack : generated) {
       if (stack.getItem() != Items.ENCHANTED_BOOK) {
         result.add(stack);
-      } else if (mode == EnchantedBookLootMode.REPLACE) {
-        for (Enchantment enchantment : EnchantmentUtil.getEnchantments(stack).keySet()) {
+      } else {
+        for (Enchantment enchantment :
+            BookRules.enchantmentsBecomingBooks(
+                mode, EnchantmentUtil.getEnchantments(stack).keySet())) {
           result.add(ancientBook(enchantment));
         }
       }
