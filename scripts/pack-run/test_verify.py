@@ -10,6 +10,7 @@ from verify import (
     check,
     item_of,
     summary,
+    table_book_problems,
 )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -141,8 +142,40 @@ def record_of(rows, mods=ALL_MODS, finished=True):
     return "\n".join(lines) + "\n"
 
 
+BOOK_NBT = '{id:"minecraft:enchanted_book",Count:1b,Damage:0s,tag:{StoredEnchantments:[{id:16s,lvl:1s}]}}'
+ROTTEN_FLESH_NBT = '{id:"minecraft:rotten_flesh",Count:2b,Damage:0s}'
+CONTAINER = "minecraft:chests/village_blacksmith"
+BOOKS_TABLE = "minecraft:chests/stronghold_library"
+ANCIENT_KEY = ANCIENT + ":0"
+
+
+def world_case_rows(mode):
+    """Rows of a run that passes every world check in one mode."""
+    rows = [
+        "catch\t%s\t2\t2" % mode,
+        "catchdrop\t%s\tmadeup:fish:0\t2" % mode,
+        "containers\t%s\t20" % mode,
+        "container\t%s\t%s\tminecraft:bone:0\t3" % (mode, CONTAINER),
+        "tablerolls\t%s\t%s\t400" % (mode, BOOKS_TABLE),
+        "tableloot\t%s\t%s\t%s\t3" % (mode, BOOKS_TABLE, ANCIENT_KEY),
+        "stored\t%s\t%s\t%s" % ((mode,) + (ENCHANTED_BOOK,) * 2),
+        "death\t%s\t%s\t%s" % ((mode, BOOK_NBT, BOOK_NBT)),
+        "pickup\t%s\t%s\t%s" % ((mode, BOOK_NBT, BOOK_NBT)),
+    ]
+    if mode == "REPLACE":
+        rows.append("catchdrop\tREPLACE\t%s\t1" % ANCIENT_KEY)
+        rows.append("tableloot\tREPLACE\t%s\t%s\t5" % (BOOKS_TABLE, ANCIENT_KEY))
+    if mode == "KEEP":
+        rows.append("catchdrop\tKEEP\t%s\t1" % ENCHANTED_BOOK)
+        rows.append("tableloot\tKEEP\t%s\t%s\t5" % (BOOKS_TABLE, ENCHANTED_BOOK))
+    return rows
+
+
+WORLD_ROWS = ["otgsecs\t120"] + [row for mode in MODES for row in world_case_rows(mode)]
+
+
 def good_rows():
-    return DUNGEON_ROWS + FISHING_ROWS + ZOMBIE_ROWS + CHAMPION_ROWS
+    return DUNGEON_ROWS + FISHING_ROWS + ZOMBIE_ROWS + CHAMPION_ROWS + WORLD_ROWS
 
 
 def without(rows, *unwanted):
@@ -377,22 +410,34 @@ def lost_record():
         return f.read()
 
 
-CHAMPIONS_FIXTURE = os.path.join(HERE, "fixtures", "champions-tier1.tsv")
-
-
-def champions_fixture():
-    with open(CHAMPIONS_FIXTURE, encoding="utf-8") as f:
+def fixture(name):
+    with open(os.path.join(HERE, "fixtures", name), encoding="utf-8") as f:
         return [line.split("\t") for line in f.read().splitlines() if line]
+
+
+class BooksTableRecordTest(unittest.TestCase):
+    """The book rolls of one table in a real pack run, in every mode."""
+
+    def test_recordedBooksTablePasses(self):
+        self.assertEqual([], table_book_problems(fixture("books-table.tsv")))
+
+    def test_recordedRemoveRollsWithoutInjectedBooksFail(self):
+        rows = [row for row in fixture("books-table.tsv")
+                if row[:2] != ["tableloot", "REMOVE"]]
+        self.assertEqual(
+            ["books table minecraft:chests/stronghold_corridor gave 0 Ancient Books in REMOVE "
+             "and 335 in KEEP, expected the same"],
+            table_book_problems(rows))
 
 
 class ChampionRecordTest(unittest.TestCase):
     """Tier 1 of a real pack run, every mode and loot case. Fails when the live output changes."""
 
     def test_recordedChampionRowsPassEveryCase(self):
-        self.assertEqual([], champion_problems(champions_fixture(), tiers=(1,)))
+        self.assertEqual([], champion_problems(fixture("champions-tier1.tsv"), tiers=(1,)))
 
     def test_recordedRunWithoutItsPlainBooksFails(self):
-        rows = [row for row in champions_fixture()
+        rows = [row for row in fixture("champions-tier1.tsv")
                 if not (row[0] == "drop" and row[1:4] == ["KEEP", "CONFIG", "plain"]
                         and row[5] == "minecraft:book:0")]
         self.assertEqual(
@@ -508,10 +553,187 @@ class SummaryTest(unittest.TestCase):
                 "champions BOTH REPLACE: 100 kills, 300 Ancient Books, 0 vanilla books",
                 "champions BOTH REMOVE: 100 kills, 0 Ancient Books, 0 vanilla books",
                 "champions BOTH KEEP: 100 kills, 0 Ancient Books, 325 vanilla books",
+                "fishing catch REPLACE: 2 catches, 2 ItemFishedEvent",
+                "fishing catch REMOVE: 2 catches, 2 ItemFishedEvent",
+                "fishing catch KEEP: 2 catches, 2 ItemFishedEvent",
+                "containers REPLACE: 20 opened",
+                "containers REMOVE: 20 opened",
+                "containers KEEP: 20 opened",
+                "OTG world opened and scanned in 120 s",
                 "mods: immersiveenchanting 1.0.0, loottweaker 0.3.1, champions 1.0.11.10",
             ],
             summary(record_of(good_rows()), SCRIPTS),
         )
+
+
+class WorldRowsTest(unittest.TestCase):
+    def test_passingWorldRowsHaveNoProblems(self):
+        self.assertEqual([], problems_of())
+
+    def test_missingFishingCatchIsReported(self):
+        rows = without(good_rows(), "catch\tKEEP", "catchdrop\tKEEP")
+        self.assertIn("fishing catch missing in KEEP", problems_of(rows))
+
+    def test_fishingCatchWithoutRealCatchIsReported(self):
+        rows = without(good_rows(), "catch\tREMOVE", "catchdrop\tREMOVE") + [
+            "catch\tREMOVE\t0\t0"]
+        problems = problems_of(rows)
+        self.assertIn("no real fishing catch in REMOVE", problems)
+        self.assertIn("fishing catch in REMOVE gave no drop", problems)
+
+    def test_fishingCatchWithoutItemFishedEventIsReported(self):
+        rows = without(good_rows(), "catch\tREPLACE") + ["catch\tREPLACE\t2\t0"]
+        self.assertEqual(["FMB posted no ItemFishedEvent in REPLACE"], problems_of(rows))
+
+    def test_fishingCatchWithSomeItemFishedEventsIsReported(self):
+        rows = without(good_rows(), "catch\tREPLACE") + ["catch\tREPLACE\t2\t1"]
+        self.assertEqual(
+            ["fishing catch in REPLACE fired 1 ItemFishedEvent for 2 catches, expected one each"],
+            problems_of(rows))
+
+    def test_fishingCatchWithoutDropIsReported(self):
+        rows = without(good_rows(), "catchdrop\tKEEP")
+        self.assertEqual(["fishing catch in KEEP gave no drop"], problems_of(rows))
+
+    def test_fishingCatchWithoutAncientBookInReplaceIsReported(self):
+        rows = without(good_rows(), "catchdrop\tREPLACE\t%s" % ANCIENT_KEY)
+        self.assertEqual(
+            ["fishing catch in REPLACE gave 0 Ancient Books and 0 vanilla enchanted books, "
+             "expected Ancient Books only"],
+            problems_of(rows))
+
+    def test_fishingCatchWithVanillaBookInReplaceIsReported(self):
+        rows = good_rows() + ["catchdrop\tREPLACE\t%s\t1" % ENCHANTED_BOOK]
+        self.assertEqual(
+            ["fishing catch in REPLACE gave 1 Ancient Books and 1 vanilla enchanted books, "
+             "expected Ancient Books only"],
+            problems_of(rows))
+
+    def test_fishingCatchWithAncientBookInRemoveIsReported(self):
+        rows = good_rows() + ["catchdrop\tREMOVE\t%s\t1" % ANCIENT_KEY]
+        self.assertEqual(
+            ["fishing catch in REMOVE gave 1 Ancient Books and 0 vanilla enchanted books, "
+             "expected none"],
+            problems_of(rows))
+
+    def test_fishingCatchWithoutVanillaBookInKeepIsReported(self):
+        rows = without(good_rows(), "catchdrop\tKEEP\t%s" % ENCHANTED_BOOK)
+        self.assertEqual(
+            ["fishing catch in KEEP gave 0 Ancient Books and 0 vanilla enchanted books, "
+             "expected vanilla books only"],
+            problems_of(rows))
+
+    def test_fishingCatchWithAncientBookInKeepIsReported(self):
+        rows = good_rows() + ["catchdrop\tKEEP\t%s\t1" % ANCIENT_KEY]
+        self.assertEqual(
+            ["fishing catch in KEEP gave 1 Ancient Books and 1 vanilla enchanted books, "
+             "expected vanilla books only"],
+            problems_of(rows))
+
+    def test_noContainerOpenedIsReported(self):
+        rows = without(good_rows(), "containers\tREPLACE") + ["containers\tREPLACE\t0"]
+        self.assertEqual(["no generated container opened in REPLACE"], problems_of(rows))
+
+    def test_vanillaBookInGeneratedContainerInReplaceIsReported(self):
+        rows = good_rows() + ["container\tREPLACE\t%s\t%s\t1" % (CONTAINER, ENCHANTED_BOOK)]
+        self.assertEqual(
+            ["vanilla enchanted book in a generated container in REPLACE: %s" % ENCHANTED_BOOK],
+            problems_of(rows))
+
+    def test_vanillaBookInGeneratedContainerInKeepIsAllowed(self):
+        rows = good_rows() + ["container\tKEEP\t%s\t%s\t1" % (CONTAINER, ENCHANTED_BOOK)]
+        self.assertEqual([], problems_of(rows))
+
+    def test_booksTableWithoutConvertedBooksInReplaceIsReported(self):
+        rows = without(good_rows(), "tableloot\tREPLACE") + [
+            "tableloot\tREPLACE\t%s\t%s\t3" % (BOOKS_TABLE, ANCIENT_KEY)]
+        self.assertEqual(
+            ["books tables in REPLACE gave 3 Ancient Books, expected more than the 3 in REMOVE"],
+            problems_of(rows))
+
+    def test_booksTableWithVanillaBookInReplaceOrRemoveIsReported(self):
+        for mode in ("REPLACE", "REMOVE"):
+            rows = good_rows() + ["tableloot\t%s\t%s\t%s\t1"
+                                  % (mode, BOOKS_TABLE, ENCHANTED_BOOK)]
+            self.assertEqual(
+                ["books tables in %s gave 1 vanilla books, expected none" % mode],
+                problems_of(rows))
+
+    def test_booksTableWithOtherAncientBooksInKeepIsReported(self):
+        rows = good_rows() + ["tableloot\tKEEP\t%s\t%s\t1" % (BOOKS_TABLE, ANCIENT_KEY)]
+        self.assertEqual(
+            ["books table %s gave 3 Ancient Books in REMOVE and 4 in KEEP, expected the same"
+             % BOOKS_TABLE],
+            problems_of(rows))
+
+    def test_booksTableWithoutVanillaBookInKeepIsReported(self):
+        rows = [row for row in good_rows()
+                if not (row.startswith("tableloot\tKEEP") and ENCHANTED_BOOK in row)]
+        self.assertEqual(["books tables in KEEP gave no vanilla books"], problems_of(rows))
+
+    def test_booksTableNotRolledIsReported(self):
+        rows = without(good_rows(), "tablerolls\tREMOVE")
+        self.assertEqual(["no books table rolled in REMOVE"], problems_of(rows))
+
+    def test_storedBookChangedIsReported(self):
+        rows = without(good_rows(), "stored\tKEEP") + [
+            "stored\tKEEP\t%s\t%s" % (ENCHANTED_BOOK, EMPTY_BOOK)]
+        self.assertEqual(
+            ["stored book in a container changed in KEEP: %s became %s"
+             % (ENCHANTED_BOOK, EMPTY_BOOK)],
+            problems_of(rows))
+
+    def test_deathDropChangedIsReported(self):
+        changed = BOOK_NBT.replace("lvl:1s", "lvl:2s")
+        rows = without(good_rows(), "death\tREMOVE") + ["death\tREMOVE\t%s\t%s" % (BOOK_NBT, changed)]
+        self.assertEqual(
+            ["player death drop changed in REMOVE: %s became %s" % (BOOK_NBT, changed)],
+            problems_of(rows))
+
+    def test_deathDropWithOtherItemsKeepsTheBookIsAccepted(self):
+        rows = without(good_rows(), "death\tREMOVE") + [
+            "death\tREMOVE\t%s\t%s+%s" % (BOOK_NBT, ROTTEN_FLESH_NBT, BOOK_NBT)]
+        self.assertEqual([], problems_of(rows))
+
+    def test_deathDropWithoutBookIsReported(self):
+        rows = without(good_rows(), "death\tREMOVE") + [
+            "death\tREMOVE\t%s\t%s" % (BOOK_NBT, ROTTEN_FLESH_NBT)]
+        self.assertEqual(
+            ["player death drop gave 0 enchanted books in REMOVE, expected one"],
+            problems_of(rows))
+
+    def test_pickupWithTwoBooksIsReported(self):
+        rows = without(good_rows(), "pickup\tKEEP") + [
+            "pickup\tKEEP\t%s\t%s+%s" % (BOOK_NBT, BOOK_NBT, BOOK_NBT)]
+        self.assertEqual(
+            ["mob pickup gave 2 enchanted books in KEEP, expected one"],
+            problems_of(rows))
+
+    def test_pickupWithNoDropIsReported(self):
+        rows = without(good_rows(), "pickup\tREPLACE") + ["pickup\tREPLACE\t%s\t" % BOOK_NBT]
+        self.assertEqual(
+            ["mob pickup gave 0 enchanted books in REPLACE, expected one"],
+            problems_of(rows))
+
+    def test_missingPickupIsReported(self):
+        rows = without(good_rows(), "pickup\tREPLACE")
+        self.assertEqual(["mob pickup row missing in REPLACE"], problems_of(rows))
+
+    def test_otgTimeoutIsReportedWithItsMeasuredTime(self):
+        rows = without(good_rows(), "otgsecs") + ["otgtimeout\t612\t480"]
+        self.assertEqual(
+            ["OTG world took 612 s, over its 480 s cap: its structures were not checked"],
+            problems_of(rows))
+
+    def test_otgWorldNotOpenedIsReported(self):
+        rows = without(good_rows(), "otgsecs")
+        self.assertEqual(["the OTG world was not opened and scanned"], problems_of(rows))
+
+    def test_worldSummaryNamesCatchesContainersAndTime(self):
+        lines = summary(record_of(good_rows()), SCRIPTS)
+        self.assertIn("fishing catch KEEP: 2 catches, 2 ItemFishedEvent", lines)
+        self.assertIn("containers REPLACE: 20 opened", lines)
+        self.assertIn("OTG world opened and scanned in 120 s", lines)
 
 
 if __name__ == "__main__":

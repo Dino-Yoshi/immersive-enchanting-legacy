@@ -1,25 +1,19 @@
 package com.dinoyoshi.immersiveenchanting.packrun;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiDisconnected;
 import net.minecraft.client.gui.GuiMainMenu;
-import net.minecraft.entity.monster.EntityZombie;
-import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.GameType;
-import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.ModContainer;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -28,9 +22,13 @@ import org.apache.logging.log4j.Logger;
 
 /**
  * Opens a fresh flat world from the main menu, rolls the pack's loot tables after the join (the
- * dungeon chest, fishing and zombies), kills champions of every tier under each loot setup and book
- * mode, writes the record to {@code packrun/record.tsv} in the game folder, then quits. The pack
- * run's verifier reads the record and the log.
+ * dungeon chest, fishing and zombies), kills champions, catches fish and checks books in a pickup
+ * and a death. Then it leaves for the pack's OTG world, checks the containers it generated, writes
+ * the record to {@code packrun/record.tsv} in the game folder as it goes, and quits. The pack run's
+ * verifier reads the record and the log.
+ *
+ * <p>Every stage has a time limit, and a stage that loses its server, its player or its connection
+ * fails with an error row that names the stage and the last step.
  */
 @Mod(
     modid = "packrun",
@@ -41,93 +39,275 @@ import org.apache.logging.log4j.Logger;
 public final class PackRun {
 
   static final String WORLD = "packrun";
-  static final String DUNGEON = "minecraft:chests/simple_dungeon";
-  static final int DUNGEON_ROLLS = 200;
-  static final String FISHING = "fishingmadebetter:fishing_combined";
-  static final String ZOMBIE = "minecraft:entities/zombie";
-  static final int TABLE_ROLLS = 400;
-  private static final String[] MODS = {"immersiveenchanting", "loottweaker", "champions"};
   private static final Logger LOGGER = LogManager.getLogger("packrun");
   private static final int TICKS_IN_WORLD = 400;
+  private static final long START_SECONDS = 300L;
+  private static final long FLAT_WORK_SECONDS = 600L;
+  private static final long OTG_GRACE_SECONDS = 300L;
+  private static final long WATCHDOG_GRACE_SECONDS = 60L;
+  private static final long WATCHDOG_EVERY_MS = 5000L;
 
-  private boolean started;
-  private int ticksInWorld;
-  private boolean finished;
+  /** A step of the run that works off the client thread and may fail. */
+  private interface Work {
+    void run(Minecraft mc) throws Exception;
+  }
+
+  private enum Stage {
+    FLAT_MENU,
+    FLAT_WORLD,
+    FLAT_WORK,
+    OTG_MENU,
+    OTG_WORLD,
+    OTG_WORK,
+    DONE;
+
+    /** Stages that need the client in a world. */
+    boolean inWorld() {
+      return this == FLAT_WORLD || this == FLAT_WORK || this == OTG_WORLD || this == OTG_WORK;
+    }
+
+    /** Stages whose work runs on the worker thread. */
+    boolean working() {
+      return this == FLAT_WORK || this == OTG_WORK;
+    }
+  }
+
+  private final AtomicBoolean finished = new AtomicBoolean();
+
+  /** Work that must run in the client tick: it blocks on the server or changes the world. */
+  private final Queue<Runnable> clientWork = new ConcurrentLinkedQueue<>();
+
+  private volatile Stage stage = Stage.FLAT_MENU;
+  private volatile Steps steps;
+  private volatile Record record;
+  private volatile long stageStart = System.nanoTime();
+  private long otgStart;
+  private int ticks;
 
   @Mod.EventHandler
   public void init(FMLInitializationEvent event) {
+    record = new Record(Minecraft.getMinecraft().gameDir);
     MinecraftForge.EVENT_BUS.register(this);
+    startWatchdog();
   }
 
   @SubscribeEvent
   public void onTick(TickEvent.ClientTickEvent event) {
-    if (event.phase != TickEvent.Phase.END || finished) {
+    if (event.phase != TickEvent.Phase.END) {
       return;
     }
     Minecraft mc = Minecraft.getMinecraft();
-    if (!started && mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
-      started = true;
-      LOGGER.info("Opening the test world");
-      WorldSettings settings =
-          new WorldSettings(0L, GameType.CREATIVE, false, false, WorldType.FLAT);
-      settings.enableCommands();
-      mc.launchIntegratedServer(WORLD, WORLD, settings);
+    Runnable next;
+    while ((next = clientWork.poll()) != null) {
+      next.run();
+    }
+    if (stage == Stage.DONE) {
       return;
     }
-    if (mc.player != null && mc.world != null && ++ticksInWorld == TICKS_IN_WORLD) {
-      finished = true;
-      Thread worker = new Thread(() -> work(mc), "packrun");
-      worker.setDaemon(true);
-      worker.start();
-    }
-  }
-
-  /** Rolls off the client thread, so the game keeps running. */
-  private static void work(Minecraft mc) {
-    List<String> lines = new ArrayList<>();
     try {
-      MinecraftServer server = mc.getIntegratedServer();
-      lines.addAll(server.callFromMainThread(() -> roll(server)).get());
-      lines.add("done");
-    } catch (Throwable e) {
-      LOGGER.error("The pack run stopped", e);
-      lines.add("error\t" + e);
-    }
-    try {
-      write(mc.gameDir, lines);
-      LOGGER.info("Record written");
-    } catch (IOException e) {
-      LOGGER.error("Could not write the record", e);
-    }
-    mc.addScheduledTask(mc::shutdown);
-  }
-
-  private static List<String> roll(MinecraftServer server) {
-    WorldServer world = server.getWorld(0);
-    EntityPlayerMP player = server.getPlayerList().getPlayers().get(0);
-    List<String> lines = new ArrayList<>(LootRolls.roll(world, player, DUNGEON, DUNGEON_ROLLS));
-    lines.addAll(LootRolls.rollTable(world, player, FISHING, TABLE_ROLLS, null));
-    lines.addAll(LootRolls.rollTable(world, player, ZOMBIE, TABLE_ROLLS, new EntityZombie(world)));
-    lines.addAll(ChampionKills.run(server, world, player));
-    for (String mod : MODS) {
-      lines.add("mod\t" + mod + "\t" + version(mod));
-    }
-    return lines;
-  }
-
-  private static String version(String modid) {
-    ModContainer container = Loader.instance().getIndexedModList().get(modid);
-    return container == null ? "not loaded" : container.getVersion();
-  }
-
-  private static void write(File gameDir, List<String> lines) throws IOException {
-    File out = new File(gameDir, "packrun/record.tsv");
-    out.getParentFile().mkdirs();
-    try (Writer writer = Files.newBufferedWriter(out.toPath(), StandardCharsets.UTF_8)) {
-      for (String line : lines) {
-        writer.write(line);
-        writer.write('\n');
+      watch(mc);
+      if (stage != Stage.DONE) {
+        step(mc);
       }
+    } catch (RuntimeException e) {
+      fail(mc, where() + ": " + e);
     }
+  }
+
+  /** Moves the run on when its world is ready. */
+  private void step(Minecraft mc) {
+    switch (stage) {
+      case FLAT_MENU:
+        if (mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
+          LOGGER.info("Opening the test world");
+          WorldSettings settings =
+              new WorldSettings(0L, GameType.CREATIVE, false, false, WorldType.FLAT);
+          settings.enableCommands();
+          mc.launchIntegratedServer(WORLD, WORLD, settings);
+          setStage(Stage.FLAT_WORLD);
+        }
+        break;
+      case FLAT_WORLD:
+        if (joined(mc) && ++ticks == TICKS_IN_WORLD) {
+          setStage(Stage.FLAT_WORK);
+          startWork(mc, this::runFlat);
+        }
+        break;
+      case OTG_MENU:
+        if (mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
+          LOGGER.info("Opening the OTG world");
+          WorldSettings settings = new WorldSettings(0L, GameType.CREATIVE, true, false, otgType());
+          settings.setGeneratorOptions(OtgWorld.GENERATOR_OPTIONS);
+          settings.enableCommands();
+          OtgWorld.forgetFlatWorld();
+          otgStart = System.nanoTime();
+          mc.launchIntegratedServer(OtgWorld.NAME, OtgWorld.NAME, settings);
+          setStage(Stage.OTG_WORLD);
+        }
+        break;
+      case OTG_WORLD:
+        if (joined(mc) && ++ticks == TICKS_IN_WORLD) {
+          setStage(Stage.OTG_WORK);
+          startWork(mc, this::runOtg);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** The watchdog, in the client tick: each stage's time limit, and a lost world or server. */
+  private void watch(Minecraft mc) {
+    Stage current = stage;
+    long limit = limitSeconds(current);
+    if (seconds(stageStart) > limit) {
+      fail(mc, where() + ": the stage ran past its " + limit + " s limit");
+      return;
+    }
+    if (current.inWorld() && mc.currentScreen instanceof GuiDisconnected) {
+      fail(mc, where() + ": the client was disconnected");
+      return;
+    }
+    if (!current.working()) {
+      return;
+    }
+    MinecraftServer server = mc.getIntegratedServer();
+    if (mc.world == null || mc.player == null) {
+      fail(mc, where() + ": the client left the world");
+    } else if (server == null || !server.isServerRunning()) {
+      fail(mc, where() + ": the server stopped");
+    }
+  }
+
+  /**
+   * Halts the game when no row or stage change has come for a stage's limit plus a minute. The
+   * record is closed first, so a hang still ends with a record.
+   */
+  private void startWatchdog() {
+    Thread watchdog =
+        new Thread(
+            () -> {
+              while (stage != Stage.DONE) {
+                if (!sleep(WATCHDOG_EVERY_MS)) {
+                  return;
+                }
+                Stage current = stage;
+                long quiet = seconds(Math.max(stageStart, record.lastActivity()));
+                if (quiet > limitSeconds(current) + WATCHDOG_GRACE_SECONDS) {
+                  String message = "watchdog: " + where() + " made no progress for " + quiet + " s";
+                  LOGGER.error("The pack run stopped: {}", message);
+                  record.add("error\t" + message);
+                  record.close();
+                  Runtime.getRuntime().halt(3);
+                }
+              }
+            },
+            "packrun-watchdog");
+    watchdog.setDaemon(true);
+    watchdog.start();
+  }
+
+  private static boolean sleep(long millis) {
+    try {
+      Thread.sleep(millis);
+      return true;
+    } catch (InterruptedException e) {
+      return false;
+    }
+  }
+
+  private static long limitSeconds(Stage stage) {
+    switch (stage) {
+      case FLAT_MENU:
+      case FLAT_WORLD:
+        return START_SECONDS;
+      case FLAT_WORK:
+        return FLAT_WORK_SECONDS;
+      default:
+        return OtgWorld.CAP_SECONDS + OTG_GRACE_SECONDS;
+    }
+  }
+
+  private String where() {
+    Steps current = steps;
+    return stage + " at step " + (current == null ? "none" : current.lastStep());
+  }
+
+  private void setStage(Stage next) {
+    stage = next;
+    stageStart = System.nanoTime();
+    ticks = 0;
+  }
+
+  private static boolean joined(Minecraft mc) {
+    return mc.player != null && mc.world != null;
+  }
+
+  private static WorldType otgType() {
+    WorldType type = WorldType.byName(OtgWorld.WORLD_TYPE);
+    if (type == null) {
+      throw new IllegalStateException("no world type " + OtgWorld.WORLD_TYPE);
+    }
+    return type;
+  }
+
+  private static long seconds(long startNanos) {
+    return TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startNanos);
+  }
+
+  private void startWork(Minecraft mc, Work work) {
+    Thread worker =
+        new Thread(
+            () -> {
+              try {
+                work.run(mc);
+              } catch (Throwable e) {
+                fail(mc, where() + ": " + e);
+              }
+            },
+            "packrun");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  private void runFlat(Minecraft mc) throws Exception {
+    MinecraftServer server = mc.getIntegratedServer();
+    steps = new Steps(server, record);
+    FlatRolls.run(server, steps);
+    clientWork.add(() -> leaveFlat(mc));
+  }
+
+  /**
+   * Leaves the flat world for the main menu, in the client tick. Not in a scheduled task: the
+   * integrated server's stop adds scheduled tasks, so waiting for it there would deadlock.
+   */
+  private void leaveFlat(Minecraft mc) {
+    mc.world.sendQuittingDisconnectingPacket();
+    mc.loadWorld((WorldClient) null);
+    mc.displayGuiScreen(new GuiMainMenu());
+    setStage(Stage.OTG_MENU);
+  }
+
+  private void runOtg(Minecraft mc) throws Exception {
+    MinecraftServer server = mc.getIntegratedServer();
+    steps = new Steps(server, record);
+    OtgWorld.run(steps, server, otgStart);
+    finish(mc);
+  }
+
+  private void fail(Minecraft mc, String message) {
+    LOGGER.error("The pack run stopped: {}", message);
+    record.add("error\t" + message);
+    finish(mc);
+  }
+
+  /** Closes the record once and quits the game. */
+  private void finish(Minecraft mc) {
+    if (!finished.compareAndSet(false, true)) {
+      return;
+    }
+    stage = Stage.DONE;
+    record.close();
+    clientWork.add(mc::shutdown);
   }
 }

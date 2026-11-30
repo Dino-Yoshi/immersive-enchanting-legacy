@@ -9,7 +9,8 @@
 #   PACKRUN_INSTANCE=<minecraft dir>           use another instance's minecraft folder
 #   PACKRUN_PRISM=<dir>                        Prism's data folder
 #   PACKRUN_JAVA=<java>                        the Java 8 that runs the pack
-#   PACKRUN_TIMEOUT=<seconds>                  the game's limit (default 1800; exit 124 when it is hit)
+#   PACKRUN_TIMEOUT=<seconds>                  the game's limit (default 1200; exit 124 when it is hit)
+#   PACKRUN_OTG_SECONDS=<seconds>              the OTG world's time cap for opening and scanning (default 480)
 #   PACKRUN_STRACE=0                           start sway without strace (default 1, needed on some machines)
 #
 # The first run copies the whole instance (about 3 GB); later runs copy only what changed. Prints the
@@ -21,7 +22,8 @@ repo=$(cd "$here/../.." && pwd)
 prism=${PACKRUN_PRISM:-$HOME/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher}
 instance=${PACKRUN_INSTANCE:-$prism/instances/RLCraft Dregora v1.2.0-beta-3.0/minecraft}
 java=${PACKRUN_JAVA:-$prism/java/jre-legacy/bin/java}
-timeout_seconds=${PACKRUN_TIMEOUT:-1800}
+timeout_seconds=${PACKRUN_TIMEOUT:-1200}
+otg_seconds=${PACKRUN_OTG_SECONDS:-480}
 run=$repo/run/pack
 work=$run/instance
 
@@ -69,7 +71,7 @@ echo "== checking the pack's mods under test"
 
 echo "== preparing the run"
 # Nothing from an earlier run can pass this one: the record, the logs and the crash reports go first.
-rm -rf "$work/saves/packrun" "$work/logs" "$work/crash-reports" "$work/packrun" "$run/record.tsv" \
+rm -rf "$work/saves/packrun" "$work/saves/DregoraRL" "$work/logs" "$work/crash-reports" "$work/packrun" "$run/record.tsv" \
   "$run/latest.log" "$run/game.log"
 rm -f "$work"/mods/immersiveenchanting-*.jar "$work"/mods/packrun-*.jar
 cp "$candidate" "$work/mods/"
@@ -94,7 +96,7 @@ status=0
 IE_HEADLESS_STRACE=${PACKRUN_STRACE:-1} "$repo/scripts/run-headless.sh" -- \
   sh -c 'cd "$1" && shift && exec "$@"' sh "$work" \
   timeout "$timeout_seconds" env -u HYPRLAND_INSTANCE_SIGNATURE -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE \
-  "$java" -Xms6400m -Xmx7168m \
+  "$java" -Xms6400m -Xmx7168m -Dpackrun.otgSeconds="$otg_seconds" \
   -Djava.library.path="$natives" \
   -Dfml.ignoreInvalidMinecraftCertificates=true -Dfml.ignorePatchDiscrepancies=true \
   -cp "$classpath" net.minecraft.launchwrapper.Launch \

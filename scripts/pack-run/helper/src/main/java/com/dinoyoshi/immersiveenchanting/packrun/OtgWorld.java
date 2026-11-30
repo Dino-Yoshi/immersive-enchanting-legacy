@@ -1,0 +1,230 @@
+package com.dinoyoshi.immersiveenchanting.packrun;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.tileentity.TileEntityLockableLoot;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.WorldServer;
+
+/**
+ * Walks the OTG world away from its spawn until it has loaded the generated containers, then opens
+ * each one the way a player does, under every book mode. A chest with a stored book is placed by
+ * the run and must keep it. Stops at a time cap, which the record reports as a timeout.
+ */
+final class OtgWorld {
+
+  static final String NAME = "DregoraRL";
+  static final String WORLD_TYPE = "OTG";
+
+  /** OTG refuses to load a world whose generator options do not hold this mark. */
+  static final String GENERATOR_OPTIONS = "OpenTerrainGenerator";
+
+  static final long CAP_SECONDS = Long.getLong("packrun.otgSeconds", 480L);
+  private static final int CONTAINERS = 3;
+  private static final int SPOTS = 12;
+  private static final int SPOT_SPACING = 64;
+  private static final long SETTLE_MS = 3000L;
+  private static final long SEED_STEP = 0x9E3779B97F4A7C15L;
+
+  private OtgWorld() {}
+
+  /**
+   * Forgets the dimension settings that the flat world left in OTG, as its own screen does. Without
+   * it the new world would reuse them and find no preset. Runs before the world is launched.
+   */
+  static void forgetFlatWorld() {
+    Reflect.call(Reflect.type("com.pg85.otg.OTG"), null, "setDimensionsConfig", (Object) null);
+  }
+
+  /** Runs off the server thread; every call on the server thread is a short step of its own. */
+  static void run(Steps steps, MinecraftServer server, long startNanos) throws Exception {
+    Map<BlockPos, String> found = new LinkedHashMap<>();
+    for (int spot = 0; spot < SPOTS && found.size() < CONTAINERS && !expired(startNanos); spot++) {
+      int at = spot;
+      steps.call(
+          "otg teleport " + spot,
+          () -> {
+            teleport(server, at);
+            return null;
+          });
+      Thread.sleep(SETTLE_MS);
+      found.putAll(steps.call("otg scan " + spot, () -> loots(server)));
+    }
+    List<BlockPos> positions = new ArrayList<>(found.keySet());
+    List<String> tables = new ArrayList<>(found.values());
+    if (expired(startNanos)) {
+      steps.add("otgtimeout\t" + seconds(startNanos) + "\t" + CAP_SECONDS);
+    } else {
+      steps.add("otgsecs\t" + seconds(startNanos));
+    }
+    Object saved = steps.call("otg modes", BookMode::save);
+    try {
+      for (int mode = 0; mode < BookMode.MODES.length; mode++) {
+        List<BlockPos> own = ownShare(positions, mode);
+        String name = BookMode.MODES[mode];
+        steps.step("OTG " + name, () -> openMode(steps, server, name, own, tables));
+      }
+    } finally {
+      steps.call(
+          "otg restore modes",
+          () -> {
+            BookMode.restore(saved);
+            return null;
+          });
+    }
+  }
+
+  /** Each mode opens its own containers: every container goes to one mode, in turn. */
+  private static List<BlockPos> ownShare(List<BlockPos> positions, int mode) {
+    List<BlockPos> own = new ArrayList<>();
+    for (int i = mode; i < positions.size(); i += BookMode.MODES.length) {
+      own.add(positions.get(i));
+    }
+    return own;
+  }
+
+  private static void teleport(MinecraftServer server, int spot) {
+    WorldServer world = server.getWorld(0);
+    EntityPlayerMP player = (EntityPlayerMP) server.getPlayerList().getPlayers().get(0);
+    BlockPos spawn = world.getSpawnPoint();
+    int x = spawn.getX() + spot * SPOT_SPACING;
+    int z = spawn.getZ();
+    BlockPos ground = world.getTopSolidOrLiquidBlock(new BlockPos(x, 0, z));
+    player.setPositionAndUpdate(x + 0.5, ground.getY(), z + 0.5);
+  }
+
+  /** The loot table of each loaded container that still holds one, by position. */
+  private static Map<BlockPos, String> loots(MinecraftServer server) {
+    Map<BlockPos, String> loots = new LinkedHashMap<>();
+    for (TileEntity tile : server.getWorld(0).loadedTileEntityList) {
+      if (tile instanceof TileEntityLockableLoot) {
+        ResourceLocation table = ((TileEntityLockableLoot) tile).getLootTable();
+        if (table != null) {
+          loots.put(tile.getPos(), table.toString());
+        }
+      }
+    }
+    return loots;
+  }
+
+  /**
+   * One mode's containers, each opened in its own call, then its books tables and a stored book.
+   */
+  private static void openMode(
+      Steps steps, MinecraftServer server, String mode, List<BlockPos> own, List<String> tables)
+      throws Exception {
+    steps.call(
+        "otg " + mode + " set",
+        () -> {
+          BookMode.set(mode);
+          return null;
+        });
+    int opened = 0;
+    for (BlockPos pos : own) {
+      Opening opening = steps.call("otg " + mode + " open", () -> open(server, mode, pos));
+      if (opening.opened) {
+        opened++;
+      }
+      steps.addAll(opening.rows);
+    }
+    steps.add("containers\t" + mode + "\t" + opened);
+    steps.rows("otg " + mode + " stored", () -> Collections.singletonList(stored(server, mode)));
+    Set<String> books = new LinkedHashSet<>();
+    books.add(TableBooks.STRONGHOLD);
+    books.addAll(tables);
+    for (String table : books) {
+      steps.rows(
+          "otg " + mode + " books",
+          () ->
+              TableBooks.roll(
+                  FlatRolls.world(server),
+                  FlatRolls.player(server),
+                  mode,
+                  Collections.singletonList(table)));
+    }
+  }
+
+  /** Opens the container at the position as a player does, if it still holds a loot table. */
+  private static Opening open(MinecraftServer server, String mode, BlockPos pos) {
+    TileEntity tile = FlatRolls.world(server).getTileEntity(pos);
+    if (!(tile instanceof TileEntityLockableLoot)) {
+      return new Opening(false, Collections.emptyList());
+    }
+    TileEntityLockableLoot container = (TileEntityLockableLoot) tile;
+    ResourceLocation table = container.getLootTable();
+    if (table == null) {
+      return new Opening(false, Collections.emptyList());
+    }
+    container.fillWithLoot(FlatRolls.player(server));
+    return new Opening(true, contents(container, mode, table.toString()));
+  }
+
+  /** What one container gave: whether it was opened, and its record rows. */
+  private static final class Opening {
+    private final boolean opened;
+    private final List<String> rows;
+
+    Opening(boolean opened, List<String> rows) {
+      this.opened = opened;
+      this.rows = rows;
+    }
+  }
+
+  private static List<String> contents(IInventory inventory, String mode, String table) {
+    Map<String, Integer> counts = new TreeMap<>();
+    for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+      ItemStack stack = inventory.getStackInSlot(slot);
+      if (!stack.isEmpty()) {
+        counts.merge(LootRolls.key(stack), stack.getCount(), Integer::sum);
+      }
+    }
+    List<String> rows = new ArrayList<>();
+    for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+      rows.add(
+          "container\t" + mode + "\t" + table + "\t" + entry.getKey() + "\t" + entry.getValue());
+    }
+    return rows;
+  }
+
+  /** Puts a book in a chest with no loot table, opens it, and returns the book before and after. */
+  private static String stored(MinecraftServer server, String mode) {
+    WorldServer world = FlatRolls.world(server);
+    EntityPlayerMP player = FlatRolls.player(server);
+    BlockPos pos = world.getTopSolidOrLiquidBlock(player.getPosition().add(4, 0, 4));
+    world.setBlockState(pos, Blocks.CHEST.getDefaultState());
+    TileEntity tile = world.getTileEntity(pos);
+    if (!(tile instanceof TileEntityChest)) {
+      throw new IllegalStateException("no chest at " + pos);
+    }
+    TileEntityChest chest = (TileEntityChest) tile;
+    ItemStack book = BookDeaths.enchantedBook();
+    String before = BookDeaths.nbt(book);
+    chest.setInventorySlotContents(0, book);
+    chest.fillWithLoot(player);
+    String after = BookDeaths.nbt(chest.getStackInSlot(0));
+    world.setBlockToAir(pos);
+    return "stored\t" + mode + "\t" + before + "\t" + after;
+  }
+
+  private static boolean expired(long startNanos) {
+    return seconds(startNanos) > CAP_SECONDS;
+  }
+
+  private static long seconds(long startNanos) {
+    return (System.nanoTime() - startNanos) / 1_000_000_000L;
+  }
+}
