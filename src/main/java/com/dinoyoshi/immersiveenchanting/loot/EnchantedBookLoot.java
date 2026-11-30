@@ -18,13 +18,13 @@ final class EnchantedBookLoot {
   private EnchantedBookLoot() {}
 
   /**
-   * Replaces each vanilla enchanted book with one Ancient Book per stored enchantment, or removes
-   * it, in the given mode. Every other stack is kept as it is.
+   * Replaces each vanilla enchanted book with one Ancient Book per stored enchantment, removes it,
+   * or keeps it as it is, in the given mode. Every other stack is kept as it is.
    */
   static List<ItemStack> apply(List<ItemStack> generated, EnchantedBookLootMode mode) {
     List<ItemStack> result = new ArrayList<>(generated.size());
     for (ItemStack stack : generated) {
-      if (stack.getItem() != Items.ENCHANTED_BOOK) {
+      if (stack.getItem() != Items.ENCHANTED_BOOK || BookRules.keepsBookAsIs(mode)) {
         result.add(stack);
       } else {
         for (Enchantment enchantment :

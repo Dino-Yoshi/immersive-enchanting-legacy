@@ -138,6 +138,7 @@ final class EnchantingScenarios {
     h.onServer(
         () -> {
           ServerConfig.enchantingtable.disableAncientBookRequirement = true;
+          ServerConfig.loot.enchantedBookLootMode = ServerConfig.EnchantedBookLootMode.KEEP;
           return null;
         });
     try {
@@ -152,6 +153,7 @@ final class EnchantingScenarios {
       h.onServer(
           () -> {
             ServerConfig.enchantingtable.disableAncientBookRequirement = false;
+            ServerConfig.loot.enchantedBookLootMode = ServerConfig.EnchantedBookLootMode.REPLACE;
             return null;
           });
     }

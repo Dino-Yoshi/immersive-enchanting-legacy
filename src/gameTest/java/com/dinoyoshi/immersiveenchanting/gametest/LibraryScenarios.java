@@ -65,7 +65,30 @@ final class LibraryScenarios {
   /** The scenarios that run after the server restarts, in the second phase only. */
   static List<Scenario> afterRestart() {
     return Arrays.asList(
-        new Scenario("dedicated-library-after-restart", LibraryScenarios::afterRestart));
+        new Scenario("dedicated-library-after-restart", LibraryScenarios::afterRestart),
+        new Scenario(
+            "dedicated-config-loot-mode-after-restart",
+            LibraryScenarios::configLootModeAfterRestart));
+  }
+
+  /**
+   * The restarted server loads its config from before KEEP existed, which holds the loot mode
+   * REMOVE. The server runs in REMOVE, so the rigged vanilla book of the Simple Dungeon table is
+   * removed. The build checks the config file after the server stops.
+   */
+  private static String configLootModeAfterRestart(Harness h) throws Exception {
+    List<String> mode = DedicatedScenarios.reply(h, "ietestloot mode", LootCommand.MODE_REPLY);
+    h.check(
+        mode.equals(Arrays.asList("REMOVE")),
+        "the restarted server runs in " + mode + ", not REMOVE");
+    DedicatedScenarios.expectBooks(
+        h,
+        "the Simple Dungeon table after the restart",
+        DedicatedScenarios.roll(h, LootRig.DUNGEON),
+        1,
+        0,
+        0);
+    return "the restarted server loads loot mode REMOVE from its config and removes the rigged book";
   }
 
   /**

@@ -558,7 +558,17 @@ tasks.register('runServerTests', JavaExec) {
         checkCrash('')
         checkReport(outputDir.get().file('report.txt').asFile, '')
 
-        // Phase two: the same world on a new server process, joined by a second client.
+        // Phase two: the same world on a new server process, joined by a second client. Its config
+        // is one a 1.0.1 server would have written, with the loot mode at REMOVE.
+        def serverConfig = new File(serverDir, 'config/immersiveenchanting/server.cfg')
+        serverConfig.text = """enchantingtable {
+    B:obfuscateLockedEnchantments=false
+}
+loot {
+    # Valid values: REPLACE, REMOVE
+    S:enchantedBookLootMode=REMOVE
+}
+"""
         def startServer = ext.startServer
         def runPhase = ext.runPhase
         def restarted = startServer('server-console-after-restart.txt')
@@ -578,6 +588,11 @@ tasks.register('runServerTests', JavaExec) {
         checkLog(new File(logs, 'latest.log'), 'after restart: ')
         checkCrash('after restart: ')
         checkReport(outputDir.get().file('report-after-restart.txt').asFile, 'after restart: ')
+        if (!serverConfig.text.contains('S:enchantedBookLootMode=REMOVE')) {
+            problems << 'after restart: the server config no longer holds the loot mode REMOVE'
+        }
+        // The later phases start from the shipped config again.
+        serverConfig.text = layout.projectDirectory.file('src/gameTest/resources/dedicated/config/immersiveenchanting/server.cfg').asFile.text
 
         // Phase three: a default world with a fixed seed, so natural libraries can generate. The
         // log of the phase two server is kept under its own name, so the next boot waits for its own.

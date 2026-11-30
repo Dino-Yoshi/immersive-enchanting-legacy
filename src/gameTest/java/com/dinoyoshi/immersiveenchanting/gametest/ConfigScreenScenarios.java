@@ -33,7 +33,7 @@ final class ConfigScreenScenarios {
       Arrays.asList(
           "How far the enchanting table looks for chiseled bookshelves.",
           "What players can do at the enchanting table.",
-          "What happens to vanilla enchanted books found in chests.",
+          "What happens to vanilla enchanted books from loot and mob drops.",
           "Whether librarians sell vanilla enchanted books.");
 
   private ConfigScreenScenarios() {}
