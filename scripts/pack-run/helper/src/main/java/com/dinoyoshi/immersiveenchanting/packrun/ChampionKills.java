@@ -36,33 +36,39 @@ final class ChampionKills {
 
   private ChampionKills() {}
 
-  /** Must run on the server thread. */
-  static List<String> run(MinecraftServer server, WorldServer world, EntityPlayer player) {
-    server.setDifficultyForAllWorlds(EnumDifficulty.HARD);
-    Field lootSource = Reflect.field(Reflect.type(CHAMPIONS_CONFIG), "lootSource");
-    Field lootDrops = Reflect.field(Reflect.type(CHAMPIONS_CONFIG), "lootDrops");
-    Field parsedDrops = Reflect.field(Reflect.type(CHAMPIONS_HELPER), "drops");
-    Object savedMode = BookMode.save();
-    Object savedSource = Reflect.get(lootSource, null);
-    Object savedDrops = Reflect.get(lootDrops, null);
-    List<String> rows = new ArrayList<>();
+  /** Runs each mode and setup as its own step, with the settings put back at the end. */
+  static void run(Steps steps, MinecraftServer server) throws Exception {
+    Saved saved =
+        steps.call(
+            "champions save",
+            () -> {
+              server.setDifficultyForAllWorlds(EnumDifficulty.HARD);
+              return new Saved();
+            });
     try {
       for (String mode : BookMode.MODES) {
-        BookMode.set(mode);
         for (Setup setup : setups()) {
-          Reflect.set(lootSource, null, Reflect.constant(lootSource.getType(), setup.source));
-          Reflect.set(lootDrops, null, setup.lootDrops);
-          parseDrops(parsedDrops);
-          rows.addAll(killTiers(world, player, mode, setup));
+          steps.step(
+              "champions " + mode + " " + setup.source + " " + setup.name,
+              () ->
+                  steps.rows(
+                      "champions " + mode + " " + setup.source + " " + setup.name,
+                      () -> {
+                        BookMode.set(mode);
+                        saved.apply(setup);
+                        return killTiers(
+                            FlatRolls.world(server), FlatRolls.player(server), mode, setup);
+                      }));
         }
       }
     } finally {
-      Reflect.set(lootSource, null, savedSource);
-      Reflect.set(lootDrops, null, savedDrops);
-      parseDrops(parsedDrops);
-      BookMode.restore(savedMode);
+      steps.call(
+          "champions restore",
+          () -> {
+            saved.restore();
+            return null;
+          });
     }
-    return rows;
   }
 
   private static List<Setup> setups() {
@@ -142,6 +148,29 @@ final class ChampionKills {
       Class.forName(CHAMPIONS_HELPER).getMethod("parseConfigs").invoke(null);
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
+    }
+  }
+
+  /** The settings Champions and Immersive Enchanting have before the run changes them. */
+  private static final class Saved {
+    private final Field lootSource = Reflect.field(Reflect.type(CHAMPIONS_CONFIG), "lootSource");
+    private final Field lootDrops = Reflect.field(Reflect.type(CHAMPIONS_CONFIG), "lootDrops");
+    private final Field parsedDrops = Reflect.field(Reflect.type(CHAMPIONS_HELPER), "drops");
+    private final Object mode = BookMode.save();
+    private final Object source = Reflect.get(lootSource, null);
+    private final Object drops = Reflect.get(lootDrops, null);
+
+    void apply(Setup setup) {
+      Reflect.set(lootSource, null, Reflect.constant(lootSource.getType(), setup.source));
+      Reflect.set(lootDrops, null, setup.lootDrops);
+      parseDrops(parsedDrops);
+    }
+
+    void restore() {
+      Reflect.set(lootSource, null, source);
+      Reflect.set(lootDrops, null, drops);
+      parseDrops(parsedDrops);
+      BookMode.restore(mode);
     }
   }
 
