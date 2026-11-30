@@ -33,5 +33,6 @@ src/gameTest/java/*/gametest/Report.java	runGameTestLaunches runServerTests runL
 src/gameTest/java/*	runGameTestLaunches	-
 src/main/java/*/gui/*	test runGameTestLaunches	-
 src/main/java/*/loot/*	test runGameTestLaunches runServerTests runLootTweakerServerTests	-
+src/main/java/*/ImmersiveEnchanting.java	test runGameTestLaunches runServerTests runLootTweakerServerTests	-
 src/main/java/*/event/LootTableWrapHandler.java	test runGameTestLaunches runServerTests runLootTweakerServerTests	-
 src/main/java/*	test runGameTestLaunches runServerTests	-

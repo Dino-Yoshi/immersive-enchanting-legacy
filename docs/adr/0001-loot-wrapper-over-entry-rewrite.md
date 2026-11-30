@@ -10,3 +10,4 @@ Consequences:
 - Books stored directly in a container's items, item frames or mob gear are untouched, the same as upstream.
 - Injection tables are hardcoded upstream defaults for now. Upstream targets the same two layers; targets and enchantments that 1.12.2 lacks are dropped, not remapped.
 - Villager offers are handled separately: enchanted-book offers are removed only when generated, as upstream does.
+- The mod declares an optional load-after on LootTweaker, so its wrapper goes on last. The wrapper shares the wrapped table's pool list, so a table that LootTweaker edits keeps its original pools, and its loot, conversion and injection still apply.
