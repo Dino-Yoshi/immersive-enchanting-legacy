@@ -10,9 +10,12 @@ book dropped by any table fails the run too.
 Each table has its own checks. Added loot is read from the pack's script that edits that table, so
 the run proves the pack's own edit reached the table. The dungeon also needs injected Ancient Books.
 The fishing and zombie tables need the script's items and their original loot. Each champion tier
-needs its kills to apply the requested tier and drop an Ancient Book. Tier 1 may drop at most two
-Ancient Books per kill, which catches drops counted again from earlier kills; tier 5 also drops the
-script's extra book on every kill.
+needs its kills to apply the requested tier and drop the books its loot source and mode give. A kill
+gives the tier's enchanted books from the pack's champion table (one per tier, the script's tier 5
+pool included). A config entry gives an empty enchanted book, or a plain book, which Champions
+drops unchanged in every mode. REPLACE turns each enchanted book into Ancient Books, at most two per
+book, which catches drops counted again from earlier kills. KEEP leaves them vanilla, and REMOVE
+drops none.
 """
 
 import os
@@ -35,6 +38,15 @@ VANILLA_BOOK = "minecraft:enchanted_book"
 ORIGINAL_DUNGEON_MAIN = {"minecraft:bone", "minecraft:gunpowder", "minecraft:rotten_flesh", "minecraft:string"}
 ORIGINAL_DUNGEON_EXTRA = {"minecraft:saddle", "minecraft:name_tag"}
 ORIGINAL_ZOMBIE = {"minecraft:iron_ingot", "minecraft:carrot", "minecraft:potato"}
+CHAMPION_MODES = ("REPLACE", "REMOVE", "KEEP")
+CHAMPION_SOURCES = ("LOOT_TABLE", "CONFIG", "BOTH")
+CHAMPION_CASES = (
+    ("LOOT_TABLE", "table"),
+    ("CONFIG", "plain"), ("CONFIG", "stored"), ("CONFIG", "empty"), ("CONFIG", "unknown"),
+    ("BOTH", "plain"), ("BOTH", "stored"), ("BOTH", "empty"), ("BOTH", "unknown"),
+)
+ROTTEN_FLESH = "minecraft:rotten_flesh"
+PLAIN_BOOK = "minecraft:book"
 
 LOG_LINE = re.compile(r"^\[[^\]]*\] \[[^\]]*/(WARN|ERROR|FATAL)\] \[immersiveenchanting\]: (.*)")
 # The pack ships no cost file for these enchantments, so the mod logs each one at join. Anything
@@ -112,16 +124,6 @@ def table_counts(rows, table):
     return counts
 
 
-def drop_counts(rows, tier):
-    """Counts of each item id that the champion kills of one tier dropped."""
-    counts = {}
-    for row in rows:
-        if row[0] == "drop" and row[1] == str(tier):
-            item = item_of(row[2])
-            counts[item] = counts.get(item, 0) + int(row[3])
-    return counts
-
-
 def rolled(rows, table):
     return any(row[0] == "rolls" and row[1] == table for row in rows)
 
@@ -148,8 +150,8 @@ def record_problems(rows):
 
 
 def vanilla_book_problems(rows):
-    """A vanilla enchanted book that any table or kill dropped is a conversion that did not happen."""
-    keys = [row[2] for row in rows if row[0] in ("loot", "drop")]
+    """A vanilla enchanted book that a table dropped is a conversion that did not happen."""
+    keys = [row[2] for row in rows if row[0] == "loot"]
     books = [key for key in keys if item_of(key) == VANILLA_BOOK]
     return ["vanilla enchanted book dropped: " + key for key in books[:1]]
 
@@ -194,31 +196,120 @@ def zombie_problems(rows, added):
     return problems
 
 
-def champion_problems(rows):
+def champion_books(source, case, tier):
+    """The (enchanted, empty) books one kill gives. The table gives the tier's enchanted books;
+    a stored config entry gives an empty enchanted book. A plain config book is not enchanted."""
+    table = 0 if source == "CONFIG" else tier
+    return table, 1 if case == "stored" else 0
+
+
+def plain_books(case):
+    """Plain books one kill gives: the config's plain entry, which Champions drops unchanged."""
+    return 1 if case == "plain" else 0
+
+
+def counted(drops, keep):
+    return sum(int(row[6]) for row in drops if keep(row[5]))
+
+
+def is_ancient(key):
+    return item_of(key) == ANCIENT
+
+
+def is_vanilla_enchanted(key):
+    return item_of(key) == VANILLA_BOOK and "=" in key
+
+
+def is_vanilla_empty(key):
+    return item_of(key) == VANILLA_BOOK and "=" not in key
+
+
+def is_plain(key):
+    return item_of(key) == PLAIN_BOOK
+
+
+def champion_problems(rows, tiers=TIERS):
     problems = []
-    for tier in TIERS:
-        kills = [row for row in rows if row[0] == "champion" and row[1] == str(tier)]
-        if not kills:
-            problems.append("champion tier %d was not killed" % tier)
-            continue
-        for row in kills:
-            if row[2] != str(tier):
-                problems.append("champion tier %d spawned as tier %s" % (tier, row[2]))
-                break
-        drops = drop_counts(rows, tier)
-        if ANCIENT not in drops:
-            problems.append("champion tier %d dropped no Ancient Book" % tier)
-        if tier == 1 and drops.get(ANCIENT, 0) > 2 * len(kills):
-            problems.append(
-                "champion tier 1 dropped %d Ancient Books over %d kills, more than 2 per kill"
-                % (drops.get(ANCIENT, 0), len(kills))
-            )
-        if tier == 5 and drops.get(ANCIENT, 0) < len(kills):
-            problems.append(
-                "champion tier 5 dropped %d Ancient Books over %d kills, not one per kill"
-                % (drops.get(ANCIENT, 0), len(kills))
-            )
+    for mode in CHAMPION_MODES:
+        for source, case in CHAMPION_CASES:
+            problems += case_problems(rows, mode, source, case, tiers)
     return problems
+
+
+def case_problems(rows, mode, source, case, tiers):
+    label = " ".join((mode, source, case))
+    case_rows = [row for row in rows
+                 if row[0] in ("champion", "drop") and row[1:4] == [mode, source, case]]
+    problems = []
+    for tier in tiers:
+        kills = [row for row in case_rows if row[0] == "champion" and row[4] == str(tier)]
+        if not kills:
+            problems.append("champion tier %d was not killed in %s" % (tier, label))
+            continue
+        spawned = [row[5] for row in kills if row[5] != str(tier)]
+        if spawned:
+            problems.append("champion tier %d in %s spawned as tier %s"
+                            % (tier, label, spawned[0]))
+        problems += tier_problems(case_rows, mode, source, case, tier, len(kills), label)
+    rotten = counted(
+        [row for row in case_rows if row[0] == "drop"], lambda key: item_of(key) == ROTTEN_FLESH)
+    if not rotten:
+        problems.append("champion kills in %s dropped no rotten flesh" % label)
+    return problems
+
+
+def tier_problems(case_rows, mode, source, case, tier, kills, label):
+    enchanted, empty = champion_books(source, case, tier)
+    drops = [row for row in case_rows if row[0] == "drop" and row[4] == str(tier)]
+    ancient = counted(drops, is_ancient)
+    expected_ancient = enchanted * kills if mode == "REPLACE" else 0
+    problems = []
+    if ancient < expected_ancient:
+        problems.append(
+            "champion tier %d in %s dropped %d Ancient Books over %d kills, expected %d"
+            % (tier, label, ancient, kills, expected_ancient)
+        )
+    elif ancient > 2 * expected_ancient:
+        problems.append(
+            "champion tier %d in %s dropped %d Ancient Books over %d kills, expected at most %d"
+            % (tier, label, ancient, kills, 2 * expected_ancient)
+        )
+    kept = mode == "KEEP"
+    expected_enchanted = enchanted * kills if kept else 0
+    if counted(drops, is_vanilla_enchanted) != expected_enchanted:
+        problems.append(
+            "champion tier %d in %s dropped %d vanilla enchanted books, expected %d"
+            % (tier, label, counted(drops, is_vanilla_enchanted), expected_enchanted)
+        )
+    expected_empty = empty * kills if kept else 0
+    if counted(drops, is_vanilla_empty) != expected_empty:
+        problems.append(
+            "champion tier %d in %s dropped %d empty vanilla books, expected %d"
+            % (tier, label, counted(drops, is_vanilla_empty), expected_empty)
+        )
+    expected_plain = plain_books(case) * kills
+    if counted(drops, is_plain) != expected_plain:
+        problems.append(
+            "champion tier %d in %s dropped %d plain books, expected %d"
+            % (tier, label, counted(drops, is_plain), expected_plain)
+        )
+    return problems
+
+
+def champion_summary(rows):
+    lines = []
+    for source in CHAMPION_SOURCES:
+        for mode in CHAMPION_MODES:
+            kills = sum(1 for row in rows
+                        if row[0] == "champion" and row[1:3] == [mode, source])
+            drops = [row for row in rows
+                     if row[0] == "drop" and row[1:3] == [mode, source]]
+            lines.append(
+                "champions %s %s: %d kills, %d Ancient Books, %d vanilla books"
+                % (source, mode, kills, counted(drops, is_ancient),
+                   counted(drops, is_vanilla_enchanted) + counted(drops, is_vanilla_empty))
+            )
+    return lines
 
 
 def record_checks(rows, scripts):
@@ -274,9 +365,7 @@ def summary(record_text, scripts):
         added = added_items_for(scripts[table], table) if scripts.get(table) else set()
         found = sorted(added & set(counts))
         lines.append("%s added loot: %s" % (label, ", ".join(found) if found else "MISSING"))
-    kills = {tier: sum(1 for row in rows if row[0] == "champion" and row[1] == str(tier))
-             for tier in TIERS}
-    lines.append("champion kills by tier: " + ", ".join("%d=%d" % (t, kills[t]) for t in TIERS))
+    lines += champion_summary(rows)
     lines.append(
         "mods: " + ", ".join("%s %s" % (mod, versions.get(mod, "missing")) for mod in MODS)
     )
