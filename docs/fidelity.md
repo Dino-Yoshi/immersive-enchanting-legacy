@@ -74,6 +74,26 @@ These differences are checked by the server scenarios, not the screenshots. The 
 - **Replace and inject order.** Upstream does not fix the order between injection and replace, since both global loot modifiers have priority 0. The port injects first and then replaces. The result is the same, because injected books are already Ancient Books and replace only converts vanilla enchanted books.
 - **Librarian rule.** With `disableEnchantedBookTrades` on, a librarian whose roll is the enchanted book trade ends with one fewer offer. Upstream's mixin fills that slot with another trade, so each upstream librarian keeps two offers (observed on 6.0.1). Villagers who already hold an enchanted book offer keep it when the option is turned on. Level-up offers follow the option.
 
+## Generated books (port only)
+
+Upstream has no KEEP mode, and its modifiers act on loot-table output, so a book a mod adds to a drop list is not converted there. KEEP and the mob-drop rule are port additions. `docs/adr/0005-generated-books-follow-the-mode.md` gives the rule.
+
+- **KEEP mode.** `enchantedBookLootMode` set to `KEEP` leaves generated vanilla enchanted books as they are, with their levels. An anvil can then apply them, which skips the table's costs.
+- **Mob drops.** A book another mod adds to a mob's drops, or spawns where the mob died during its drop event, follows the mode. Player deaths are never converted.
+- **Existing books.** A book that already exists is never changed: one in an inventory, a container, an item frame or a mob's gear, a book a player throws or a broken container spills, a dead player's books, a book a mob picked up, and a chested horse's or llama's contents.
+- **Structure chests.** Books placed straight into a structure's chest at generation stay vanilla.
+- **Accepted limits of the mob-drop rule.**
+  - A book spawned away from the mob's exact spot is left.
+  - A book whose content equals one the mob carried is left.
+  - After another death during the event, spawned books are left. Added drops still follow the mode.
+  - A mod that posts `LivingDropsEvent` itself, without `ForgeHooks`, gets its spawned books left.
+  - A mod that adds drops at the first or last event priority, outside the snapshot, is not covered: its drops are either already in the snapshot and left, or added after the conversion and not converted.
+  - A mod that adds a carried inventory to the drops during the event has its books converted.
+  - Mobs that hardcode books outside their loot table are not converted.
+  - Other mods' own book items are never converted.
+  - Tables read from a world folder, or loaded from files by the Server Resource Loader mod, are not wrapped, because Forge fires no event for them.
+  - Champions' CONFIG loot: an entry for a plain book with enchanting turned on drops a plain book, because Champions ignores the enchantment it applies. The plain book is left alone.
+
 ## Ancient Libraries
 
 The three libraries come from upstream's 1.21 templates. `scripts/convert-library-templates.py` converts them to 1.12.2 templates, committed under `src/main/resources/assets/immersiveenchanting/structures/`. Each biome has its own palette. A block 1.12.2 lacks gets a swap from the table below, and the script stops on any block it has no swap for. The shipped templates hold no signs.

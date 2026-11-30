@@ -18,11 +18,17 @@ desert pyramid, the simple dungeon and the woodland mansion. The flat
 layer can add any enabled enchantment, and the themed layer draws from a
 list that suits each structure.
 
-Enchanted books that vanilla loot would give are changed by the server
-option `enchantedBookLootMode`. It defaults to `REPLACE`, which gives
-one Ancient Book per enchantment, and `REMOVE` deletes the book instead.
-Librarians stop selling enchanted books while
-`disableEnchantedBookTrades` is on, and it is on by default.
+The server option `enchantedBookLootMode` decides what happens to
+enchanted books that a loot table or a mob's death generates. It defaults
+to `REPLACE`, which gives one Ancient Book per enchantment with the level
+dropped. `REMOVE` deletes the book. `KEEP` leaves it as a vanilla book
+with its level. A kept book can be applied at an anvil, which skips the
+table's costs, so `KEEP` may suit a pack that turns off the Ancient Book
+requirement. The mode covers books that other mods add to a mob's drops,
+and books a mod spawns where the mob died. A book that already exists,
+such as one in a chest or an inventory, is never changed. Librarians stop
+selling enchanted books while `disableEnchantedBookTrades` is on, and it
+is on by default.
 
 Ancient Libraries are generated buildings full of chiseled bookshelves,
 holding books and some Ancient Books. Each of the three kinds has its own
