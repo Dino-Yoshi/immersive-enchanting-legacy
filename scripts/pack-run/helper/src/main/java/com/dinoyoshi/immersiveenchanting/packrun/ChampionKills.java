@@ -11,8 +11,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.DamageSource;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.WorldServer;
 
@@ -101,7 +99,7 @@ final class ChampionKills {
       for (int kill = 0; kill < setup.kills; kill++) {
         EntityZombie zombie = spawn(world, player, tier, kill);
         Set<Integer> itemsBefore = Drops.itemIds(world);
-        zombie.attackEntityFrom(DamageSource.causePlayerDamage(player), Float.MAX_VALUE);
+        Zombies.kill(zombie, player);
         rows.add("champion\t" + label + "\t" + tier + "\t" + actualTier(zombie));
         for (ItemStack stack : Drops.since(world, itemsBefore)) {
           drops.merge(LootRolls.key(stack), stack.getCount(), Integer::sum);
@@ -115,27 +113,24 @@ final class ChampionKills {
   }
 
   private static EntityZombie spawn(WorldServer world, EntityPlayer player, int tier, int kill) {
-    BlockPos ground =
-        world.getTopSolidOrLiquidBlock(
-            new BlockPos(player.posX + kill * 2 - 9, 0, player.posZ + 8));
-    EntityZombie zombie = new EntityZombie(world);
-    zombie.readFromNBT(championNbt(tier));
-    zombie.setLocationAndAngles(ground.getX() + 0.5, ground.getY(), ground.getZ() + 0.5, 0F, 0F);
+    EntityZombie zombie = Zombies.at(world, player, kill);
+    setTier(zombie, tier);
     world.spawnEntity(zombie);
     return zombie;
   }
 
-  private static NBTTagCompound championNbt(int tier) {
+  /** Sets the champion tier before the zombie joins a world. Tier 0 keeps it from becoming one. */
+  static void setTier(EntityZombie zombie, int tier) {
     NBTTagCompound championship = new NBTTagCompound();
     championship.setInteger("tier", tier);
     NBTTagCompound caps = new NBTTagCompound();
     caps.setTag(CAPABILITY, championship);
     NBTTagCompound nbt = new NBTTagCompound();
     nbt.setTag("ForgeCaps", caps);
-    return nbt;
+    zombie.readFromNBT(nbt);
   }
 
-  private static int actualTier(EntityZombie zombie) {
+  static int actualTier(EntityZombie zombie) {
     NBTTagCompound nbt = new NBTTagCompound();
     zombie.writeToNBT(nbt);
     return nbt.getCompoundTag("ForgeCaps").getCompoundTag(CAPABILITY).getInteger("tier");

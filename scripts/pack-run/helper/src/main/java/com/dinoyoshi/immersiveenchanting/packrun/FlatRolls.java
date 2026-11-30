@@ -48,6 +48,12 @@ final class FlatRolls {
                         TABLE_ROLLS,
                         new EntityZombie(world(server)))));
     steps.step("champions", () -> ChampionKills.run(steps, server));
+    for (InfernalKills.Unit unit : InfernalKills.units()) {
+      String name = "infernal " + unit;
+      steps.step(
+          name,
+          () -> steps.rows(name, () -> InfernalKills.run(unit, world(server), player(server))));
+    }
     steps.step("fishing catches", () -> Catches.run(steps, server));
     steps.step("book pickups", () -> BookDeaths.pickups(steps, server));
     steps.step("book deaths", () -> BookDeaths.deaths(steps, server));

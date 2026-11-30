@@ -18,7 +18,7 @@ import org.apache.logging.log4j.Logger;
  */
 final class Record {
 
-  static final String[] MODS = {"immersiveenchanting", "loottweaker", "champions"};
+  static final String[] MODS = {"immersiveenchanting", "loottweaker", "champions", "infernalmobs"};
   private static final Logger LOGGER = LogManager.getLogger("packrun");
 
   private final File file;
