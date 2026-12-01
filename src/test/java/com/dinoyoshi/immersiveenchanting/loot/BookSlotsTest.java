@@ -49,6 +49,42 @@ class BookSlotsTest {
   }
 
   @Test
+  void severalEnchantmentsTakeTheBookSlotAndEmptySlotsInOrder() {
+    assertEquals(
+        map(0, "ancient:sharpness", 1, "ancient:protection", 2, "ancient:unbreaking"),
+        place(Arrays.asList("book:sharpness,protection,unbreaking", EMPTY, EMPTY), accepting()));
+  }
+
+  @Test
+  void aBookWithTooFewEmptySlotsStaysWhileLaterBooksAreStillHandled() {
+    assertEquals(
+        Collections.singletonMap(3, "ancient:x"),
+        place(
+            Arrays.asList("book:sharpness,protection,unbreaking", "gem", EMPTY, "book:x"),
+            accepting()));
+  }
+
+  @Test
+  void removeModeEmptiesEveryBookEvenWithoutRoom() {
+    assertEquals(
+        map(0, EMPTY, 2, EMPTY),
+        place(
+            Arrays.asList("book:sharpness,protection", "gem", "book:mending"), accepting(), true));
+  }
+
+  @Test
+  void placingTheBooksAgainChangesNothing() {
+    List<String> once =
+        apply(
+            Arrays.asList("book:sharpness,protection", EMPTY, "book:mending", "gem"),
+            place(
+                Arrays.asList("book:sharpness,protection", EMPTY, "book:mending", "gem"),
+                accepting()));
+
+    assertEquals(Collections.emptyMap(), place(once, accepting()));
+  }
+
+  @Test
   void aSlotThatRejectsTheBookIsSkipped() {
     BiPredicate<Integer, String> rejectsSlotOne = (slot, stack) -> slot != 1;
 
@@ -82,6 +118,11 @@ class BookSlotsTest {
 
   private static Map<Integer, String> place(
       List<String> contents, BiPredicate<Integer, String> accepts) {
+    return place(contents, accepts, false);
+  }
+
+  private static Map<Integer, String> place(
+      List<String> contents, BiPredicate<Integer, String> accepts, boolean removes) {
     return BookSlots.place(
         contents,
         new BookSlots.Rules<String>() {
@@ -93,7 +134,7 @@ class BookSlotsTest {
           @Override
           public List<String> becomes(String book) {
             String enchantments = book.substring("book:".length());
-            if (enchantments.isEmpty()) {
+            if (removes || enchantments.isEmpty()) {
               return Collections.emptyList();
             }
             List<String> books = new java.util.ArrayList<>();
@@ -118,6 +159,12 @@ class BookSlotsTest {
             return accepts.test(slot, stack);
           }
         });
+  }
+
+  private static List<String> apply(List<String> contents, Map<Integer, String> changes) {
+    List<String> result = new java.util.ArrayList<>(contents);
+    changes.forEach(result::set);
+    return result;
   }
 
   private static Map<Integer, String> map(Object... keysAndValues) {
