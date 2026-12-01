@@ -208,6 +208,7 @@ def smeConfigDir = 'src/gameTest/resources/sme-configs'
 //   launch       the Scenario.Launch name whose scenarios run, or none for every scenario;
 //   shard        '1/2' or '2/2' runs the scenarios before or from shardStart, a scenario name, so the
 //                two shards split the list in order and scenarios that share state stay together.
+//   generatedChestStandIns  'true' registers the generated-chest stand-ins in this launch only.
 def gameTestLaunch = { String taskName, String text, String gameFolder, String reportFolder, Map options ->
   tasks.register(taskName, JavaExec) {
     group = 'verification'
@@ -277,6 +278,9 @@ def gameTestLaunch = { String taskName, String text, String gameFolder, String r
       if (options.sme) {
         jvmArgs "-Dimmersiveenchanting.smeFixtureDir=${layout.projectDirectory.dir('src/test/resources/sme-fixtures').asFile.absolutePath}"
       }
+      if (options.generatedChestStandIns) {
+        jvmArgs "-Dimmersiveenchanting.generatedChestStandIns=true"
+      }
       if (options.launch != null) {
         jvmArgs "-Dimmersiveenchanting.gameTestLaunch=${options.launch}"
       }
@@ -305,10 +309,12 @@ gameTestLaunch('runGameTests', 'Runs the in-game scenarios in one dev client wit
 
 def noSmeShard1 = gameTestLaunch('runGameTestsNoSmeShard1',
         'Launch A, shard 1 of 2: the scenarios that need no So Many Enchantments, without its jars.',
-        'run/game-tests-a1', 'game-tests-a1', [sme: false, launch: 'NO_SME', shard: '1/2', shardStart: 'enchant-all-bow'])
+        'run/game-tests-a1', 'game-tests-a1', [sme: false, launch: 'NO_SME', shard: '1/2', shardStart: 'enchant-all-bow',
+                                               generatedChestStandIns: true])
 def noSmeShard2 = gameTestLaunch('runGameTestsNoSmeShard2',
         'Launch A, shard 2 of 2: the scenarios that need no So Many Enchantments, without its jars.',
-        'run/game-tests-a2', 'game-tests-a2', [sme: false, launch: 'NO_SME', shard: '2/2', shardStart: 'enchant-all-bow'])
+        'run/game-tests-a2', 'game-tests-a2', [sme: false, launch: 'NO_SME', shard: '2/2', shardStart: 'enchant-all-bow',
+                                               generatedChestStandIns: true])
 gameTestLaunch('runGameTestsSmeStable',
         'Launch B: the So Many Enchantments scenarios on a copy of one player\'s stable config.',
         'run/game-tests-b', 'game-tests-b',

@@ -116,11 +116,11 @@ final class GeneratedChestScenarios {
     setMode(h, EnchantedBookLootMode.REPLACE);
   }
 
-  private static void setOption(Harness h, boolean on) throws Exception {
+  static void setOption(Harness h, boolean on) throws Exception {
     query(h, "option " + on);
   }
 
-  private static void setMode(Harness h, EnchantedBookLootMode mode) throws Exception {
+  static void setMode(Harness h, EnchantedBookLootMode mode) throws Exception {
     query(h, "mode " + mode.name());
   }
 
@@ -128,14 +128,14 @@ final class GeneratedChestScenarios {
     query(h, "plan " + OVERWORLD + " " + chunkX + " 1000 " + point.toUpperCase());
   }
 
-  private static void request(Harness h, int chunkX) throws Exception {
+  static void request(Harness h, int chunkX) throws Exception {
     String reply = query(h, "request " + OVERWORLD + " " + chunkX + " 1000");
     h.check(reply.contains("threw=none"), "the request threw: " + reply);
     h.check(reply.contains("populated=true"), "the chunk is not populated: " + reply);
   }
 
   /** The stand-in calls of one point, read from a counts reply. */
-  private static int callsOf(String counts, String point) {
+  static int callsOf(String counts, String point) {
     for (String token : counts.split(" ")) {
       if (token.startsWith(point + "=")) {
         return Integer.parseInt(token.substring(point.length() + 1));
@@ -144,17 +144,21 @@ final class GeneratedChestScenarios {
     throw new ScenarioFailed("no calls for " + point + " in " + counts);
   }
 
-  private static String counts(Harness h, int chunkX) throws Exception {
+  static String counts(Harness h, int chunkX) throws Exception {
     return query(h, "counts " + OVERWORLD + " " + chunkX + " 1000");
   }
 
-  private static String chests(Harness h, int chunkX) throws Exception {
+  static String chests(Harness h, int chunkX) throws Exception {
     return query(h, "chests " + OVERWORLD + " " + chunkX + " 1000");
   }
 
-  private static String query(Harness h, String args) throws Exception {
+  static String query(Harness h, String args) throws Exception {
     String sub = args.split(" ")[0];
     String prefix = GeneratedChestCommand.REPLY + sub + ": ";
+    if (!Harness.dedicated()) {
+      h.runServerCommand("ietestgen " + args);
+      return lastReply(prefix);
+    }
     h.onClient(
         () -> {
           ChatRecorder.clear();
@@ -172,5 +176,16 @@ final class GeneratedChestScenarios {
       }
     }
     return null;
+  }
+
+  /** The text of the latest reply with the prefix, for the integrated server. */
+  private static String lastReply(String prefix) throws ScenarioFailed {
+    List<String> replies = GeneratedChestCommand.REPLIES;
+    for (int i = replies.size() - 1; i >= 0; i--) {
+      if (replies.get(i).startsWith(prefix)) {
+        return replies.get(i).substring(prefix.length());
+      }
+    }
+    throw new ScenarioFailed("no reply with prefix " + prefix);
   }
 }

@@ -1,13 +1,17 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
+import com.dinoyoshi.immersiveenchanting.item.ModItems;
+import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentData;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Enchantments;
+import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemEnchantedBook;
 import net.minecraft.item.ItemStack;
@@ -23,9 +27,10 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 
 /**
- * Stand-ins for other mods' generation. Each fills a chest with two vanilla enchanted books at its
- * point of a chunk's population, when the scenario has planned that chunk. A chunk with no plan is
- * left alone. Registered only when the server runs with the generated-chest property.
+ * Stand-ins for other mods' generation. Each fills a chest at its point of a chunk's population,
+ * when the scenario has planned that chunk. A plain plan fills one chest with two vanilla enchanted
+ * books. A mixed plan also fills a second chest, full, beside it. A chunk with no plan is left
+ * alone. Registered only when the game runs with the generated-chest property.
  */
 final class GeneratedChestStandIns {
 
@@ -55,11 +60,14 @@ final class GeneratedChestStandIns {
   /** What one planned chunk does, and what each stand-in saw. */
   static final class Plan {
     final Point fill;
+    final boolean mixed;
     final Map<Point, Integer> calls = new EnumMap<>(Point.class);
     final Map<Point, BlockPos> chests = new EnumMap<>(Point.class);
+    final Map<Point, BlockPos> fullChests = new EnumMap<>(Point.class);
 
-    Plan(Point fill) {
+    Plan(Point fill, boolean mixed) {
       this.fill = fill;
+      this.mixed = mixed;
     }
   }
 
@@ -70,8 +78,8 @@ final class GeneratedChestStandIns {
     GameRegistry.registerWorldGenerator(new Generator(Point.HIGH), HIGH_WEIGHT);
   }
 
-  static void plan(World world, int chunkX, int chunkZ, Point fill) {
-    PLANS.put(key(world, chunkX, chunkZ), new Plan(fill));
+  static void plan(World world, int chunkX, int chunkZ, Point fill, boolean mixed) {
+    PLANS.put(key(world, chunkX, chunkZ), new Plan(fill, mixed));
   }
 
   static Plan plan(World world, int chunkX, int chunkZ) {
@@ -95,20 +103,65 @@ final class GeneratedChestStandIns {
   }
 
   private static void placeChest(World world, Plan plan, int chunkX, int chunkZ, Point point) {
-    BlockPos pos = new BlockPos(chunkX * 16 + point.offset, CHEST_Y, chunkZ * 16 + 2);
+    BlockPos pos = chestPos(chunkX, chunkZ, point, 2);
+    IInventory chest = setChest(world, pos);
+    plan.chests.put(point, pos);
+    if (!plan.mixed) {
+      chest.setInventorySlotContents(
+          0, enchantedBook(Enchantments.SHARPNESS, Enchantments.PROTECTION));
+      return;
+    }
+    fillRoomy(chest);
+    BlockPos fullPos = chestPos(chunkX, chunkZ, point, 4);
+    fillFull(setChest(world, fullPos));
+    plan.fullChests.put(point, fullPos);
+  }
+
+  private static BlockPos chestPos(int chunkX, int chunkZ, Point point, int zOffset) {
+    return new BlockPos(chunkX * 16 + point.offset, CHEST_Y, chunkZ * 16 + zOffset);
+  }
+
+  private static IInventory setChest(World world, BlockPos pos) {
     IBlockState state = Blocks.CHEST.getDefaultState();
     world.setBlockState(pos, state, 2);
     TileEntity tile = Blocks.CHEST.createTileEntity(world, state);
     world.setTileEntity(pos, tile);
-    ((IInventory) tile).setInventorySlotContents(0, twoEnchantedBooks());
-    plan.chests.put(point, pos);
+    return (IInventory) tile;
   }
 
-  /** A vanilla enchanted book with sharpness and protection stored in it. */
-  private static ItemStack twoEnchantedBooks() {
-    ItemStack book =
-        ItemEnchantedBook.getEnchantedItemStack(new EnchantmentData(Enchantments.SHARPNESS, 1));
-    ItemEnchantedBook.addEnchantment(book, new EnchantmentData(Enchantments.PROTECTION, 1));
+  /**
+   * Several books, one of them with three enchantments, an Ancient Book, a book with nothing stored
+   * and another item, with room to spare.
+   */
+  private static void fillRoomy(IInventory chest) {
+    chest.setInventorySlotContents(
+        0, enchantedBook(Enchantments.SHARPNESS, Enchantments.PROTECTION, Enchantments.UNBREAKING));
+    chest.setInventorySlotContents(1, enchantedBook(Enchantments.EFFICIENCY));
+    chest.setInventorySlotContents(2, ancientBook(Enchantments.MENDING));
+    chest.setInventorySlotContents(3, new ItemStack(Items.ENCHANTED_BOOK));
+    chest.setInventorySlotContents(4, new ItemStack(Items.DIAMOND));
+  }
+
+  /** No empty slot, so a vanilla book in it has no room for its Ancient Books. */
+  private static void fillFull(IInventory chest) {
+    for (int slot = 0; slot < 26; slot++) {
+      chest.setInventorySlotContents(slot, new ItemStack(Blocks.COBBLESTONE));
+    }
+    chest.setInventorySlotContents(
+        26, enchantedBook(Enchantments.SHARPNESS, Enchantments.PROTECTION));
+  }
+
+  private static ItemStack enchantedBook(Enchantment... enchantments) {
+    ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+    for (Enchantment enchantment : enchantments) {
+      ItemEnchantedBook.addEnchantment(book, new EnchantmentData(enchantment, 1));
+    }
+    return book;
+  }
+
+  private static ItemStack ancientBook(Enchantment enchantment) {
+    ItemStack book = new ItemStack(ModItems.ANCIENT_BOOK);
+    EnchantmentUtil.setStoredEnchantment(book, enchantment);
     return book;
   }
 

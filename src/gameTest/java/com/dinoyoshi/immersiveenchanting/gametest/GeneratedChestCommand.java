@@ -4,7 +4,9 @@ import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig.EnchantedBookLootMode;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
@@ -26,6 +28,12 @@ import net.minecraft.world.chunk.Chunk;
 final class GeneratedChestCommand extends CommandBase {
 
   static final String REPLY = "ietest gen ";
+
+  /**
+   * Every reply line, in order. The integrated server runs commands as its console, so a reply does
+   * not reach the client's chat there; a scenario reads its replies from here instead.
+   */
+  static final List<String> REPLIES = new CopyOnWriteArrayList<>();
 
   @Override
   public String getName() {
@@ -67,8 +75,15 @@ final class GeneratedChestCommand extends CommandBase {
     int chunkZ = parseInt(args[3]);
     switch (sub) {
       case "plan":
+        if (args.length < 5) {
+          throw new WrongUsageException(getUsage(sender));
+        }
         GeneratedChestStandIns.plan(
-            world, chunkX, chunkZ, GeneratedChestStandIns.Point.valueOf(args[4]));
+            world,
+            chunkX,
+            chunkZ,
+            GeneratedChestStandIns.Point.valueOf(args[4]),
+            args.length > 5 && "mixed".equals(args[5]));
         reply(sender, sub, "planned");
         return;
       case "request":
@@ -135,6 +150,10 @@ final class GeneratedChestCommand extends CommandBase {
       text.append(' ').append(entry.getKey().name().toLowerCase()).append('=');
       text.append(describe(world.getTileEntity(entry.getValue())));
     }
+    for (Map.Entry<GeneratedChestStandIns.Point, BlockPos> entry : plan.fullChests.entrySet()) {
+      text.append(" full-").append(entry.getKey().name().toLowerCase()).append('=');
+      text.append(describe(world.getTileEntity(entry.getValue())));
+    }
     return text.toString();
   }
 
@@ -174,6 +193,8 @@ final class GeneratedChestCommand extends CommandBase {
   }
 
   private static void reply(ICommandSender sender, String sub, String text) {
-    sender.sendMessage(new TextComponentString(REPLY + sub + ": " + text));
+    String line = REPLY + sub + ": " + text;
+    REPLIES.add(line);
+    sender.sendMessage(new TextComponentString(line));
   }
 }
