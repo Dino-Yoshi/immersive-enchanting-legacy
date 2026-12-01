@@ -71,15 +71,13 @@ final class OtgWorld {
   /** Runs off the server thread; every call on the server thread is a short step of its own. */
   static void run(Steps steps, MinecraftServer server, long startNanos) throws Exception {
     generated(steps, server, startNanos);
+    BlockPos spawn = steps.call("otg spawn", () -> server.getWorld(0).getSpawnPoint());
+    steps.add("spawn\t" + spawn.getX() + "\t" + spawn.getZ());
     Map<BlockPos, String> found = new LinkedHashMap<>();
     for (int spot = 0; spot < SPOTS && found.size() < CONTAINERS && !expired(startNanos); spot++) {
       int at = spot;
-      steps.call(
-          "otg teleport " + spot,
-          () -> {
-            teleport(server, at);
-            return null;
-          });
+      BlockPos stood = steps.call("otg teleport " + spot, () -> teleport(server, at));
+      steps.add("spot\t" + spot + "\t" + stood.getX() + "\t" + stood.getZ());
       Thread.sleep(SETTLE_MS);
       found.putAll(steps.call("otg scan " + spot, () -> loots(server)));
     }
@@ -90,6 +88,7 @@ final class OtgWorld {
     } else {
       steps.add("otgsecs\t" + seconds(startNanos));
     }
+    steps.addAll(UnrolledItems.unreadableRows());
     Object saved = steps.call("otg modes", BookMode::save);
     try {
       for (int mode = 0; mode < BookMode.MODES.length; mode++) {
@@ -143,7 +142,7 @@ final class OtgWorld {
     return own;
   }
 
-  private static void teleport(MinecraftServer server, int spot) {
+  private static BlockPos teleport(MinecraftServer server, int spot) {
     WorldServer world = server.getWorld(0);
     EntityPlayerMP player = (EntityPlayerMP) server.getPlayerList().getPlayers().get(0);
     BlockPos spawn = world.getSpawnPoint();
@@ -151,6 +150,7 @@ final class OtgWorld {
     int z = spawn.getZ();
     BlockPos ground = world.getTopSolidOrLiquidBlock(new BlockPos(x, 0, z));
     player.setPositionAndUpdate(x + 0.5, ground.getY(), z + 0.5);
+    return new BlockPos(x, ground.getY(), z);
   }
 
   /**
@@ -219,8 +219,28 @@ final class OtgWorld {
     if (table == null) {
       return new Opening(false, Collections.emptyList());
     }
+    UnrolledItems.Counts before = UnrolledItems.count(container);
     container.fillWithLoot(FlatRolls.player(server));
-    return new Opening(true, contents(container, mode, table.toString()));
+    List<String> rows = new ArrayList<>();
+    rows.add(
+        "preroll\t"
+            + mode
+            + "\t"
+            + container.getClass().getName()
+            + "\t"
+            + table
+            + "\t"
+            + areaOf(pos)
+            + "\t"
+            + UnrolledItems.cells(before));
+    rows.addAll(contents(container, mode, table.toString()));
+    return new Opening(true, rows);
+  }
+
+  /** The area a position is in, or "spawn" for a container the spot loop found outside them. */
+  private static String areaOf(BlockPos pos) {
+    String type = Areas.typeAt(pos.getX(), pos.getZ());
+    return type == null ? "spawn" : type;
   }
 
   /** What one container gave: whether it was opened, and its record rows. */
