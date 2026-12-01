@@ -109,6 +109,10 @@ if [ -n "$self_test" ]; then
     src/main/java/com/dinoyoshi/immersiveenchanting/event/GeneratedChestHandler.java
   check "./gradlew runServerTests -PgameTestOnly=generated-chest" \
     src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestScenarios.java
+  check "./gradlew runServerTests runGameTestsNoSme -PgameTestOnly=generated-chest" \
+    src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestRuleScenarios.java
+  check "./gradlew runServerTests runGameTestsNoSme -PgameTestOnly=generated-chest" \
+    src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestStandIns.java
   check "./gradlew runLootTweakerServerTests" libs/test/LootTweaker-0.3.1+MC1.12.2.jar
   check "./gradlew test runGameTestLaunches runServerTests runLootTweakerServerTests" \
     src/main/java/com/dinoyoshi/immersiveenchanting/event/LootTableWrapHandler.java

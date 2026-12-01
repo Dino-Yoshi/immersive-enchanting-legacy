@@ -36,6 +36,9 @@ src/gameTest/java/*/gametest/LootCommand.java	runGameTestLaunches runServerTests
 src/gameTest/java/*/gametest/LootRig.java	runServerTests runLootTweakerServerTests	-
 src/gameTest/java/*/gametest/CatchCommand.java	runServerTests	-
 src/gameTest/java/*/gametest/FishingStructure*.java	runServerTests	-
+src/gameTest/java/*/gametest/GeneratedChestRuleScenarios.java	runServerTests runGameTestsNoSme	generated-chest
+src/gameTest/java/*/gametest/GeneratedChestStandIns.java	runServerTests runGameTestsNoSme	generated-chest
+src/gameTest/java/*/gametest/GeneratedChestCommand.java	runServerTests runGameTestsNoSme	generated-chest
 src/gameTest/java/*/gametest/GeneratedChest*.java	runServerTests	generated-chest
 src/gameTest/java/*	runGameTestLaunches	-
 src/main/java/*/gui/*	test runGameTestLaunches	-
