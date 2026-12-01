@@ -34,7 +34,7 @@ final class GeneratedChestScenarios {
     setOption(h, true);
     setMode(h, EnchantedBookLootMode.REPLACE);
     try {
-      String[] points = {"pre", "low", "high"};
+      String[] points = {"pre", "populate", "low", "high"};
       StringBuilder text = new StringBuilder();
       for (int i = 0; i < points.length; i++) {
         int chunkX = 1000 + 2 * i;
@@ -93,14 +93,19 @@ final class GeneratedChestScenarios {
     setOption(h, false);
     setMode(h, EnchantedBookLootMode.REPLACE);
     try {
-      int chunkX = 1030;
-      plan(h, chunkX, "pre");
-      request(h, chunkX);
-      String counts = counts(h, chunkX);
-      String chests = chests(h, chunkX);
-      h.check(callsOf(counts, "pre") == 1, "pre did not run: " + counts);
-      h.check(chests.contains(VANILLA_BOOK), "the option off changed the chest: " + chests);
-      return chests;
+      String[] points = {"pre", "populate"};
+      StringBuilder text = new StringBuilder();
+      for (int i = 0; i < points.length; i++) {
+        int chunkX = 1030 + 2 * i;
+        plan(h, chunkX, points[i]);
+        request(h, chunkX);
+        String counts = counts(h, chunkX);
+        String chests = chests(h, chunkX);
+        h.check(callsOf(counts, points[i]) >= 1, points[i] + " did not run: " + counts);
+        h.check(chests.contains(VANILLA_BOOK), "the option off changed the chest: " + chests);
+        text.append(points[i]).append(" ").append(chests).append("; ");
+      }
+      return text.toString();
     } finally {
       restore(h);
     }

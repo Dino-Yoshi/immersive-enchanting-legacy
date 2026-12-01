@@ -41,6 +41,7 @@ final class GeneratedChestStandIns {
   /** Where a stand-in fills, with the offset of its chest inside the chunk. */
   enum Point {
     PRE(2),
+    POPULATE(6),
     LOW(10),
     HIGH(14);
 
@@ -64,6 +65,7 @@ final class GeneratedChestStandIns {
 
   static void register() {
     MinecraftForge.EVENT_BUS.register(new Listener());
+    MinecraftForge.TERRAIN_GEN_BUS.register(new PopulateListener());
     GameRegistry.registerWorldGenerator(new Generator(Point.LOW), LOW_WEIGHT);
     GameRegistry.registerWorldGenerator(new Generator(Point.HIGH), HIGH_WEIGHT);
   }
@@ -110,12 +112,26 @@ final class GeneratedChestStandIns {
     return book;
   }
 
-  /** The stand-in for the populate pre event. */
+  /** The stand-in for the populate pre event, on the event bus. */
   public static final class Listener {
 
     @SubscribeEvent
     public void onPopulatePre(PopulateChunkEvent.Pre event) {
       stand(event.getWorld(), event.getChunkX(), event.getChunkZ(), Point.PRE);
+    }
+  }
+
+  /**
+   * The stand-in for the populate step. Forge posts the populate events on the terrain generation
+   * bus, and the overworld posts ANIMALS for every chunk, so only that type counts.
+   */
+  public static final class PopulateListener {
+
+    @SubscribeEvent
+    public void onPopulate(PopulateChunkEvent.Populate event) {
+      if (event.getType() == PopulateChunkEvent.Populate.EventType.ANIMALS) {
+        stand(event.getWorld(), event.getChunkX(), event.getChunkZ(), Point.POPULATE);
+      }
     }
   }
 
