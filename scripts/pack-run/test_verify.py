@@ -8,6 +8,7 @@ from verify import (
     added_items_for,
     champion_problems,
     check,
+    generated_problems,
     infernal_case_problems,
     item_of,
     summary,
@@ -215,8 +216,9 @@ WORLD_ROWS = ["otgsecs\t120"] + [row for mode in MODES for row in world_case_row
 
 
 def good_rows():
+    generated = ["\t".join(row) for row in generated_good_rows()]
     return (DUNGEON_ROWS + FISHING_ROWS + ZOMBIE_ROWS + CHAMPION_ROWS + WORLD_ROWS
-            + INFERNAL_ROWS)
+            + INFERNAL_ROWS + generated)
 
 
 def without(rows, *unwanted):
@@ -446,6 +448,27 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(["mod loottweaker did not load"], problems_of(mods=mods))
 
 
+GENERATED_FIXTURE = "generated-chests.tsv"
+
+
+def replaced(row):
+    """A recorded row as REPLACE leaves it: the vanilla books of a read container are Ancient."""
+    if row[0] == "generated" and row[3] == "filled":
+        return row[:4] + ["0", str(int(row[4]) + int(row[5]))]
+    return row
+
+
+def generated_good_rows():
+    return [replaced(row) for row in fixture(GENERATED_FIXTURE)]
+
+
+def with_books(rows, area, vanilla, ancient):
+    """The rows with every read container of the area holding the given books."""
+    return [row[:4] + [str(vanilla), str(ancient)]
+            if row[0] == "generated" and row[1] == area and row[3] == "filled" else row
+            for row in rows]
+
+
 def lost_record():
     with open(LOST_RECORD, encoding="utf-8") as f:
         return f.read()
@@ -454,6 +477,42 @@ def lost_record():
 def fixture(name):
     with open(os.path.join(HERE, "fixtures", name), encoding="utf-8") as f:
         return [line.split("\t") for line in f.read().splitlines() if line]
+
+
+class GeneratedChestsTest(unittest.TestCase):
+    """The generated areas of a pack run on 1.1.0, which leaves vanilla books in the chests."""
+
+    def test_recordedRunLeavesVanillaBooksInRogueAndDoomAreas(self):
+        problems = generated_problems(fixture(GENERATED_FIXTURE))
+        self.assertEqual(2, len(problems))
+        self.assertRegex(problems[0], r"^\d+ vanilla enchanted books left in generated containers "
+                         r"in the rogue areas, expected none in REPLACE$")
+        self.assertRegex(problems[1], r"^\d+ vanilla enchanted books left in generated containers "
+                         r"in the doom areas, expected none in REPLACE$")
+
+    def test_replacedRecordedRunPasses(self):
+        self.assertEqual([], generated_problems(generated_good_rows()))
+
+    def test_roguePassWithoutAnyBookIsReported(self):
+        rows = with_books(generated_good_rows(), "rogue", 0, 0)
+        self.assertEqual(["no generated container holds an enchanted book in the rogue areas"],
+                         generated_problems(rows))
+
+    def test_unfinishedChunkTargetsAreReported(self):
+        rows = [["chunks", "287", "288"] if row[0] == "chunks" else row
+                for row in generated_good_rows()]
+        self.assertEqual(["287 of 288 chunk targets finished generating, expected all"],
+                         generated_problems(rows))
+
+    def test_recordWithoutChunkRowIsReported(self):
+        rows = [row for row in generated_good_rows() if row[0] != "chunks"]
+        self.assertEqual(["the generated areas were not run: no chunk row in the record"],
+                         generated_problems(rows))
+
+    def test_recurrentComplexVanillaBookIsNotRequired(self):
+        rows = generated_good_rows() + [
+            ["generated", "rc", "net.minecraft.tileentity.TileEntityChest", "filled", "2", "0"]]
+        self.assertEqual([], generated_problems(rows))
 
 
 class BooksTableRecordTest(unittest.TestCase):
@@ -627,6 +686,13 @@ class SummaryTest(unittest.TestCase):
                 "containers REMOVE: 20 opened",
                 "containers KEEP: 20 opened",
                 "OTG world opened and scanned in 120 s",
+                "generated chunk targets finished: 288 of 288",
+                "generated rogue areas: 12 containers, 8 read, 0 vanilla enchanted books, "
+                "6 Ancient Books",
+                "generated doom areas: 12 containers, 8 read, 0 vanilla enchanted books, "
+                "6 Ancient Books",
+                "generated rc areas: 3 containers, 0 read, 0 vanilla enchanted books, "
+                "0 Ancient Books",
                 "mods: immersiveenchanting 1.0.0, loottweaker 0.3.1, champions 1.0.11.10, "
                 "infernalmobs 1.0",
             ],

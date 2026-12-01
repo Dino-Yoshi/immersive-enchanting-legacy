@@ -17,6 +17,11 @@ drops unchanged in every mode. REPLACE turns each enchanted book into Ancient Bo
 book, which catches drops counted again from earlier kills. KEEP leaves them vanilla, and REMOVE
 drops none.
 
+The generated areas need their chunk targets all finished, and a Roguelike-looking and a
+Doomlike-looking area each need a generated container with an enchanted book, vanilla or Ancient. In
+REPLACE, no vanilla enchanted book may be left in a read container of those two areas. Recurrent
+Complex areas are reported but not required.
+
 Each mode also needs a real fishing catch that fired one ItemFishedEvent per catch and gave a drop
 (REPLACE gives Ancient Books and no vanilla enchanted book, REMOVE neither, KEEP vanilla books and no
 Ancient Book), a generated container from the pack's OTG world, and the books tables rolled.
@@ -60,6 +65,9 @@ CHAMPION_CASES = (
     ("BOTH", "plain"), ("BOTH", "stored"), ("BOTH", "empty"), ("BOTH", "unknown"),
 )
 ROTTEN_FLESH = "minecraft:rotten_flesh"
+# The areas the run generates, by type. Only the first two must hold books.
+GENERATED_AREAS = ("rogue", "doom", "rc")
+REQUIRED_AREAS = ("rogue", "doom")
 PLAIN_BOOK = "minecraft:book"
 INFERNAL_CASES = ("books", "nobooks", "pack")
 INFERNAL_TIERS = (1, 2, 3)
@@ -619,6 +627,49 @@ def world_summary(rows):
     return lines
 
 
+def generated_rows(rows, area):
+    return [row for row in rows if row[0] == "generated" and row[1] == area]
+
+
+def read_rows(rows, area):
+    """The containers of an area that were read: a filled one, not unrolled or unchecked."""
+    return [row for row in generated_rows(rows, area) if row[3] == "filled"]
+
+
+def generated_problems(rows):
+    chunks = [row for row in rows if row[0] == "chunks"]
+    if not chunks:
+        return ["the generated areas were not run: no chunk row in the record"]
+    problems = []
+    if chunks[0][1] != chunks[0][2]:
+        problems.append("%s of %s chunk targets finished generating, expected all"
+                        % (chunks[0][1], chunks[0][2]))
+    for area in REQUIRED_AREAS:
+        read = read_rows(rows, area)
+        if not any(int(row[4]) + int(row[5]) for row in read):
+            problems.append("no generated container holds an enchanted book in the %s areas"
+                            % area)
+        vanilla = sum(int(row[4]) for row in read)
+        if vanilla:
+            problems.append("%d vanilla enchanted books left in generated containers in the %s "
+                            "areas, expected none in REPLACE" % (vanilla, area))
+    return problems
+
+
+def generated_summary(rows):
+    lines = []
+    for row in rows:
+        if row[0] == "chunks":
+            lines.append("generated chunk targets finished: %s of %s" % (row[1], row[2]))
+    for area in GENERATED_AREAS:
+        read = read_rows(rows, area)
+        lines.append("generated %s areas: %d containers, %d read, %d vanilla enchanted books, "
+                     "%d Ancient Books"
+                     % (area, len(generated_rows(rows, area)), len(read),
+                        sum(int(row[4]) for row in read), sum(int(row[5]) for row in read)))
+    return lines
+
+
 def record_checks(rows, scripts):
     added = {table: added_items_for(scripts[table], table) if scripts.get(table) else set()
              for table in (DUNGEON, FISHING, ZOMBIE)}
@@ -635,6 +686,7 @@ def record_checks(rows, scripts):
         + table_book_problems(rows)
         + unchanged_problems(rows)
         + otg_problems(rows)
+        + generated_problems(rows)
         + vanilla_book_problems(rows)
     )
 
@@ -681,6 +733,7 @@ def summary(record_text, scripts):
     lines += champion_summary(rows)
     lines += infernal_summary(rows)
     lines += world_summary(rows)
+    lines += generated_summary(rows)
     lines.append(
         "mods: " + ", ".join("%s %s" % (mod, versions.get(mod, "missing")) for mod in MODS)
     )
