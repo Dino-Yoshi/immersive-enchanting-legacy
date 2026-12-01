@@ -18,6 +18,9 @@ final class ChunkDriver {
 
   private static final int PER_CALL = 6;
 
+  /** A batch's first area generates many neighbours, which takes far longer on a loaded machine. */
+  private static final long BATCH_TIMEOUT_SECONDS = 180L;
+
   /** The 3x3 block around a target, the target last. */
   private static final int[][] LOAD_ORDER = {
     {-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}, {0, 0}
@@ -46,6 +49,7 @@ final class ChunkDriver {
       List<Areas.Target> batch = targets.subList(from, Math.min(from + PER_CALL, targets.size()));
       steps.call(
           "chunks " + from,
+          BATCH_TIMEOUT_SECONDS,
           () -> {
             generate(server, batch);
             return null;
