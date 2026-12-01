@@ -70,6 +70,7 @@ final class OtgWorld {
 
   /** Runs off the server thread; every call on the server thread is a short step of its own. */
   static void run(Steps steps, MinecraftServer server, long startNanos) throws Exception {
+    generated(steps, server, startNanos);
     Map<BlockPos, String> found = new LinkedHashMap<>();
     for (int spot = 0; spot < SPOTS && found.size() < CONTAINERS && !expired(startNanos); spot++) {
       int at = spot;
@@ -106,6 +107,33 @@ final class OtgWorld {
     }
   }
 
+  /**
+   * Generates the pack's areas and scans their containers before anything else opens one. The run
+   * is in REPLACE, the pack's default, and the mode is put back afterwards.
+   */
+  private static void generated(Steps steps, MinecraftServer server, long startNanos)
+      throws Exception {
+    steps.add("otgopen\t" + seconds(startNanos));
+    Object saved = steps.call("generated modes", BookMode::save);
+    steps.call(
+        "generated set",
+        () -> {
+          BookMode.set("REPLACE");
+          return null;
+        });
+    try {
+      ChunkDriver.run(steps, server);
+      steps.rows("generated chests", () -> GeneratedChests.rows(server));
+    } finally {
+      steps.call(
+          "generated restore modes",
+          () -> {
+            BookMode.restore(saved);
+            return null;
+          });
+    }
+  }
+
   /** Each mode opens its own containers: every container goes to one mode, in turn. */
   private static List<BlockPos> ownShare(List<BlockPos> positions, int mode) {
     List<BlockPos> own = new ArrayList<>();
@@ -125,14 +153,18 @@ final class OtgWorld {
     player.setPositionAndUpdate(x + 0.5, ground.getY(), z + 0.5);
   }
 
-  /** The loot table of each loaded container that still holds one, by position. */
+  /**
+   * The loot table of each loaded container that still holds one, by position. The generated areas
+   * are left out: opening their containers would roll their tables before the scan reads them.
+   */
   private static Map<BlockPos, String> loots(MinecraftServer server) {
     Map<BlockPos, String> loots = new LinkedHashMap<>();
     for (TileEntity tile : server.getWorld(0).loadedTileEntityList) {
       if (tile instanceof TileEntityLockableLoot) {
         ResourceLocation table = ((TileEntityLockableLoot) tile).getLootTable();
-        if (table != null) {
-          loots.put(tile.getPos(), table.toString());
+        BlockPos pos = tile.getPos();
+        if (table != null && Areas.typeAt(pos.getX(), pos.getZ()) == null) {
+          loots.put(pos, table.toString());
         }
       }
     }

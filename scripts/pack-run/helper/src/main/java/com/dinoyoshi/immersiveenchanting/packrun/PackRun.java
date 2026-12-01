@@ -87,6 +87,7 @@ public final class PackRun {
   @Mod.EventHandler
   public void init(FMLInitializationEvent event) {
     record = new Record(Minecraft.getMinecraft().gameDir);
+    ChunkDriver.register();
     MinecraftForge.EVENT_BUS.register(this);
     startWatchdog();
   }
