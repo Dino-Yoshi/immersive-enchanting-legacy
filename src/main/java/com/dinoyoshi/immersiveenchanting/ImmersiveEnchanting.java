@@ -4,6 +4,7 @@ import com.dinoyoshi.immersiveenchanting.command.ImmersiveEnchantingCommand;
 import com.dinoyoshi.immersiveenchanting.compat.sme.SmeCompat;
 import com.dinoyoshi.immersiveenchanting.datapack.enchantment_cost.CostDatapack;
 import com.dinoyoshi.immersiveenchanting.datapack.mod_icons.ModIconDatapack;
+import com.dinoyoshi.immersiveenchanting.event.GeneratedChestHandler;
 import com.dinoyoshi.immersiveenchanting.gui.ModGuiHandler;
 import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
 import com.dinoyoshi.immersiveenchanting.structure.LibraryGenerator;
@@ -52,6 +53,7 @@ public final class ImmersiveEnchanting {
   public void init(FMLInitializationEvent event) {
     NetworkRegistry.INSTANCE.registerGuiHandler(this, new ModGuiHandler());
     GameRegistry.registerWorldGenerator(new LibraryGenerator(), 0);
+    GameRegistry.registerWorldGenerator(new GeneratedChestHandler.Closer(), Integer.MAX_VALUE);
     proxy.init();
   }
 

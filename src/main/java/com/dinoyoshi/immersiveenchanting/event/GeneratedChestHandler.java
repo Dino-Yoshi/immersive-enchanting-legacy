@@ -1,0 +1,116 @@
+package com.dinoyoshi.immersiveenchanting.event;
+
+import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
+import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
+import com.dinoyoshi.immersiveenchanting.loot.EnchantedBookLoot;
+import com.dinoyoshi.immersiveenchanting.loot.GeneratedContainer;
+import com.dinoyoshi.immersiveenchanting.loot.GenerationScopes;
+import java.util.List;
+import java.util.Random;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.gen.IChunkGenerator;
+import net.minecraftforge.event.terraingen.PopulateChunkEvent;
+import net.minecraftforge.event.world.ChunkDataEvent;
+import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.IWorldGenerator;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+
+/**
+ * Converts the vanilla enchanted books that world generation places into a container, whichever mod
+ * places it. A scope opens when a chunk starts populating, and the closer, the last world
+ * generator, converts the containers the scope found. Nothing is opened or converted off the server
+ * thread.
+ */
+@Mod.EventBusSubscriber(modid = ImmersiveEnchanting.MODID)
+public final class GeneratedChestHandler {
+
+  private static final GenerationScopes<World, TileEntity> SCOPES = new GenerationScopes<>();
+
+  private GeneratedChestHandler() {}
+
+  @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
+  public static void openScope(PopulateChunkEvent.Pre event) {
+    if (!onServerThread() || !followsMode()) {
+      return;
+    }
+    World world = event.getWorld();
+    SCOPES.open(world, event.getChunkX(), event.getChunkZ(), world.loadedTileEntityList);
+  }
+
+  @SubscribeEvent
+  public static void noteChunkFromDisk(ChunkDataEvent.Load event) {
+    if (!onServerThread()) {
+      return;
+    }
+    Chunk chunk = event.getChunk();
+    SCOPES.readFromDisk(chunk.getWorld(), chunk.x, chunk.z);
+  }
+
+  /** Drops any scope a failed generator left open, so it cannot match a later chunk. */
+  @SubscribeEvent
+  public static void dropScopes(TickEvent.ServerTickEvent event) {
+    if (event.phase == TickEvent.Phase.END) {
+      SCOPES.dropAll();
+    }
+  }
+
+  private static boolean followsMode() {
+    return ServerConfig.loot.worldGenBooksFollowMode
+        && EnchantedBookLoot.changesBooks(ServerConfig.loot.enchantedBookLootMode);
+  }
+
+  private static boolean onServerThread() {
+    MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
+    return server != null && server.isCallingFromMinecraftThread();
+  }
+
+  /**
+   * The last world generator, which closes the chunk's scope. It is registered with the highest
+   * weight, so it runs after every other generator.
+   */
+  public static final class Closer implements IWorldGenerator {
+
+    @Override
+    public void generate(
+        Random random,
+        int chunkX,
+        int chunkZ,
+        World world,
+        IChunkGenerator chunkGenerator,
+        IChunkProvider chunkProvider) {
+      if (!onServerThread()) {
+        return;
+      }
+      List<TileEntity> added =
+          SCOPES.close(
+              world,
+              chunkX,
+              chunkZ,
+              world.loadedTileEntityList,
+              tile ->
+                  GenerationScopes.chunkKey(tile.getPos().getX() >> 4, tile.getPos().getZ() >> 4));
+      if (!followsMode()) {
+        return;
+      }
+      for (TileEntity tile : added) {
+        convert(tile);
+      }
+    }
+
+    private static void convert(TileEntity tile) {
+      try {
+        GeneratedContainer.convertBooks(tile, ServerConfig.loot.enchantedBookLootMode);
+      } catch (RuntimeException e) {
+        ImmersiveEnchanting.LOGGER.warn(
+            "Could not convert the books in a generated container at {}", tile.getPos(), e);
+      }
+    }
+  }
+}
