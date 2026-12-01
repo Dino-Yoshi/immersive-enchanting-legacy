@@ -1,5 +1,9 @@
 package com.dinoyoshi.immersiveenchanting.packrun;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -48,6 +52,20 @@ final class OtgWorld {
    */
   static void forgetFlatWorld() {
     Reflect.call(Reflect.type("com.pg85.otg.OTG"), null, "setDimensionsConfig", (Object) null);
+  }
+
+  /** The save's world seed, read from the file the run script wrote. Never logged. */
+  static long seed() {
+    String path = System.getProperty("packrun.seedFile");
+    if (path == null) {
+      throw new IllegalStateException("no packrun.seedFile property");
+    }
+    try {
+      String text = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
+      return Long.parseLong(text.trim());
+    } catch (IOException e) {
+      throw new IllegalStateException("no seed file", e);
+    }
   }
 
   /** Runs off the server thread; every call on the server thread is a short step of its own. */

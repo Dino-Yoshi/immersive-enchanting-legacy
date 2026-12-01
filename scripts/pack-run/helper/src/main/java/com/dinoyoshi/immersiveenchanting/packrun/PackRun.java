@@ -136,7 +136,8 @@ public final class PackRun {
       case OTG_MENU:
         if (mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
           LOGGER.info("Opening the OTG world");
-          WorldSettings settings = new WorldSettings(0L, GameType.CREATIVE, true, false, otgType());
+          WorldSettings settings =
+              new WorldSettings(OtgWorld.seed(), GameType.CREATIVE, true, false, otgType());
           settings.setGeneratorOptions(OtgWorld.GENERATOR_OPTIONS);
           settings.enableCommands();
           OtgWorld.forgetFlatWorld();
