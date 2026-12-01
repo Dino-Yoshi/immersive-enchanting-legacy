@@ -412,6 +412,9 @@ def stopDedicatedProcess = { List problems, Process process, String name ->
     }
 }
 
+// The chunks the generated-chest scenarios populate: the same box as GeneratedChestScenarios uses.
+def generatedChestBox = { int chunkX, int chunkZ -> chunkX >= 1000 && chunkX < 1040 && chunkZ >= 1000 && chunkZ < 1002 }
+
 def checkDedicatedLog = { List problems, File log, String prefix ->
     if (!log.exists()) {
         problems << "${prefix}the server wrote no log"
@@ -435,6 +438,12 @@ def checkDedicatedLog = { List problems, File log, String prefix ->
         }
         // FermiumBooter logs this for each mixin config it enqueues, and the name has "Exception".
         if (line.contains('FermiumMixinConfig enqueueing mixin(s)') && line.contains('Exceptions To Crash Reports')) {
+            return
+        }
+        // The generated-chest scenarios populate chunks in a fixed box, and Forge warns about each chunk loaded
+        // while a chunk of the box populates. Only those warnings are expected, and only in the box.
+        def populating = line =~ /while populating chunk \[(-?\d+), (-?\d+)\]/
+        if (line.contains('loaded a new chunk') && populating.find() && generatedChestBox(populating.group(1) as int, populating.group(2) as int)) {
             return
         }
         if (['NoClassDefFoundError', 'ClassNotFoundException', 'invalid side', 'Exception', 'loaded a new chunk'].any { line.contains(it) }) {
@@ -510,10 +519,14 @@ tasks.register('runServerTests', JavaExec) {
                  server.mainClass.get()] +
                 server.calculateArgs() + testModProgramArgs
         // Boots the server on the test world and waits until it is up. Both phases start it this way.
-        def startServer = { String consoleName ->
-            startDedicatedServer(serverCmd, serverDir, new File(outputDir.get().asFile, consoleName))
+        // Extra JVM arguments go in front of the main class, for one phase only.
+        def startServerWith = { String consoleName, List<String> extraJvmArgs ->
+            startDedicatedServer([serverCmd[0]] + extraJvmArgs + serverCmd.drop(1),
+                    serverDir, new File(outputDir.get().asFile, consoleName))
         }
+        def startServer = { String consoleName -> startServerWith(consoleName, []) }
         ext.startServer = startServer
+        ext.startServerWith = startServerWith
         ext.writeServerProperties = writeServerProperties
         ext.serverProcess = startServer('server-console.txt')
 
@@ -587,6 +600,7 @@ loot {
 }
 """
         def startServer = ext.startServer
+        def startServerWith = ext.startServerWith
         def runPhase = ext.runPhase
         def restarted = startServer('server-console-after-restart.txt')
         try {
@@ -615,7 +629,9 @@ loot {
         // log of the phase two server is kept under its own name, so the next boot waits for its own.
         new File(logs, 'latest.log').renameTo(new File(logs, 'after-restart.log'))
         ext.writeServerProperties('worldgen', 'DEFAULT', 'true', '20261125')
-        def worldgen = startServer('server-console-worldgen.txt')
+        // The generated-chest stand-ins run on this server only.
+        def worldgen = startServerWith('server-console-worldgen.txt',
+                ["-Dimmersiveenchanting.generatedChestStandIns=true"])
         try {
             def worldgenClient = runPhase('worldgen', 'report-worldgen.txt', 'client-worldgen.txt')
             if (!worldgenClient.waitFor(1000, java.util.concurrent.TimeUnit.SECONDS)) {

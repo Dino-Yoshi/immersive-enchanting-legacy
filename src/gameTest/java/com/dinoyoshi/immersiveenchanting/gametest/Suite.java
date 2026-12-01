@@ -74,6 +74,7 @@ final class Suite {
         } else if (WORLDGEN.equals(System.getProperty(PHASE_PROPERTY))) {
           scenarios.addAll(NaturalLibraryScenarios.all());
           scenarios.addAll(FishingStructureScenarios.structures());
+          scenarios.addAll(GeneratedChestScenarios.all());
         } else if (SME_SYNC.equals(System.getProperty(PHASE_PROPERTY))) {
           scenarios.addAll(DedicatedUpgradeScenarios.all());
         } else if (LOOTTWEAKER.equals(System.getProperty(PHASE_PROPERTY))) {
