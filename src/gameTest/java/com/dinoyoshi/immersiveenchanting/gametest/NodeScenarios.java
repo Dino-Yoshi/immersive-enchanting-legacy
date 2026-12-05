@@ -9,9 +9,13 @@ import com.dinoyoshi.immersiveenchanting.gui.canvas.Canvas;
 import com.dinoyoshi.immersiveenchanting.gui.canvas.CanvasCamera;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.CentralSlot;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.node.Node;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.CostRenderer;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.NodeTooltip;
 import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.RenderedCost;
+import com.dinoyoshi.immersiveenchanting.gui.tab.enchanting.tooltip.TooltipDescription;
 import com.dinoyoshi.immersiveenchanting.networking.ModPackets;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.ClickType;
 import net.minecraft.inventory.Container;
@@ -48,6 +53,10 @@ final class NodeScenarios {
   private static final int MOUSE_OFFSET = 13;
   private static final String SCREENSHOT_DIR_PROPERTY = "immersiveenchanting.gameTestDir";
   private static final String DEFAULT_SCREENSHOT_DIR = "build/game-tests";
+  private static final int BOX_BOTTOM_TRIM = 6;
+  // A 16 pixel icon at the frame's GUI scale of 2.
+  private static final int ICON_PIXELS = 32;
+  private static final int STABLE_ATTEMPTS = 5;
   private static final String FORMATTING = "§[0-9a-fk-or]";
 
   private NodeScenarios() {}
@@ -55,6 +64,7 @@ final class NodeScenarios {
   static List<Scenario> all() {
     return Arrays.asList(
         new Scenario("node-description", NodeScenarios::nodeDescription),
+        new Scenario("tooltip-cost-counts", NodeScenarios::tooltipCostCounts),
         new Scenario("locked-galactic", NodeScenarios::lockedGalactic),
         new Scenario("carousel-advances", NodeScenarios::carouselAdvances),
         new Scenario("node-hover-sound", NodeScenarios::nodeHoverSound),
@@ -118,6 +128,100 @@ final class NodeScenarios {
     screenshotWithHover(h, "node-tooltip", s.mouseX, s.mouseY);
     closeScreen(h);
     return "hovering sharpness shows 1 Cactus and 1 Lapis Lazuli";
+  }
+
+  /**
+   * The material and fuel icons of a node tooltip show how many of the item the level takes, and
+   * drawing the number leaves the rest of the box as it was.
+   */
+  private static String tooltipCostCounts(Harness h) throws Exception {
+    BlockPos table = setUpReference(h, 180);
+    openWithSword(h, table);
+    awaitNodes(h);
+
+    Snapshot s = hover(h, SHARPNESS);
+    h.check(SHARPNESS.equals(s.tooltipBranch), "hovering sharpness did not open its tooltip");
+    for (boolean material : new boolean[] {true, false}) {
+      String name = material ? "material" : "fuel";
+      Rectangle changed = h.onClient(() -> changedByCount(s.mouseX, s.mouseY, material));
+      h.check(!changed.isEmpty(), "the " + name + " icon looks the same for 1 item and for 4");
+      h.check(
+          changed.width <= ICON_PIXELS && changed.height <= ICON_PIXELS,
+          "the " + name + " count changed more than its icon: " + changed);
+    }
+    closeScreen(h);
+    return "the material and fuel icons draw their counts";
+  }
+
+  /** Where the description box differs between 1 and 4 of the cost's item; empty if nowhere. */
+  private static Rectangle changedByCount(int mouseX, int mouseY, boolean material) {
+    // Real frames since the hover closed the tooltip. Opening it builds new stacks, so draw first.
+    drawFrame(mouseX, mouseY);
+    CostRenderer renderer = screen().enchantmentCostRenderer();
+    // The icon cycles through the options, so each one takes the count under test.
+    List<RenderedCost> options =
+        material ? renderer.renderedCostOptions() : renderer.renderedFuelOptions();
+    List<Integer> counts = new ArrayList<>();
+    for (RenderedCost option : options) {
+      counts.add(option.stack().getCount());
+    }
+    try {
+      // The icon can move on to its next option between frames. Only a comparison between two
+      // equal frames of 1 item counts.
+      for (int attempt = 0; attempt < STABLE_ATTEMPTS; attempt++) {
+        setCounts(options, 1);
+        BufferedImage one = drawFrame(mouseX, mouseY);
+        setCounts(options, 4);
+        BufferedImage four = drawFrame(mouseX, mouseY);
+        setCounts(options, 1);
+        if (difference(one, drawFrame(mouseX, mouseY)).isEmpty()) {
+          return difference(one, four);
+        }
+      }
+      throw new IllegalStateException("the same tooltip never drew the same frame twice");
+    } finally {
+      for (int i = 0; i < options.size(); i++) {
+        options.get(i).stack().setCount(counts.get(i));
+      }
+    }
+  }
+
+  private static void setCounts(List<RenderedCost> options, int count) {
+    for (RenderedCost option : options) {
+      option.stack().setCount(count);
+    }
+  }
+
+  /** The smallest rectangle holding every pixel that differs; empty if none does. */
+  private static Rectangle difference(BufferedImage a, BufferedImage b) {
+    Rectangle changed = new Rectangle();
+    for (int x = 0; x < a.getWidth(); x++) {
+      for (int y = 0; y < a.getHeight(); y++) {
+        if (a.getRGB(x, y) != b.getRGB(x, y)) {
+          Rectangle pixel = new Rectangle(x, y, 1, 1);
+          changed = changed.isEmpty() ? pixel : changed.union(pixel);
+        }
+      }
+    }
+    return changed;
+  }
+
+  /**
+   * The pixels of the description box. Item glints elsewhere and the background just under the box
+   * animate, so both are left out.
+   */
+  private static BufferedImage drawFrame(int mouseX, int mouseY) {
+    Minecraft mc = Minecraft.getMinecraft();
+    mc.getFramebuffer().framebufferClear();
+    mc.getFramebuffer().bindFramebuffer(true);
+    screen().drawScreen(mouseX, mouseY, 0F);
+    BufferedImage frame =
+        ScreenShotHelper.createScreenshot(mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+    TooltipDescription box = tooltipNode().description();
+    int scale = new ScaledResolution(mc).getScaleFactor();
+    int width = box.getWidth() * scale;
+    int height = (box.getHeight() - BOX_BOTTOM_TRIM) * scale;
+    return frame.getSubimage(box.x() * scale, box.y() * scale, width, height);
   }
 
   /**
