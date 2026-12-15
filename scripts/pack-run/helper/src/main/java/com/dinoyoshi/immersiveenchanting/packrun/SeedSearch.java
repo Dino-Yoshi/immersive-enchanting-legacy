@@ -148,22 +148,47 @@ final class SeedSearch {
     return false;
   }
 
-  /** The village structure generator, found among the fields of the chunk generator. */
+  /**
+   * The village structure generator, found among the fields of the chunk generator, or among the
+   * fields of an OTG object it holds, such as the world.
+   */
   private static MapGenStructure villageGenerator(MinecraftServer server) throws Exception {
     Object generator =
         Reflect.field(ChunkProviderServer.class, "chunkGenerator", "field_186029_c")
             .get(provider(server));
-    for (Class<?> type = generator.getClass(); type != null; type = type.getSuperclass()) {
+    MapGenStructure found = villageIn(generator);
+    for (Class<?> type = generator.getClass();
+        found == null && type != null;
+        type = type.getSuperclass()) {
       for (Field field : type.getDeclaredFields()) {
         field.setAccessible(true);
         Object value = field.get(generator);
+        if (value != null && value.getClass().getName().startsWith("com.pg85.")) {
+          found = villageIn(value);
+          if (found != null) {
+            break;
+          }
+        }
+      }
+    }
+    if (found == null) {
+      throw new IllegalStateException("no village generator in " + generator.getClass());
+    }
+    return found;
+  }
+
+  private static MapGenStructure villageIn(Object holder) throws Exception {
+    for (Class<?> type = holder.getClass(); type != null; type = type.getSuperclass()) {
+      for (Field field : type.getDeclaredFields()) {
+        field.setAccessible(true);
+        Object value = field.get(holder);
         if (value instanceof MapGenStructure
             && VILLAGE.equals(((MapGenStructure) value).getStructureName())) {
           return (MapGenStructure) value;
         }
       }
     }
-    throw new IllegalStateException("no village generator in " + generator.getClass());
+    return null;
   }
 
   private static ChunkProviderServer provider(MinecraftServer server) {
