@@ -63,6 +63,7 @@ public final class GenerationScopes<W, T> {
     for (int i = scope.windowStart(); i < loaded.size(); i++) {
       T element = loaded.get(i);
       if (!scope.remembered.contains(element)
+          && !scope.discarded.contains(element)
           && !scope.fromDisk.contains(chunkKeyOf.applyAsLong(element))) {
         added.add(element);
       }
@@ -92,7 +93,26 @@ public final class GenerationScopes<W, T> {
     }
     if (found != null) {
       for (int i = 0; i <= depth; i++) {
-        open.pop();
+        Scope<W, T> discarded = open.pop();
+        if (discarded != found) {
+          // An unmatched inner scope failed: exclude its new elements from every ancestor in
+          // the same world, including containers spilled into neighboring chunks.
+          for (int j = discarded.windowStart(); j < discarded.loaded.size(); j++) {
+            T element = discarded.loaded.get(j);
+            if (!discarded.remembered.contains(element)) {
+              for (Scope<W, T> ancestor : open) {
+                if (ancestor.world == discarded.world) {
+                  ancestor.discarded.add(element);
+                }
+              }
+            }
+          }
+          for (Scope<W, T> ancestor : open) {
+            if (ancestor.world == discarded.world) {
+              ancestor.discarded.addAll(discarded.discarded);
+            }
+          }
+        }
       }
     }
     return found;
@@ -104,12 +124,15 @@ public final class GenerationScopes<W, T> {
     final long chunk;
     final int openSize;
     final Set<T> remembered = Collections.newSetFromMap(new IdentityHashMap<>());
+    final Set<T> discarded = Collections.newSetFromMap(new IdentityHashMap<>());
     final Set<Long> fromDisk = new HashSet<>();
+    final List<T> loaded;
 
     Scope(W world, long chunk, List<T> loaded) {
       this.world = world;
       this.chunk = chunk;
       this.openSize = loaded.size();
+      this.loaded = loaded;
       for (int i = Math.max(0, openSize - TAIL); i < openSize; i++) {
         remembered.add(loaded.get(i));
       }
