@@ -2,8 +2,12 @@ package com.dinoyoshi.immersiveenchanting.gametest;
 
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig.EnchantedBookLootMode;
+import com.dinoyoshi.immersiveenchanting.gametest.GeneratedChestStandIns.Action;
+import com.dinoyoshi.immersiveenchanting.gametest.GeneratedChestStandIns.Plan;
+import com.dinoyoshi.immersiveenchanting.gametest.GeneratedChestStandIns.Point;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -12,10 +16,16 @@ import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.item.EntityItemFrame;
+import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.WorldServer;
@@ -23,17 +33,17 @@ import net.minecraft.world.chunk.Chunk;
 
 /**
  * Drives the generated-chest scenarios from the op player's chat: plans chunks, requests them,
- * reads what the stand-ins saw and what the chests hold, and sets the option and the mode.
+ * places and reads chests and drops, reads what the stand-ins saw and what the chests hold, and
+ * sets the option and the mode.
  */
 final class GeneratedChestCommand extends CommandBase {
 
   static final String REPLY = "ietest gen ";
 
-  /**
-   * Every reply line, in order. The integrated server runs commands as its console, so a reply does
-   * not reach the client's chat there; a scenario reads its replies from here instead.
-   */
+  /** Every reply line, including replies from the integrated server. */
   static final List<String> REPLIES = new CopyOnWriteArrayList<>();
+
+  private static final int CHEST_Y = GeneratedChestStandIns.CHEST_Y;
 
   @Override
   public String getName() {
@@ -42,7 +52,8 @@ final class GeneratedChestCommand extends CommandBase {
 
   @Override
   public String getUsage(ICommandSender sender) {
-    return "/ietestgen <option|mode|plan|request|counts|chests> ...";
+    return "/ietestgen <option|mode|plan|provide|unload|request|place|at|exact|items|exactitems|counts|chests|loot"
+        + "|open|thread|baseline> ...";
   }
 
   @Override
@@ -53,9 +64,7 @@ final class GeneratedChestCommand extends CommandBase {
   @Override
   public void execute(MinecraftServer server, ICommandSender sender, String[] args)
       throws CommandException {
-    if (args.length < 2) {
-      throw new WrongUsageException(getUsage(sender));
-    }
+    requireArgs(sender, args, 2);
     String sub = args[0];
     if ("option".equals(sub)) {
       ServerConfig.loot.worldGenBooksFollowMode = Boolean.parseBoolean(args[1]);
@@ -67,27 +76,47 @@ final class GeneratedChestCommand extends CommandBase {
       reply(sender, sub, "mode " + ServerConfig.loot.enchantedBookLootMode);
       return;
     }
-    if (args.length < 4) {
-      throw new WrongUsageException(getUsage(sender));
-    }
     WorldServer world = server.getWorld(parseInt(args[1]));
+    if ("place".equals(sub)) {
+      requireArgs(sender, args, 5);
+      reply(sender, sub, place(sender, world, parseInt(args[2]), parseInt(args[3]), args[4]));
+      return;
+    }
+    if ("at".equals(sub)) {
+      requireArgs(sender, args, 4);
+      reply(
+          sender,
+          sub,
+          describe(
+              world.getTileEntity(new BlockPos(parseInt(args[2]), CHEST_Y, parseInt(args[3])))));
+      return;
+    }
+    if ("exact".equals(sub)) {
+      requireArgs(sender, args, 4);
+      reply(
+          sender,
+          sub,
+          describeExact(
+              world.getTileEntity(new BlockPos(parseInt(args[2]), CHEST_Y, parseInt(args[3])))));
+      return;
+    }
+    requireArgs(sender, args, 4);
     int chunkX = parseInt(args[2]);
     int chunkZ = parseInt(args[3]);
     switch (sub) {
       case "plan":
-        if (args.length < 5) {
-          throw new WrongUsageException(getUsage(sender));
-        }
-        GeneratedChestStandIns.plan(
-            world,
-            chunkX,
-            chunkZ,
-            GeneratedChestStandIns.Point.valueOf(args[4]),
-            args.length > 5 && "mixed".equals(args[5]));
+        requireArgs(sender, args, 5);
+        planFrom(world, chunkX, chunkZ, args);
         reply(sender, sub, "planned");
         return;
+      case "provide":
+        reply(sender, sub, provide(world, chunkX, chunkZ));
+        return;
+      case "unload":
+        reply(sender, sub, unload(world, chunkX, chunkZ));
+        return;
       case "request":
-        reply(sender, sub, request(world, chunkX, chunkZ));
+        reply(sender, sub, request(world, chunkX, chunkZ, args));
         return;
       case "counts":
         reply(sender, sub, counts(world, chunkX, chunkZ));
@@ -95,25 +124,118 @@ final class GeneratedChestCommand extends CommandBase {
       case "chests":
         reply(sender, sub, chests(world, chunkX, chunkZ));
         return;
+      case "items":
+        reply(sender, sub, items(sender, world, chunkX, chunkZ));
+        return;
+      case "exactitems":
+        reply(sender, sub, exactItems(sender, world, chunkX, chunkZ));
+        return;
+      case "loot":
+        reply(sender, sub, loot(world, chunkX, chunkZ));
+        return;
+      case "open":
+        reply(sender, sub, open(world, chunkX, chunkZ));
+        return;
+      case "thread":
+        reply(sender, sub, threadSnapshot(world, chunkX, chunkZ));
+        return;
+      case "baseline":
+        reply(sender, sub, baselineSnapshot(world, chunkX, chunkZ));
+        return;
       default:
         throw new WrongUsageException(getUsage(sender));
     }
   }
 
+  private void requireArgs(ICommandSender sender, String[] args, int count)
+      throws WrongUsageException {
+    if (args.length < count) {
+      throw new WrongUsageException(getUsage(sender));
+    }
+  }
+
+  /** plan dim chunkX chunkZ POINT [ACTION [targetX targetZ]]: the action defaults to BOOKS. */
+  private static void planFrom(WorldServer world, int chunkX, int chunkZ, String[] args)
+      throws CommandException {
+    boolean mixed = args.length > 5 && "mixed".equals(args[5]);
+    Action action = args.length > 5 && !mixed ? Action.valueOf(args[5]) : Action.BOOKS;
+    int targetX = args.length > 7 ? parseInt(args[6]) : chunkX;
+    int targetZ = args.length > 7 ? parseInt(args[7]) : chunkZ;
+    if (mixed) {
+      GeneratedChestStandIns.plan(world, chunkX, chunkZ, Point.valueOf(args[4]), true);
+    } else {
+      GeneratedChestStandIns.plan(
+          world, chunkX, chunkZ, Point.valueOf(args[4]), action, targetX, targetZ);
+    }
+  }
+
+  /** Places one of the player's containers or drops at a block position, in a loaded chunk. */
+  private static String place(ICommandSender sender, WorldServer world, int x, int z, String kind)
+      throws CommandException {
+    loaded(world, x >> 4, z >> 4);
+    BlockPos pos = new BlockPos(x, CHEST_Y, z);
+    switch (kind) {
+      case "CHEST":
+        GeneratedChestStandIns.placeBookChest(world, pos);
+        return "placed chest";
+      case "DROP":
+        world.spawnEntity(
+            new EntityItem(world, x + 0.5, CHEST_Y + 1, z + 0.5, LootCommand.vanillaBook()));
+        return "placed drop";
+      case "FRAME":
+        world.setBlockState(pos.south(), Blocks.STONE.getDefaultState());
+        EntityItemFrame frame = new EntityItemFrame(world, pos, EnumFacing.NORTH);
+        frame.setDisplayedItem(LootCommand.vanillaBook());
+        world.spawnEntity(frame);
+        return "placed frame";
+      case "INVENTORY":
+        getCommandSenderAsPlayer(sender)
+            .inventory
+            .addItemStackToInventory(LootCommand.vanillaBook());
+        return "placed inventory";
+      default:
+        throw new CommandException("no kind " + kind);
+    }
+  }
+
   /** Requests the chunk and its neighbours, and reports the chunk's state in the same command. */
-  private static String request(WorldServer world, int chunkX, int chunkZ) {
+  private static String request(WorldServer world, int chunkX, int chunkZ, String[] args)
+      throws CommandException {
     String threw;
     try {
-      for (int dx = 0; dx <= 1; dx++) {
-        for (int dz = 0; dz <= 1; dz++) {
-          world.getChunkProvider().provideChunk(chunkX + dx, chunkZ + dz);
-        }
-      }
+      GeneratedChestStandIns.requestChunks(world, chunkX, chunkZ);
       threw = "none";
     } catch (RuntimeException e) {
       threw = e.getClass().getSimpleName();
     }
-    return "threw=" + threw + " " + chunkState(world, chunkX, chunkZ);
+    String text = "threw=" + threw + " " + chunkState(world, chunkX, chunkZ);
+    if (args.length > 5) {
+      BlockPos pos = new BlockPos(parseInt(args[4]), CHEST_Y, parseInt(args[5]));
+      loaded(world, pos.getX() >> 4, pos.getZ() >> 4);
+      GeneratedChestStandIns.placeBookChest(world, pos);
+      text += " placed";
+    }
+    return text;
+  }
+
+  private static String provide(WorldServer world, int chunkX, int chunkZ) {
+    world.getChunkProvider().provideChunk(chunkX, chunkZ);
+    return chunkState(world, chunkX, chunkZ);
+  }
+
+  /** Saves and unloads a loaded chunk, so the next load reads it from disk. */
+  private static String unload(WorldServer world, int chunkX, int chunkZ) throws CommandException {
+    world.getChunkProvider().queueUnload(loaded(world, chunkX, chunkZ));
+    world.getChunkProvider().tick();
+    return chunkState(world, chunkX, chunkZ);
+  }
+
+  private static Chunk loaded(WorldServer world, int chunkX, int chunkZ) throws CommandException {
+    Chunk chunk = world.getChunkProvider().getLoadedChunk(chunkX, chunkZ);
+    if (chunk == null) {
+      throw new CommandException("the chunk is not loaded");
+    }
+    return chunk;
   }
 
   private static String chunkState(WorldServer world, int chunkX, int chunkZ) {
@@ -125,28 +247,39 @@ final class GeneratedChestCommand extends CommandBase {
   }
 
   private static String counts(WorldServer world, int chunkX, int chunkZ) {
-    GeneratedChestStandIns.Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
+    Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
     if (plan == null) {
       return "counts none";
     }
     StringBuilder text = new StringBuilder("counts");
-    for (GeneratedChestStandIns.Point point : GeneratedChestStandIns.Point.values()) {
+    for (Point point : Point.values()) {
       text.append(' ')
           .append(point.name().toLowerCase())
           .append('=')
           .append(plan.calls.getOrDefault(point, 0));
     }
+    text.append(" nested=").append(plan.nestedFailure);
     return text.toString();
+  }
+
+  private static String threadSnapshot(WorldServer world, int chunkX, int chunkZ) {
+    Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
+    return plan == null ? "none" : plan.offThreadSnapshot;
+  }
+
+  private static String baselineSnapshot(WorldServer world, int chunkX, int chunkZ) {
+    Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
+    return plan == null ? "none" : plan.baselineSnapshot;
   }
 
   /** Lists the filled chests of the chunk, with the stacks each slot holds. */
   private static String chests(WorldServer world, int chunkX, int chunkZ) {
-    GeneratedChestStandIns.Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
+    Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
     if (plan == null) {
       return "chests none";
     }
     StringBuilder text = new StringBuilder("chests");
-    for (Map.Entry<GeneratedChestStandIns.Point, BlockPos> entry : plan.chests.entrySet()) {
+    for (Map.Entry<Point, BlockPos> entry : plan.chests.entrySet()) {
       text.append(' ').append(entry.getKey().name().toLowerCase()).append('=');
       text.append(describe(world.getTileEntity(entry.getValue())));
     }
@@ -157,28 +290,115 @@ final class GeneratedChestCommand extends CommandBase {
     return text.toString();
   }
 
+  /** The drops, frames and the op player's inventory that are in the chunk, or held by the op. */
+  private static String items(ICommandSender sender, WorldServer world, int chunkX, int chunkZ)
+      throws CommandException {
+    AxisAlignedBB box =
+        new AxisAlignedBB(chunkX * 16, 0, chunkZ * 16, chunkX * 16 + 16, 256, chunkZ * 16 + 16);
+    List<String> drops = new ArrayList<>();
+    for (EntityItem drop : world.getEntitiesWithinAABB(EntityItem.class, box)) {
+      drops.add(describeStack(drop.getItem()));
+    }
+    List<String> frames = new ArrayList<>();
+    for (EntityItemFrame frame : world.getEntitiesWithinAABB(EntityItemFrame.class, box)) {
+      frames.add(describeStack(frame.getDisplayedItem()));
+    }
+    List<String> inventory = new ArrayList<>();
+    for (ItemStack stack : getCommandSenderAsPlayer(sender).inventory.mainInventory) {
+      if (!stack.isEmpty()) {
+        inventory.add(describeStack(stack));
+      }
+    }
+    return "drop=" + joined(drops) + " frame=" + joined(frames) + " inv=" + joined(inventory);
+  }
+
+  /** Complete serialized stacks for protected items, including item id, count, damage and NBT. */
+  private static String exactItems(ICommandSender sender, WorldServer world, int chunkX, int chunkZ)
+      throws CommandException {
+    AxisAlignedBB box =
+        new AxisAlignedBB(chunkX * 16, 0, chunkZ * 16, chunkX * 16 + 16, 256, chunkZ * 16 + 16);
+    List<String> drops = new ArrayList<>();
+    for (EntityItem drop : world.getEntitiesWithinAABB(EntityItem.class, box)) {
+      drops.add(drop.getItem().serializeNBT().toString());
+    }
+    List<String> frames = new ArrayList<>();
+    for (EntityItemFrame frame : world.getEntitiesWithinAABB(EntityItemFrame.class, box)) {
+      frames.add(frame.getDisplayedItem().serializeNBT().toString());
+    }
+    List<String> inventory = new ArrayList<>();
+    for (ItemStack stack : getCommandSenderAsPlayer(sender).inventory.mainInventory) {
+      if (!stack.isEmpty()) {
+        inventory.add(stack.serializeNBT().toString());
+      }
+    }
+    return "drop=" + joined(drops) + " frame=" + joined(frames) + " inv=" + joined(inventory);
+  }
+
+  /** The table the chest at the LOW point was given, or none. Reads no slot. */
+  private static String loot(WorldServer world, int chunkX, int chunkZ) {
+    TileEntity tile = lowChest(world, chunkX, chunkZ);
+    if (tile == null) {
+      return "none";
+    }
+    String table = LootCommand.lootTableName(tile);
+    return table.isEmpty() ? "none" : table;
+  }
+
+  /** Opens the chest at the LOW point as a player would, then lists its contents. */
+  private static String open(WorldServer world, int chunkX, int chunkZ) {
+    TileEntity tile = lowChest(world, chunkX, chunkZ);
+    if (!(tile instanceof TileEntityChest)) {
+      return "none";
+    }
+    ((TileEntityChest) tile).fillWithLoot(null);
+    return describe(tile);
+  }
+
+  private static TileEntity lowChest(WorldServer world, int chunkX, int chunkZ) {
+    Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
+    if (plan == null || !plan.chests.containsKey(Point.LOW)) {
+      return null;
+    }
+    return world.getTileEntity(plan.chests.get(Point.LOW));
+  }
+
+  private static String joined(List<String> stacks) {
+    return stacks.isEmpty() ? "none" : String.join(";", stacks);
+  }
+
   private static String describe(TileEntity tile) {
     if (!(tile instanceof IInventory)) {
       return "none";
     }
     IInventory inventory = (IInventory) tile;
-    StringBuilder text = new StringBuilder();
+    List<String> slots = new ArrayList<>();
     for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
       ItemStack stack = inventory.getStackInSlot(slot);
-      if (stack.isEmpty()) {
-        continue;
+      if (!stack.isEmpty()) {
+        slots.add(slot + ":" + describeStack(stack));
       }
-      if (text.length() > 0) {
-        text.append(',');
-      }
-      text.append(slot).append(':').append(stack.getItem().getRegistryName().getPath());
-      text.append(enchantments(stack));
     }
-    return text.length() == 0 ? "none" : text.toString();
+    return slots.isEmpty() ? "none" : String.join(",", slots);
   }
 
-  private static String enchantments(ItemStack stack) {
-    StringBuilder text = new StringBuilder();
+  private static String describeExact(TileEntity tile) {
+    if (!(tile instanceof IInventory)) {
+      return "none";
+    }
+    IInventory inventory = (IInventory) tile;
+    List<String> slots = new ArrayList<>();
+    for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+      ItemStack stack = inventory.getStackInSlot(slot);
+      if (!stack.isEmpty()) {
+        slots.add(slot + ":" + stack.serializeNBT());
+      }
+    }
+    return joined(slots);
+  }
+
+  /** The item id, then each enchantment with a plus sign before it. */
+  private static String describeStack(ItemStack stack) {
+    StringBuilder text = new StringBuilder(stack.getItem().getRegistryName().getPath());
     if (stack.getItem() == ModItems.ANCIENT_BOOK) {
       Enchantment stored = EnchantmentUtil.getStoredEnchantment(stack);
       if (stored != null) {

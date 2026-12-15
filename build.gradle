@@ -418,8 +418,10 @@ def stopDedicatedProcess = { List problems, Process process, String name ->
     }
 }
 
-// The chunks the generated-chest scenarios populate: the same box as GeneratedChestScenarios uses.
-def generatedChestBox = { int chunkX, int chunkZ -> chunkX >= 1000 && chunkX < 1040 && chunkZ >= 1000 && chunkZ < 1002 }
+// The chunks the generated-chest scenarios populate. Overworld: the boxes of GeneratedChestScenarios and
+// GeneratedChestSafetyScenarios. Nether: the two chunks of the nether scenario. Only these may cascade.
+def generatedChestBox = { int chunkX, int chunkZ -> chunkZ >= 1000 && chunkZ < 1002 && ((chunkX >= 1000 && chunkX < 1040) || (chunkX >= 1100 && chunkX < 1136)) }
+def generatedChestNetherBox = { int chunkX, int chunkZ -> chunkZ >= 1000 && chunkZ < 1002 && chunkX >= 1120 && chunkX < 1122 }
 
 def checkDedicatedLog = { List problems, File log, String prefix ->
     if (!log.exists()) {
@@ -446,11 +448,17 @@ def checkDedicatedLog = { List problems, File log, String prefix ->
         if (line.contains('FermiumMixinConfig enqueueing mixin(s)') && line.contains('Exceptions To Crash Reports')) {
             return
         }
-        // The generated-chest scenarios populate chunks in a fixed box, and Forge warns about each chunk loaded
-        // while a chunk of the box populates. Only those warnings are expected, and only in the box.
-        def populating = line =~ /while populating chunk \[(-?\d+), (-?\d+)\]/
-        if (line.contains('loaded a new chunk') && populating.find() && generatedChestBox(populating.group(1) as int, populating.group(2) as int)) {
-            return
+        // The generated-chest scenarios populate chunks in fixed boxes, and Forge warns about each chunk loaded
+        // while a chunk of a box populates. The warning names the loaded chunk's dimension: an overworld chunk
+        // must sit in an overworld box, a nether chunk in the nether box. Only those warnings are expected.
+        def loaded = line =~ /loaded a new chunk \[(-?\d+), (-?\d+)\] in dimension (-?\d+) .* while populating chunk \[(-?\d+), (-?\d+)\]/
+        if (line.contains('loaded a new chunk') && loaded.find()) {
+            def (lx, lz, dim, px, pz) = [loaded.group(1) as int, loaded.group(2) as int, loaded.group(3) as int,
+                    loaded.group(4) as int, loaded.group(5) as int]
+            def inBox = generatedChestBox(px, pz) && ((dim == 0 && generatedChestBox(lx, lz)) || (dim == -1 && generatedChestNetherBox(lx, lz)))
+            if (inBox) {
+                return
+            }
         }
         if (['NoClassDefFoundError', 'ClassNotFoundException', 'invalid side', 'Exception', 'loaded a new chunk'].any { line.contains(it) }) {
             problems << "${prefix}server log: ${line}"

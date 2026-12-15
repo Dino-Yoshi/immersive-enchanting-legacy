@@ -1,7 +1,9 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
+import com.dinoyoshi.immersiveenchanting.event.GeneratedChestHandler;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
@@ -16,6 +18,8 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemEnchantedBook;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.IChunkProvider;
@@ -26,12 +30,7 @@ import net.minecraftforge.fml.common.IWorldGenerator;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 
-/**
- * Stand-ins for other mods' generation. Each fills a chest at its point of a chunk's population,
- * when the scenario has planned that chunk. A plain plan fills one chest with two vanilla enchanted
- * books. A mixed plan also fills a second chest, full, beside it. A chunk with no plan is left
- * alone. Registered only when the game runs with the generated-chest property.
- */
+/** Stand-ins for other mods' generation, enabled only by the generated-chest test property. */
 final class GeneratedChestStandIns {
 
   static final String PROPERTY = "immersiveenchanting.generatedChestStandIns";
@@ -39,6 +38,8 @@ final class GeneratedChestStandIns {
   static final int HIGH_WEIGHT = 1000;
   static final int CHEST_Y = 64;
 
+  private static final String LOOT_TABLE = "minecraft:chests/stronghold_library";
+  private static final long LOOT_SEED = 20261130L;
   private static final Map<String, Plan> PLANS = new HashMap<>();
 
   private GeneratedChestStandIns() {}
@@ -48,7 +49,8 @@ final class GeneratedChestStandIns {
     PRE(2),
     POPULATE(6),
     LOW(10),
-    HIGH(14);
+    HIGH(14),
+    SPILL(-2);
 
     final int offset;
 
@@ -57,16 +59,46 @@ final class GeneratedChestStandIns {
     }
   }
 
+  /** What a stand-in does at its fill point. */
+  enum Action {
+    /** Places a chest holding a vanilla enchanted book. */
+    BOOKS,
+    /** Places a chest with a vanilla loot table and no items. */
+    LOOT,
+    /** Places a chest with a book, then a second one with a book at the spill point. */
+    SPILL,
+    /** Places a chest with a book, then requests the target chunk, which populates inside. */
+    NEST,
+    /** Requests a throwing inner chunk and catches its failure in the outer stand-in. */
+    NEST_CATCH,
+    /** Places a chest with a book, then loads the target chunk, which the scenario unloaded. */
+    LOAD,
+    /** Places a chest with a book, then throws. */
+    THROW,
+    /** Calls the production closer off-thread while this population scope is open. */
+    OFF_THREAD
+  }
+
   /** What one planned chunk does, and what each stand-in saw. */
   static final class Plan {
     final Point fill;
     final boolean mixed;
+    final Action action;
+    final int targetX;
+    final int targetZ;
     final Map<Point, Integer> calls = new EnumMap<>(Point.class);
     final Map<Point, BlockPos> chests = new EnumMap<>(Point.class);
     final Map<Point, BlockPos> fullChests = new EnumMap<>(Point.class);
+    boolean fired;
+    String nestedFailure = "none";
+    String baselineSnapshot = "none";
+    String offThreadSnapshot = "none";
 
-    Plan(Point fill, boolean mixed) {
+    Plan(Point fill, Action action, int targetX, int targetZ, boolean mixed) {
       this.fill = fill;
+      this.action = action;
+      this.targetX = targetX;
+      this.targetZ = targetZ;
       this.mixed = mixed;
     }
   }
@@ -78,8 +110,13 @@ final class GeneratedChestStandIns {
     GameRegistry.registerWorldGenerator(new Generator(Point.HIGH), HIGH_WEIGHT);
   }
 
+  static void plan(
+      World world, int chunkX, int chunkZ, Point fill, Action action, int targetX, int targetZ) {
+    PLANS.put(key(world, chunkX, chunkZ), new Plan(fill, action, targetX, targetZ, false));
+  }
+
   static void plan(World world, int chunkX, int chunkZ, Point fill, boolean mixed) {
-    PLANS.put(key(world, chunkX, chunkZ), new Plan(fill, mixed));
+    PLANS.put(key(world, chunkX, chunkZ), new Plan(fill, Action.BOOKS, chunkX, chunkZ, mixed));
   }
 
   static Plan plan(World world, int chunkX, int chunkZ) {
@@ -90,49 +127,125 @@ final class GeneratedChestStandIns {
     return world.provider.getDimension() + ":" + chunkX + ":" + chunkZ;
   }
 
-  /** Records one call of a point, and fills the chest when the plan asks for this point. */
+  /** Requests a chunk and the three neighbours that populating it needs, as the command does. */
+  static void requestChunks(World world, int chunkX, int chunkZ) {
+    for (int dx = 0; dx <= 1; dx++) {
+      for (int dz = 0; dz <= 1; dz++) {
+        world.getChunkProvider().provideChunk(chunkX + dx, chunkZ + dz);
+      }
+    }
+  }
+
+  /** Records one call of a point, and acts once when the plan's fill point is reached. */
   private static void stand(World world, int chunkX, int chunkZ, Point point) {
     Plan plan = plan(world, chunkX, chunkZ);
     if (plan == null) {
       return;
     }
     plan.calls.merge(point, 1, Integer::sum);
-    if (plan.fill == point && !plan.chests.containsKey(point)) {
-      placeChest(world, plan, chunkX, chunkZ, point);
-    }
-  }
-
-  private static void placeChest(World world, Plan plan, int chunkX, int chunkZ, Point point) {
-    BlockPos pos = chestPos(chunkX, chunkZ, point, 2);
-    IInventory chest = setChest(world, pos);
-    plan.chests.put(point, pos);
-    if (!plan.mixed) {
-      chest.setInventorySlotContents(
-          0, enchantedBook(Enchantments.SHARPNESS, Enchantments.PROTECTION));
+    if (plan.fill != point || plan.fired) {
       return;
     }
-    fillRoomy(chest);
-    BlockPos fullPos = chestPos(chunkX, chunkZ, point, 4);
-    fillFull(setChest(world, fullPos));
-    plan.fullChests.put(point, fullPos);
+    plan.fired = true;
+    switch (plan.action) {
+      case BOOKS:
+        placeBookChest(world, plan, chunkX, chunkZ, point);
+        break;
+      case LOOT:
+        placeLootChest(world, plan, chunkX, chunkZ, point);
+        break;
+      case SPILL:
+        placeBookChest(world, plan, chunkX, chunkZ, point);
+        placeBookChest(world, plan, chunkX, chunkZ, Point.SPILL);
+        break;
+      case NEST:
+        placeBookChest(world, plan, chunkX, chunkZ, point);
+        requestChunks(world, plan.targetX, plan.targetZ);
+        break;
+      case NEST_CATCH:
+        placeBookChest(world, plan, chunkX, chunkZ, point);
+        try {
+          requestChunks(world, plan.targetX, plan.targetZ);
+        } catch (RuntimeException e) {
+          plan.nestedFailure = e.getClass().getSimpleName();
+        }
+        break;
+      case LOAD:
+        placeBookChest(world, plan, chunkX, chunkZ, point);
+        world.getChunkProvider().provideChunk(plan.targetX, plan.targetZ);
+        break;
+      case THROW:
+        placeBookChest(world, plan, chunkX, chunkZ, point);
+        throw new IllegalStateException("the stand-in throws on purpose");
+      case OFF_THREAD:
+        placeBookChest(world, plan, chunkX, chunkZ, point);
+        Thread thread =
+            new Thread(
+                () ->
+                    new GeneratedChestHandler.Closer()
+                        .generate(null, chunkX, chunkZ, world, null, null));
+        thread.start();
+        try {
+          thread.join();
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new IllegalStateException("off-thread closer was interrupted", e);
+        }
+        plan.offThreadSnapshot = snapshot(world.getTileEntity(plan.chests.get(point)));
+        break;
+    }
   }
 
-  private static BlockPos chestPos(int chunkX, int chunkZ, Point point, int zOffset) {
-    return new BlockPos(chunkX * 16 + point.offset, CHEST_Y, chunkZ * 16 + zOffset);
+  private static void placeBookChest(World world, Plan plan, int chunkX, int chunkZ, Point point) {
+    BlockPos pos = pointPos(chunkX, chunkZ, point);
+    if (plan.mixed) {
+      fillRoomy(placeChest(world, pos));
+      BlockPos fullPos = fullChestPos(chunkX, chunkZ, point);
+      fillFull(placeChest(world, fullPos));
+      plan.fullChests.put(point, fullPos);
+    } else {
+      placeBookChest(world, pos);
+    }
+    plan.chests.put(point, pos);
+    plan.baselineSnapshot = snapshot(world.getTileEntity(pos));
   }
 
-  private static IInventory setChest(World world, BlockPos pos) {
+  /** Places a chest holding a vanilla enchanted book, as a player would. */
+  static void placeBookChest(World world, BlockPos pos) {
+    TileEntityChest chest = placeChest(world, pos);
+    chest.setInventorySlotContents(0, vanillaBook());
+  }
+
+  private static void placeLootChest(World world, Plan plan, int chunkX, int chunkZ, Point point) {
+    BlockPos pos = pointPos(chunkX, chunkZ, point);
+    TileEntityChest chest = placeChest(world, pos);
+    chest.setLootTable(new ResourceLocation(LOOT_TABLE), LOOT_SEED);
+    plan.chests.put(point, pos);
+  }
+
+  private static TileEntityChest placeChest(World world, BlockPos pos) {
     IBlockState state = Blocks.CHEST.getDefaultState();
     world.setBlockState(pos, state, 2);
     TileEntity tile = Blocks.CHEST.createTileEntity(world, state);
     world.setTileEntity(pos, tile);
-    return (IInventory) tile;
+    return (TileEntityChest) tile;
   }
 
-  /**
-   * Several books, one of them with three enchantments, an Ancient Book, a book with nothing stored
-   * and another item, with room to spare.
-   */
+  private static String snapshot(TileEntity tile) {
+    if (!(tile instanceof IInventory)) {
+      return "none";
+    }
+    IInventory inventory = (IInventory) tile;
+    java.util.List<String> stacks = new ArrayList<>();
+    for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+      ItemStack stack = inventory.getStackInSlot(slot);
+      if (!stack.isEmpty()) {
+        stacks.add(slot + ":" + stack.serializeNBT());
+      }
+    }
+    return String.join(";", stacks);
+  }
+
   private static void fillRoomy(IInventory chest) {
     chest.setInventorySlotContents(
         0, enchantedBook(Enchantments.SHARPNESS, Enchantments.PROTECTION, Enchantments.UNBREAKING));
@@ -142,7 +255,6 @@ final class GeneratedChestStandIns {
     chest.setInventorySlotContents(4, new ItemStack(Items.DIAMOND));
   }
 
-  /** No empty slot, so a vanilla book in it has no room for its Ancient Books. */
   private static void fillFull(IInventory chest) {
     for (int slot = 0; slot < 26; slot++) {
       chest.setInventorySlotContents(slot, new ItemStack(Blocks.COBBLESTONE));
@@ -163,6 +275,22 @@ final class GeneratedChestStandIns {
     ItemStack book = new ItemStack(ModItems.ANCIENT_BOOK);
     EnchantmentUtil.setStoredEnchantment(book, enchantment);
     return book;
+  }
+
+  private static BlockPos pointPos(int chunkX, int chunkZ, Point point) {
+    return new BlockPos(chunkX * 16 + point.offset, CHEST_Y, chunkZ * 16 + 2);
+  }
+
+  /** A vanilla enchanted book with sharpness and protection stored in it. */
+  static ItemStack vanillaBook() {
+    ItemStack book =
+        ItemEnchantedBook.getEnchantedItemStack(new EnchantmentData(Enchantments.SHARPNESS, 1));
+    ItemEnchantedBook.addEnchantment(book, new EnchantmentData(Enchantments.PROTECTION, 1));
+    return book;
+  }
+
+  private static BlockPos fullChestPos(int chunkX, int chunkZ, Point point) {
+    return new BlockPos(chunkX * 16 + point.offset, CHEST_Y, chunkZ * 16 + 4);
   }
 
   /** The stand-in for the populate pre event, on the event bus. */
