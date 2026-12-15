@@ -82,7 +82,7 @@ public final class PackRun {
   private volatile Record record;
   private volatile long stageStart = System.nanoTime();
   private long otgStart;
-  private int otgWorldIndex;
+  private int otgWorldIndex = SeedSearch.enabled() ? SeedSearch.start() : 0;
   private int ticks;
 
   @Mod.EventHandler
@@ -370,6 +370,9 @@ public final class PackRun {
       finish(mc);
     } else if (index + 1 >= SeedSearch.tries()) {
       steps.add("search\tcapped\t" + SeedSearch.tries());
+      finish(mc);
+    } else if (index + 1 - SeedSearch.start() >= SeedSearch.batch()) {
+      steps.add("search\tbatch\t" + (index + 1));
       finish(mc);
     } else {
       clientWork.add(() -> leaveOtg(mc));

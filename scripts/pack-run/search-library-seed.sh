@@ -13,10 +13,12 @@
 #   library-seed.txt     the first seed that holds a library, one line, mode 600. The pack run
 #                        reads it by path. Never printed.
 #   library-search.tsv   the tries and seconds of the search that found it. No seed.
+#   library-search-pieces.tsv  the Recurrent Complex piece IDs each try's village held. No seed.
 # An existing library-seed.txt is reused. Pass --again to search again. A search that reaches its
 # try cap prints a message and writes no seed.
 #
 #   scripts/pack-run/search-library-seed.sh [--again] [candidate.jar]
+#   PACKRUN_SEED_BATCH=<n>                   tries to a game process (default 8; each world leaves memory)
 #   PACKRUN_SEED_TRIES=<n>                   the cap on tries (default 40, from 1 to 1000)
 #   PACKRUN_TIMEOUT=<seconds>                the game's limit (default 3600; exit 124 when hit)
 #   PACKRUN_OTG_SECONDS=<seconds>            each world's cap (default 480)
@@ -117,29 +119,44 @@ if [ ! -d "$natives" ]; then
 fi
 classpath=$(grep -v '^#' "$here/classpath.txt" | sed "s|^|$prism/libraries/|" | paste -sd: -)
 
-echo "== searching up to $tries seeds (output in run/pack/game.log)"
-start=$(date +%s)
-status=0
-# run-headless.sh runs its command from the repo folder, so the game changes into the copy first.
-# shellcheck disable=SC2016 # the inner shell expands $1 and the rest
-IE_HEADLESS_STRACE=${PACKRUN_STRACE:-1} "$repo/scripts/run-headless.sh" -- \
-  sh -c 'cd "$1" && shift && exec "$@"' sh "$work" \
-  timeout "$timeout_seconds" env -u HYPRLAND_INSTANCE_SIGNATURE -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE \
-  "$java" -Xms6400m -Xmx7168m -Dpackrun.otgSeconds="$otg_seconds" \
-  -Dpackrun.search=true -Dpackrun.search.tries="$tries" \
-  -Dpackrun.search.seedFile="$seed" -Dpackrun.search.result="$result" \
-  -Djava.library.path="$natives" \
-  -Dfml.ignoreInvalidMinecraftCertificates=true -Dfml.ignorePatchDiscrepancies=true \
-  -cp "$classpath" net.minecraft.launchwrapper.Launch \
-  --username PackRun --uuid 00000000000000000000000000000000 --accessToken 0 --userType legacy \
-  --version 1.12.2 --versionType Forge --gameDir "$work" \
-  --assetsDir "$prism/assets" --assetIndex 1.12 --width 854 --height 480 \
-  --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker \
-  >"$run/game.log" 2>&1 </dev/null || status=$?
-echo "game exited with $status after $(($(date +%s) - start)) s"
+batch=${PACKRUN_SEED_BATCH:-8}
+echo "== searching up to $tries seeds, $batch to a game process (output in run/pack/game.log)"
+start=0
+began=$(date +%s)
+pieces=$run/library-search-pieces.tsv
+rm -f "$pieces"
+while [ "$start" -lt "$tries" ]; do
+  rm -rf "$work"/saves/PackRunSearch-* "$work/packrun"
+  status=0
+  # run-headless.sh runs its command from the repo folder, so the game changes into the copy first.
+  # shellcheck disable=SC2016 # the inner shell expands $1 and the rest
+  IE_HEADLESS_STRACE=${PACKRUN_STRACE:-1} "$repo/scripts/run-headless.sh" -- \
+    sh -c 'cd "$1" && shift && exec "$@"' sh "$work" \
+    timeout "$timeout_seconds" env -u HYPRLAND_INSTANCE_SIGNATURE -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE \
+    "$java" -Xms6400m -Xmx7168m -Dpackrun.otgSeconds="$otg_seconds" \
+    -Dpackrun.search=true -Dpackrun.search.tries="$tries" \
+    -Dpackrun.search.start="$start" -Dpackrun.search.batch="$batch" \
+    -Dpackrun.search.seedFile="$seed" -Dpackrun.search.result="$result" \
+    -Djava.library.path="$natives" \
+    -Dfml.ignoreInvalidMinecraftCertificates=true -Dfml.ignorePatchDiscrepancies=true \
+    -cp "$classpath" net.minecraft.launchwrapper.Launch \
+    --username PackRun --uuid 00000000000000000000000000000000 --accessToken 0 --userType legacy \
+    --version 1.12.2 --versionType Forge --gameDir "$work" \
+    --assetsDir "$prism/assets" --assetIndex 1.12 --width 854 --height 480 \
+    --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker \
+    >"$run/game.log" 2>&1 </dev/null || status=$?
+  echo "game exited with $status after $(($(date +%s) - began)) s"
+  record=$work/packrun/record.tsv
+  awk -F'\t' '$1=="search" && $2=="pieces"' "$record" >>"$pieces" 2>/dev/null || true
+  [ -s "$seed" ] && break
+  next=$(awk -F'\t' '$1=="search" && $2=="batch" {print $3}' "$record" 2>/dev/null | tail -n 1)
+  [ -n "$next" ] || break
+  start=$next
+done
 rm -rf "$work"/saves/PackRunSearch-*
 
 if [ -s "$result" ] && [ -s "$seed" ]; then
+  sed -i "s/^seconds\t.*/seconds\t$(($(date +%s) - began))/" "$result"
   echo "found a seed in $(awk -F'\t' '$1=="tries" {print $2}' "$result") tries, in $(awk -F'\t' '$1=="seconds" {print $2}' "$result") s; see $result"
   exit 0
 fi

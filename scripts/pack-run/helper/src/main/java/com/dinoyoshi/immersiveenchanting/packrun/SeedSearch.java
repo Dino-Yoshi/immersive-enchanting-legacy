@@ -9,6 +9,8 @@ import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.BlockPos;
@@ -55,6 +57,16 @@ final class SeedSearch {
     return Integer.getInteger("packrun.search.tries", 40);
   }
 
+  /** The index of the first try of this process. A long search runs in several processes. */
+  static int start() {
+    return Integer.getInteger("packrun.search.start", 0);
+  }
+
+  /** The most tries one process makes, since each fresh world leaves memory behind. */
+  static int batch() {
+    return Integer.getInteger("packrun.search.batch", 8);
+  }
+
   static void begin() {
     startNanos = System.nanoTime();
   }
@@ -90,8 +102,10 @@ final class SeedSearch {
               return null;
             });
       }
-      found = steps.call("search library", () -> holdsLibrary(server, village));
+      Set<String> ids = steps.call("search library", () -> pieceIds(server, village));
+      found = ids.stream().anyMatch(id -> id.contains(LIBRARY));
       verdict = found ? "library" : "nolibrary";
+      steps.add("search\tpieces\t" + index + "\t" + String.join(",", ids));
     }
     steps.add("search\ttry\t" + index + "\t" + verdict);
     return found;
@@ -126,7 +140,9 @@ final class SeedSearch {
     }
   }
 
-  private static boolean holdsLibrary(MinecraftServer server, BlockPos village) throws Exception {
+  /** The structure IDs of the Recurrent Complex pieces of the village's structure start. */
+  private static Set<String> pieceIds(MinecraftServer server, BlockPos village) throws Exception {
+    Set<String> ids = new TreeSet<>();
     Object start =
         Reflect.call(
             Reflect.type(HOOK),
@@ -135,17 +151,17 @@ final class SeedSearch {
             villageGenerator(server),
             new ChunkPos(village));
     if (start == null) {
-      return false;
+      return ids;
     }
     Field components = Reflect.field(StructureStart.class, "components", "field_75075_a");
     Class<?> piece = Reflect.type(PIECE);
     Field id = Reflect.field(piece, "structureID");
     for (Object component : (List<?>) components.get(start)) {
-      if (piece.isInstance(component) && String.valueOf(id.get(component)).contains(LIBRARY)) {
-        return true;
+      if (piece.isInstance(component)) {
+        ids.add(String.valueOf(id.get(component)));
       }
     }
-    return false;
+    return ids;
   }
 
   /**
