@@ -31,8 +31,8 @@ import net.minecraft.world.WorldServer;
  */
 final class OtgWorld {
 
-  static final String NAME = "DregoraRL";
   static final String WORLD_TYPE = "OTG";
+  private static final String[] AREA_MODES = {"REPLACE", "REMOVE", "OFF"};
 
   /** OTG refuses to load a world whose generator options do not hold this mark. */
   static final String GENERATOR_OPTIONS = "OpenTerrainGenerator";
@@ -45,6 +45,21 @@ final class OtgWorld {
   private static final long SEED_STEP = 0x9E3779B97F4A7C15L;
 
   private OtgWorld() {}
+
+  static String mode(int index) {
+    if (index < 0 || index >= AREA_MODES.length) {
+      throw new IllegalArgumentException("no generated-area mode " + index);
+    }
+    return AREA_MODES[index];
+  }
+
+  static String worldName(int index) {
+    return "PackRun-" + mode(index);
+  }
+
+  static boolean followsMode(int index) {
+    return index < 2;
+  }
 
   /**
    * Forgets the dimension settings that the flat world left in OTG, as its own screen does. Without
@@ -68,9 +83,8 @@ final class OtgWorld {
     }
   }
 
-  /** Runs off the server thread; every call on the server thread is a short step of its own. */
+  /** Checks the existing spawn-side containers in the REPLACE world. */
   static void run(Steps steps, MinecraftServer server, long startNanos) throws Exception {
-    generated(steps, server, startNanos);
     BlockPos spawn = steps.call("otg spawn", () -> server.getWorld(0).getSpawnPoint());
     steps.add("spawn\t" + spawn.getX() + "\t" + spawn.getZ());
     Map<BlockPos, String> found = new LinkedHashMap<>();
@@ -106,31 +120,24 @@ final class OtgWorld {
     }
   }
 
-  /**
-   * Generates the pack's areas and scans their containers before anything else opens one. The run
-   * is in REPLACE, the pack's default, and the mode is put back afterwards.
-   */
-  private static void generated(Steps steps, MinecraftServer server, long startNanos)
+  /** Generates and scans the pack's areas before opening witnessed tables, in the selected mode. */
+  static void generateAreas(
+      Steps steps, MinecraftServer server, long startNanos, String mode, boolean followMode)
       throws Exception {
     steps.add("otgopen\t" + seconds(startNanos));
-    Object saved = steps.call("generated modes", BookMode::save);
     steps.call(
         "generated set",
         () -> {
-          BookMode.set("REPLACE");
+          BookMode.setWorldGeneration(mode.equals("OFF") ? "REPLACE" : mode, followMode);
           return null;
         });
-    try {
-      ChunkDriver.run(steps, server);
-      steps.rows("generated chests", () -> GeneratedChests.rows(server));
-    } finally {
-      steps.call(
-          "generated restore modes",
-          () -> {
-            BookMode.restore(saved);
-            return null;
-          });
+    ChunkDriver.run(steps, server, mode);
+    steps.rows("generated chests " + mode, () -> GeneratedChests.scan(server, mode, followMode));
+    if (followMode) {
+      steps.rows("generated opened " + mode, () -> GeneratedChests.openWitnesses(server, mode));
     }
+    steps.add("areasecs\t" + mode + "\t" + seconds(startNanos) + "\t" + CAP_SECONDS);
+    steps.flush();
   }
 
   /** Each mode opens its own containers: every container goes to one mode, in turn. */

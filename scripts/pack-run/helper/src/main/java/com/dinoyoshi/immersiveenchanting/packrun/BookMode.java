@@ -8,6 +8,7 @@ final class BookMode {
   static final String[] MODES = {"REPLACE", "REMOVE", "KEEP"};
   private static final String CONFIG = "com.dinoyoshi.immersiveenchanting.config.ServerConfig";
   private static final String LOOT_CONFIG = CONFIG + "$Loot";
+  private static final String FOLLOW_MODE = "worldGenBooksFollowMode";
 
   private BookMode() {}
 
@@ -24,11 +25,20 @@ final class BookMode {
     Reflect.set(mode(), loot(), saved);
   }
 
+  static void setWorldGeneration(String mode, boolean followMode) {
+    set(mode);
+    Reflect.set(followMode(), loot(), followMode);
+  }
+
   private static Object loot() {
     return Reflect.get(Reflect.field(Reflect.type(CONFIG), "loot"), null);
   }
 
   private static Field mode() {
     return Reflect.field(Reflect.type(LOOT_CONFIG), "enchantedBookLootMode");
+  }
+
+  private static Field followMode() {
+    return Reflect.field(Reflect.type(LOOT_CONFIG), FOLLOW_MODE);
   }
 }
