@@ -121,6 +121,11 @@ public final class PackRun {
     switch (stage) {
       case FLAT_MENU:
         if (mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
+          if (SeedSearch.enabled()) {
+            SeedSearch.begin();
+            launchSearchWorld(mc);
+            break;
+          }
           if (SPEED_ONLY) {
             launchSpeedWorld(mc);
             break;
@@ -141,6 +146,10 @@ public final class PackRun {
         break;
       case OTG_MENU:
         if (mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
+          if (SeedSearch.enabled()) {
+            launchSearchWorld(mc);
+            break;
+          }
           String mode = OtgWorld.mode(otgWorldIndex);
           boolean followMode = OtgWorld.followsMode(otgWorldIndex);
           LOGGER.info("Opening generated-area world {}", mode);
@@ -316,6 +325,10 @@ public final class PackRun {
   private void runOtg(Minecraft mc) throws Exception {
     MinecraftServer server = mc.getIntegratedServer();
     steps = new Steps(server, record);
+    if (SeedSearch.enabled()) {
+      runSearch(mc, server);
+      return;
+    }
     if (SPEED_ONLY) {
       runSpeed(server);
       finish(mc);
@@ -328,6 +341,35 @@ public final class PackRun {
       OtgWorld.run(steps, server, otgStart);
     }
     if (index + 1 == 3) {
+      finish(mc);
+    } else {
+      clientWork.add(() -> leaveOtg(mc));
+    }
+  }
+
+  /** Launches the fresh world of the current try, seeded from the try's index. */
+  private void launchSearchWorld(Minecraft mc) {
+    int index = otgWorldIndex;
+    WorldSettings settings =
+        new WorldSettings(SeedSearch.seed(index), GameType.CREATIVE, true, false, otgType());
+    settings.setGeneratorOptions(OtgWorld.GENERATOR_OPTIONS);
+    settings.enableCommands();
+    OtgWorld.forgetFlatWorld();
+    otgStart = System.nanoTime();
+    String name = SeedSearch.worldName(index);
+    LOGGER.info("Opening seed search world {}", index);
+    mc.launchIntegratedServer(name, name, settings);
+    setStage(Stage.OTG_WORLD);
+  }
+
+  /** Makes one try, then stops when it found a library or hit the cap, else moves on. */
+  private void runSearch(Minecraft mc, MinecraftServer server) throws Exception {
+    int index = otgWorldIndex;
+    if (SeedSearch.attempt(steps, server, index)) {
+      SeedSearch.keep(index, steps);
+      finish(mc);
+    } else if (index + 1 >= SeedSearch.tries()) {
+      steps.add("search\tcapped\t" + SeedSearch.tries());
       finish(mc);
     } else {
       clientWork.add(() -> leaveOtg(mc));
