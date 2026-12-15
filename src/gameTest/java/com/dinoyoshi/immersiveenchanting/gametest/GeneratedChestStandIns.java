@@ -58,7 +58,9 @@ final class GeneratedChestStandIns {
     HIGH(14),
     SPILL(-2),
     /** Fills on the chunk's load event, before the load step, outside any population scope. */
-    GENERATED(0);
+    GENERATED(0),
+    /** Fills after the chunk has loaded and populated, outside any population scope. */
+    LATE(12);
 
     final int offset;
 
@@ -176,6 +178,11 @@ final class GeneratedChestStandIns {
         world.getChunkProvider().provideChunk(chunkX + dx, chunkZ + dz);
       }
     }
+  }
+
+  /** Acts for the late point, once the requested chunks have loaded and populated. */
+  static void late(World world, int chunkX, int chunkZ) {
+    stand(world, chunkX, chunkZ, Point.LATE);
   }
 
   /** Records one call of a point, and acts once when the plan's fill point is reached. */
