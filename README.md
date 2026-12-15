@@ -19,16 +19,33 @@ layer can add any enabled enchantment, and the themed layer draws from a
 list that suits each structure.
 
 The server option `enchantedBookLootMode` decides what happens to
-enchanted books that a loot table or a mob's death generates. It defaults
-to `REPLACE`, which gives one Ancient Book per enchantment with the level
-dropped. `REMOVE` deletes the book. `KEEP` leaves it as a vanilla book
-with its level. A kept book can be applied at an anvil, which skips the
+vanilla enchanted books produced by loot tables or mob deaths. It
+defaults to `REPLACE`: each stored enchantment becomes an Ancient Book,
+with its level dropped. `REMOVE` deletes the book. `KEEP` leaves it
+vanilla with its level. An anvil can apply a kept book without the
 table's costs, so `KEEP` may suit a pack that turns off the Ancient Book
-requirement. The mode covers books that other mods add to a mob's drops,
-and books a mod spawns where the mob died. A book that already exists,
-such as one in a chest or an inventory, is never changed. Librarians stop
-selling enchanted books while `disableEnchantedBookTrades` is on, and it
-is on by default.
+requirement. The mode also covers vanilla books that another mod adds to
+a mob's drops or spawns at the mob's death location, subject to the
+limits in `docs/fidelity.md`.
+
+`worldGenBooksFollowMode` is on by default. It applies
+`enchantedBookLootMode` to vanilla enchanted books placed in eligible
+containers during chunk generation, including books placed by structure
+generators. It applies only to newly populated chunks; old containers
+are not scanned. The setting does not control ordinary loot or add
+Ancient Book loot.
+
+Containers that can be safely read are handled during generation. For an
+ordinary Minecraft chest with an unrolled loot table, handling waits
+until its first normal fill. Loot fills first, then unchanged pre-placed
+books follow the current settings. Opening, hopper access or breaking
+the unopened chest can trigger that fill. The mod remembers these chests
+only in memory, so a reload forgets them. See `docs/fidelity.md` for
+supported paths and limits.
+
+Books in player storage, item frames, mob gear or dropped into the world
+are not retrospectively converted. Librarians stop selling enchanted
+books while `disableEnchantedBookTrades` is on, and it is on by default.
 
 Ancient Libraries are generated buildings full of chiseled bookshelves,
 holding books and some Ancient Books. Each of the three kinds has its own

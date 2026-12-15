@@ -68,7 +68,7 @@ These differences are checked by the server scenarios, not the screenshots. The 
 - **Dropped enchantments.** Lunge, Soul Speed, Multishot, Piercing and Quick Charge are in no themed list, because 1.12.2 has none of them. Other enchantments 1.12.2 lacks are never drawn.
 - **Themed picks are filtered by Enabled.** Upstream's themed layer picks from the full list. The port picks only from the list's enchantments that are Enabled when the chest rolls, so a disabled enchantment is never drawn.
 - **Replace converts disabled enchantments.** Replace turns every enchantment stored in a vanilla enchanted book into an Ancient Book and does not check Enabled, so a disabled enchantment can still come out as an Ancient Book. Upstream does the same (`RemoveEnchantedBooksModifier`). Only the flat and themed layers filter by Enabled.
-- **World-folder loot tables are not wrapped (Forge 1.12.2 limit).** Forge fires `LootTableLoadEvent` only for tables built into the game or a mod. It skips tables read from a world's `data/loot_tables/` folder (`ForgeHooks.loadLootTable` fires the event only when `custom` is false), so the wrapper never sees them. An enchanted book written directly into such a table stays a vanilla enchanted book, and no Ancient Books are injected into it. A world-folder table that points to a built-in table with a `loot_table` entry is fine: the built-in table is wrapped, so its books are converted. Upstream's global loot modifiers act on every table, so this is a difference only on 1.12.2.
+- **World-folder loot tables are not wrapped (Forge 1.12.2 limit).** Forge fires `LootTableLoadEvent` only for tables built into the game or a mod. It skips tables read from a world's `data/loot_tables/` folder (`ForgeHooks.loadLootTable` fires the event only when `custom` is false), so the wrapper never sees them. An enchanted book written directly into such a table stays vanilla, and the wrapper adds no Ancient Books to that table's output. A world-folder table that points to a built-in table with a `loot_table` entry still calls the wrapped built-in table; only that nested table's output gets the wrapper behavior. The deferred first-fill path also requires the table attached to the chest to be wrapped, so a chest using a world-folder table is not intercepted for its pre-placed books. Upstream's global loot modifiers act on every table, so this is a difference only on 1.12.2.
 - **Tables edited by LootTweaker keep their loot (fixed in 1.0.1).** Upstream needs no such rule, because its modifiers act on the finished loot. In 1.0.0 the wrapper held no pools of its own, and LootTweaker, which rebuilds a table from its pools at the same lowest priority, could leave an edited table with only the script's additions: no original loot, no converted books and no injected Ancient Books. The wrapper now shares the wrapped table's pool list and the mod loads after LootTweaker. The LootTweaker launch checks this on 0.3.1 and 0.5.1, including a generated stronghold's chests, and the Dregora pack run checks it for dungeon chests, fishing, zombies and champions.
 - **A book with no stored enchantments is dropped.** On a wrapped table, a vanilla enchanted book with nothing stored yields no Ancient Books, so Replace removes it. In 1.12.2, `enchant_randomly` on an `enchanted_book` item writes an `ench` tag, not stored enchantments, so such a book can appear in a hand-written table. Vanilla tables enchant a plain `book` instead, which stores its enchantments.
 - **Replace and inject order.** Upstream does not fix the order between injection and replace, since both global loot modifiers have priority 0. The port injects first and then replaces. The result is the same, because injected books are already Ancient Books and replace only converts vanilla enchanted books.
@@ -76,12 +76,21 @@ These differences are checked by the server scenarios, not the screenshots. The 
 
 ## Generated books (port only)
 
-Upstream has no KEEP mode, and its modifiers act on loot-table output, so a book a mod adds to a drop list is not converted there. KEEP and the mob-drop rule are port additions. `docs/adr/0005-generated-books-follow-the-mode.md` gives the rule.
+Upstream has no KEEP mode, and its modifiers act on loot-table output, so a book a mod adds to a drop list is not converted there. KEEP, the mob-drop rule and the world-generation rule are port additions. `docs/adr/0005-generated-books-follow-the-mode.md` and `docs/adr/0006-world-generation-books.md` give the rules.
 
 - **KEEP mode.** `enchantedBookLootMode` set to `KEEP` leaves generated vanilla enchanted books as they are, with their levels. An anvil can then apply them, which skips the table's costs.
 - **Mob drops.** A book another mod adds to a mob's drops, or spawns where the mob died during its drop event, follows the mode. Player deaths are never converted.
-- **Existing books.** A book that already exists is never changed: one in an inventory, a container, an item frame or a mob's gear, a book a player throws or a broken container spills, a dead player's books, a book a mob picked up, and a chested horse's or llama's contents.
-- **Structure chests.** Books placed straight into a structure's chest at generation stay vanilla.
+- **Existing books.** Apart from the world-generation rule below, a book that already exists is never changed: one in an inventory, a container, an item frame or a mob's gear, a book a player throws or a broken container spills, a dead player's books, a book a mob picked up, and a chested horse's or llama's contents.
+- **World-generation books (1.2.0).** With `worldGenBooksFollowMode` on, vanilla enchanted books placed into a container while its chunk generates follow `enchantedBookLootMode`. No Ancient Books are injected there. `REPLACE` needs a slot for every Ancient Book, or the vanilla book stays.
+- **Chests with a loot table still to roll.** Only an ordinary vanilla chest is covered. Its pre-placed books are handled at its first fill (opening, hopper or breaking), after the loot, with the settings of that moment. There is one attempt.
+- **Accepted limits of the world-generation rule.**
+  - Containers generated before the update, or while the option is off, are never scanned.
+  - Containers that do not take a loot table, such as bookshelves and many modded crates, are never read.
+  - The mod remembers unopened chests only in memory. A reload forgets them, and vanilla saves only the loot table of an unrolled chest, so its pre-placed books are gone.
+  - A modded container that saves its items with an unrolled table keeps them vanilla after a reload.
+  - Structures placed by commands or later ticks, generators without populate events and generators that run after the mod's are not covered.
+  - A book placed by hand in a generated structure cannot be told apart from a generated one.
+  - A mod that writes a container's inventory directly, or fills it without the normal loot fill, is not supported.
 - **Accepted limits of the mob-drop rule.**
   - A book spawned away from the mob's exact spot is left.
   - A book whose content equals one the mob carried is left.
@@ -93,6 +102,18 @@ Upstream has no KEEP mode, and its modifiers act on loot-table output, so a book
   - Other mods' own book items are never converted.
   - Tables read from a world folder, or loaded from files by the Server Resource Loader mod, are not wrapped, because Forge fires no event for them.
   - Champions' CONFIG loot: an entry for a plain book with enchanting turned on drops a plain book, because Champions ignores the enchantment it applies. The plain book is left alone.
+
+### RLCraft Dregora beta 3.1
+
+- Fresh-world scans covered 288 chunks each with `REPLACE`, `REMOVE` and the option off. In Roguelike and Doomlike dungeon areas, `REPLACE` scans found Ancient Books and no vanilla enchanted books; `REMOVE` found neither; with the option off vanilla books were present.
+- One pre-placed-book chest with an unrolled table was opened in each of `REPLACE` and `REMOVE`; neither held a vanilla book afterwards.
+- Recurrent Complex areas held no books in any mode, so this run shows nothing about those areas.
+- The pack run cannot distinguish a converted book from one produced by loot or injection.
+- One 288-chunk run measured 0.18% added generation time.
+
+### Stand-in coverage
+
+Exact slot placement, full-chest behavior, safety cases, hopper access, breaking and reload behavior were covered only by stand-in generators on a test server, not by the pack run.
 
 ## Ancient Libraries
 
