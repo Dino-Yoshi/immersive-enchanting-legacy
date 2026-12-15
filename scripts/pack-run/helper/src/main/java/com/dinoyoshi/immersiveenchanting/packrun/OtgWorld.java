@@ -135,8 +135,9 @@ final class OtgWorld {
           BookMode.setWorldGeneration(mode.equals("OFF") ? "REPLACE" : mode, followMode);
           return null;
         });
-    ChunkDriver.run(steps, server, mode);
+    // The village goes first, as in the seed search: a village is not the same after other areas.
     Villages.Square village = generateVillage(steps, server, mode);
+    ChunkDriver.run(steps, server, mode);
     steps.rows(
         "generated chests " + mode, () -> GeneratedChests.scan(server, mode, followMode, village));
     if (followMode) {
@@ -160,9 +161,10 @@ final class OtgWorld {
     Villages.Square square = null;
     if (village != null) {
       Villages.generate(steps, server, village, "village");
-      boolean library =
-          steps.call(
-              "village library", () -> Villages.holdsLibrary(Villages.pieceNames(server, village)));
+      Set<String> pieces =
+          steps.call("village library", () -> Villages.pieceNames(server, village));
+      steps.add("villagepieces\t" + mode + "\t" + String.join(",", pieces));
+      boolean library = Villages.holdsLibrary(pieces);
       status = library ? "library" : "nolibrary";
       square = new Villages.Square(village);
     }
