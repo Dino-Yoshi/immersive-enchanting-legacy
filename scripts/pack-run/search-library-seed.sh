@@ -18,6 +18,7 @@
 # try cap prints a message and writes no seed.
 #
 #   scripts/pack-run/search-library-seed.sh [--again] [candidate.jar]
+#   PACKRUN_SEED_START=<n>                   the index of the first try (default 0)
 #   PACKRUN_SEED_BATCH=<n>                   tries to a game process (default 8; each world leaves memory)
 #   PACKRUN_SEED_TRIES=<n>                   the cap on tries (default 40, from 1 to 1000)
 #   PACKRUN_TIMEOUT=<seconds>                the game's limit (default 3600; exit 124 when hit)
@@ -90,12 +91,18 @@ echo "== building the helper mod"
 (cd "$repo" && ./gradlew -p "$here/helper" --quiet --console=plain build)
 helper=$here/helper/build/libs/packrun-1.0.0.jar
 
+# The game rewrites some of the instance's files, and a village depends on them. Every batch starts
+# from a fresh copy, as the pack run does, so a seed found here gives the same village there.
+copy_instance() {
+  mkdir -p "$work"
+  rsync -a --delete \
+    --exclude /saves/ --exclude /logs/ --exclude /crash-reports/ --exclude /screenshots/ \
+    --exclude /packrun/ --exclude '/mods/immersiveenchanting-*.jar' --exclude '/mods/packrun-*.jar' \
+    "$instance/" "$work/"
+}
+
 echo "== copying the instance to run/pack/instance"
-mkdir -p "$work"
-rsync -a --delete \
-  --exclude /saves/ --exclude /logs/ --exclude /crash-reports/ --exclude /screenshots/ \
-  --exclude /packrun/ --exclude '/mods/immersiveenchanting-*.jar' --exclude '/mods/packrun-*.jar' \
-  "$instance/" "$work/"
+copy_instance
 
 echo "== checking the pack's mods under test"
 (cd "$work/mods" && sha1sum -c "$here/expected-jars.sha1") ||
@@ -107,6 +114,7 @@ rm -rf "$work"/saves/PackRunSearch-* "$work/logs" "$work/crash-reports" "$work/p
 rm -f "$work"/mods/immersiveenchanting-*.jar "$work"/mods/packrun-*.jar
 cp "$candidate" "$work/mods/"
 cp "$helper" "$work/mods/"
+first=1
 
 natives=$run/natives
 if [ ! -d "$natives" ]; then
@@ -121,12 +129,17 @@ classpath=$(grep -v '^#' "$here/classpath.txt" | sed "s|^|$prism/libraries/|" | 
 
 batch=${PACKRUN_SEED_BATCH:-8}
 echo "== searching up to $tries seeds, $batch to a game process (output in run/pack/game.log)"
-start=0
+start=${PACKRUN_SEED_START:-0}
 began=$(date +%s)
 pieces=$run/library-search-pieces.tsv
 rm -f "$pieces"
 while [ "$start" -lt "$tries" ]; do
-  rm -rf "$work"/saves/PackRunSearch-* "$work/packrun"
+  if [ "$first" = 0 ]; then
+    copy_instance
+    cp "$candidate" "$helper" "$work/mods/"
+  fi
+  first=0
+  rm -rf "$work"/saves/PackRunSearch-* "$work/packrun" "$work/logs" "$work/crash-reports"
   status=0
   # run-headless.sh runs its command from the repo folder, so the game changes into the copy first.
   # shellcheck disable=SC2016 # the inner shell expands $1 and the rest
