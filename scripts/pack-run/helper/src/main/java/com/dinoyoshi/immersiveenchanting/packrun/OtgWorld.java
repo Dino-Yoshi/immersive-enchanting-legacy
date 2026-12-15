@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
@@ -36,6 +37,12 @@ final class OtgWorld {
 
   /** OTG refuses to load a world whose generator options do not hold this mark. */
   static final String GENERATOR_OPTIONS = "OpenTerrainGenerator";
+
+  private static final int VILLAGE_PROBES = 16;
+  private static final int PROBE_STEP = 1500;
+
+  /** The library village of the first world, which the later worlds of this process try first. */
+  private static BlockPos libraryVillage;
 
   static final long CAP_SECONDS = Long.getLong("packrun.otgSeconds", 480L);
   private static final int CONTAINERS = 3;
@@ -149,28 +156,70 @@ final class OtgWorld {
   }
 
   /**
-   * Generates the square around the spawn's nearest village, and records whether the village holds
-   * a library and how long the generation took.
+   * Generates villages near the spawn until one holds a library, and returns the square of the last
+   * one it generated, which is the library's when one was found. A seed does not fix which villages
+   * hold a library, so the run looks for one instead. It records how many villages it tried,
+   * whether the last one holds a library, and how long the generation took.
    */
   private static Villages.Square generateVillage(Steps steps, MinecraftServer server, String mode)
       throws Exception {
     long start = System.nanoTime();
     BlockPos spawn = steps.call("village spawn", () -> server.getWorld(0).getSpawnPoint());
-    BlockPos village = steps.call("village nearest", () -> Villages.nearest(server, spawn));
+    List<BlockPos> tried = new ArrayList<>();
+    BlockPos village = null;
+    boolean library = false;
+    Set<String> pieces = new TreeSet<>();
+    for (int probe = 0; probe < VILLAGE_PROBES && !library; probe++) {
+      BlockPos found = probe == 0 && libraryVillage != null ? libraryVillage : null;
+      if (found == null) {
+        BlockPos from = probeOrigin(spawn, probe);
+        found = steps.call("village nearest " + probe, () -> Villages.nearest(server, from));
+      }
+      if (found == null || seen(tried, found)) {
+        continue;
+      }
+      tried.add(found);
+      village = found;
+      Villages.generate(steps, server, found, "village");
+      BlockPos generated = found;
+      pieces = steps.call("village library", () -> Villages.pieceNames(server, generated));
+      library = Villages.holdsLibrary(pieces);
+    }
     String status = "none";
     Villages.Square square = null;
     if (village != null) {
-      Villages.generate(steps, server, village, "village");
-      Set<String> pieces =
-          steps.call("village library", () -> Villages.pieceNames(server, village));
+      libraryVillage = library ? village : null;
       steps.add("villagepieces\t" + mode + "\t" + String.join(",", pieces));
-      boolean library = Villages.holdsLibrary(pieces);
       status = library ? "library" : "nolibrary";
       square = new Villages.Square(village);
     }
     steps.add("village\t" + mode + "\t" + status);
+    steps.add("villageprobes\t" + mode + "\t" + tried.size());
     steps.add("villagesecs\t" + mode + "\t" + seconds(start));
     return square;
+  }
+
+  /** The first probe starts at the spawn, the others on a widening ring around it. */
+  private static BlockPos probeOrigin(BlockPos spawn, int probe) {
+    if (probe == 0) {
+      return spawn;
+    }
+    double angle = Math.toRadians(45.0 * (probe - 1));
+    int distance = PROBE_STEP * (1 + (probe - 1) / 8);
+    return spawn.add(
+        (int) Math.round(Math.cos(angle) * distance),
+        0,
+        (int) Math.round(Math.sin(angle) * distance));
+  }
+
+  /** A village already generated this world, told by its square of chunks. */
+  private static boolean seen(List<BlockPos> tried, BlockPos village) {
+    for (BlockPos other : tried) {
+      if (new Villages.Square(other).contains(village)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Each mode opens its own containers: every container goes to one mode, in turn. */
