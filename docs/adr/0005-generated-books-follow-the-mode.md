@@ -1,6 +1,6 @@
-# Generated books follow the mode, and existing books never change
+# Generated books follow the mode; other existing books stay unchanged
 
-A vanilla enchanted book that a loot table or a mob's death creates follows `enchantedBookLootMode`. A book that already exists is never changed, whatever the mode. Loot tables are covered by the loot wrapper (ADR 0001). This ADR is the rule for mob drops.
+A vanilla enchanted book that a loot table or a mob's death creates follows `enchantedBookLootMode`. Loot tables are covered by the loot wrapper (ADR 0001). This ADR is the rule for mob drops. Books already in storage or carried by entities remain unchanged, except for the specific generated-container path in ADR 0006: vanilla books placed in eligible containers during chunk population follow the mode when `worldGenBooksFollowMode` is enabled.
 
 On a mob's `LivingDropsEvent`, the drops present when the event starts are noted (by identity, and by a copy of each stack). When the event ends, only the books added since are converted. A book is added when it is a new entity that was not there at the start and whose stack equals none of the noted stacks.
 

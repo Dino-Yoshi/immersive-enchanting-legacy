@@ -66,18 +66,24 @@ The vanilla `enchanted_book` item. Under replace and remove, loot stops producin
 _Avoid_: Ancient Book
 
 **Generated book**:
-A vanilla enchanted book that a loot table or a mob's death creates. The loot mode applies to generated books only.
+A vanilla enchanted book created by loot or a mob death, or placed in an eligible container during chunk generation. World-generation books follow `enchantedBookLootMode` when `worldGenBooksFollowMode` is enabled.
 _Avoid_: new book, loot book
 
 **Never changed**:
-A book that already exists when the mode runs keeps its item, enchantments and levels exactly. Books in an inventory, a container, an item frame, a mob's gear, a book thrown or spilled, and the books a player drops on death are never changed.
+A book outside the defined generated-book paths keeps its item and enchantments, including books in player storage, item frames, mob gear and dropped items.
 _Avoid_: converted, protected
 
 **Mob drop**:
 A drop from a mob's death: from its loot table, added by another mod, or spawned at its spot while its drop event runs. A player's death drops are not mob drops.
 
+**Generation scope**:
+The period when a chunk is populated. Eligible containers found during it can be considered for the world-generation book rule.
+
+**Deferred eligibility**:
+An in-memory record for an eligible generated chest with an unrolled loot table. It lasts only until its first fill or a reload.
+
 **Loot wrapper**:
-A loot table that stands in for a loaded vanilla one and post-filters its generated stacks: it injects Ancient Books and applies the loot mode to generated vanilla enchanted books. It covers chests, fishing and mob loot tables. Books already stored in a container do not pass through it.
+A loot table that stands in for a loaded vanilla one and post-filters its generated stacks, injecting Ancient Books and applying the loot mode to generated vanilla enchanted books. It covers chests, fishing and mob loot tables, and provides the first-fill path for eligible pre-placed books in supported containers.
 _Avoid_: loot modifier, loot hook
 
 **Loot injection**:
