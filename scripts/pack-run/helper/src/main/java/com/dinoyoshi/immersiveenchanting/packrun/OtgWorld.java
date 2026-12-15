@@ -69,22 +69,23 @@ final class OtgWorld {
     Reflect.call(Reflect.type("com.pg85.otg.OTG"), null, "setDimensionsConfig", (Object) null);
   }
 
-  /** The save's world seed, read from the file the run script wrote. Never logged. */
+  /** The library seed, read from the file the run script checks. Never logged. */
   static long seed() {
-    String path = System.getProperty("packrun.seedFile");
+    String path = System.getProperty("packrun.librarySeedFile");
     if (path == null) {
-      throw new IllegalStateException("no packrun.seedFile property");
+      throw new IllegalStateException("no packrun.librarySeedFile property");
     }
     try {
       String text = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
       return Long.parseLong(text.trim());
     } catch (IOException e) {
-      throw new IllegalStateException("no seed file", e);
+      throw new IllegalStateException("no library seed file", e);
     }
   }
 
   /** Checks the existing spawn-side containers in the REPLACE world. */
-  static void run(Steps steps, MinecraftServer server, long startNanos) throws Exception {
+  static void run(Steps steps, MinecraftServer server, long startNanos, Villages.Square village)
+      throws Exception {
     BlockPos spawn = steps.call("otg spawn", () -> server.getWorld(0).getSpawnPoint());
     steps.add("spawn\t" + spawn.getX() + "\t" + spawn.getZ());
     Map<BlockPos, String> found = new LinkedHashMap<>();
@@ -93,7 +94,7 @@ final class OtgWorld {
       BlockPos stood = steps.call("otg teleport " + spot, () -> teleport(server, at));
       steps.add("spot\t" + spot + "\t" + stood.getX() + "\t" + stood.getZ());
       Thread.sleep(SETTLE_MS);
-      found.putAll(steps.call("otg scan " + spot, () -> loots(server)));
+      found.putAll(steps.call("otg scan " + spot, () -> loots(server, village)));
     }
     List<BlockPos> positions = new ArrayList<>(found.keySet());
     List<String> tables = new ArrayList<>(found.values());
@@ -120,8 +121,11 @@ final class OtgWorld {
     }
   }
 
-  /** Generates and scans the pack's areas before opening witnessed tables, in the selected mode. */
-  static void generateAreas(
+  /**
+   * Generates and scans the pack's areas before opening witnessed tables, in the selected mode.
+   * Returns the square of the village, or null when no village is near the spawn.
+   */
+  static Villages.Square generateAreas(
       Steps steps, MinecraftServer server, long startNanos, String mode, boolean followMode)
       throws Exception {
     steps.add("otgopen\t" + seconds(startNanos));
@@ -132,12 +136,39 @@ final class OtgWorld {
           return null;
         });
     ChunkDriver.run(steps, server, mode);
-    steps.rows("generated chests " + mode, () -> GeneratedChests.scan(server, mode, followMode));
+    Villages.Square village = generateVillage(steps, server, mode);
+    steps.rows(
+        "generated chests " + mode, () -> GeneratedChests.scan(server, mode, followMode, village));
     if (followMode) {
       steps.rows("generated opened " + mode, () -> GeneratedChests.openWitnesses(server, mode));
     }
     steps.add("areasecs\t" + mode + "\t" + seconds(startNanos) + "\t" + CAP_SECONDS);
     steps.flush();
+    return village;
+  }
+
+  /**
+   * Generates the square around the spawn's nearest village, and records whether the village holds
+   * a library and how long the generation took.
+   */
+  private static Villages.Square generateVillage(Steps steps, MinecraftServer server, String mode)
+      throws Exception {
+    long start = System.nanoTime();
+    BlockPos spawn = steps.call("village spawn", () -> server.getWorld(0).getSpawnPoint());
+    BlockPos village = steps.call("village nearest", () -> Villages.nearest(server, spawn));
+    String status = "none";
+    Villages.Square square = null;
+    if (village != null) {
+      Villages.generate(steps, server, village, "village");
+      boolean library =
+          steps.call(
+              "village library", () -> Villages.holdsLibrary(Villages.pieceNames(server, village)));
+      status = library ? "library" : "nolibrary";
+      square = new Villages.Square(village);
+    }
+    steps.add("village\t" + mode + "\t" + status);
+    steps.add("villagesecs\t" + mode + "\t" + seconds(start));
+    return square;
   }
 
   /** Each mode opens its own containers: every container goes to one mode, in turn. */
@@ -162,15 +193,16 @@ final class OtgWorld {
 
   /**
    * The loot table of each loaded container that still holds one, by position. The generated areas
-   * are left out: opening their containers would roll their tables before the scan reads them.
+   * and the village are left out: opening their containers would roll their tables before the scan
+   * reads them.
    */
-  private static Map<BlockPos, String> loots(MinecraftServer server) {
+  private static Map<BlockPos, String> loots(MinecraftServer server, Villages.Square village) {
     Map<BlockPos, String> loots = new LinkedHashMap<>();
     for (TileEntity tile : server.getWorld(0).loadedTileEntityList) {
       if (tile instanceof TileEntityLockableLoot) {
         ResourceLocation table = ((TileEntityLockableLoot) tile).getLootTable();
         BlockPos pos = tile.getPos();
-        if (table != null && Areas.typeAt(pos.getX(), pos.getZ()) == null) {
+        if (table != null && Areas.typeAt(pos, village) == null) {
           loots.put(pos, table.toString());
         }
       }

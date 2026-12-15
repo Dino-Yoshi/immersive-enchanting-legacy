@@ -173,4 +173,20 @@ final class Villages {
   private static ChunkProviderServer provider(MinecraftServer server) {
     return (ChunkProviderServer) server.getWorld(0).getChunkProvider();
   }
+
+  /** The chunks a village's generation covers: the village's chunk and RADIUS each side of it. */
+  static final class Square {
+    private final int centreX;
+    private final int centreZ;
+
+    Square(BlockPos village) {
+      this.centreX = village.getX() >> 4;
+      this.centreZ = village.getZ() >> 4;
+    }
+
+    boolean contains(BlockPos pos) {
+      return Math.abs((pos.getX() >> 4) - centreX) <= RADIUS
+          && Math.abs((pos.getZ() >> 4) - centreZ) <= RADIUS;
+    }
+  }
 }
