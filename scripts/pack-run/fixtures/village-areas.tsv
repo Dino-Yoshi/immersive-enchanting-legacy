@@ -1,0 +1,13 @@
+village	REPLACE	library
+villagesecs	REPLACE	41
+generated	REPLACE	village	net.minecraft.tileentity.TileEntityChest	filled	0	2	0	-	27	2	901
+generated	REPLACE	village	net.minecraft.tileentity.TileEntityChest	filled	0	1	1	-	27	2	902
+generated	REPLACE	village	net.minecraft.tileentity.TileEntityFurnace	unchecked	-	-	-	-	3	1	903
+village	REMOVE	library
+villagesecs	REMOVE	39
+generated	REMOVE	village	net.minecraft.tileentity.TileEntityChest	filled	0	0	2	-	27	2	901
+generated	REMOVE	village	net.minecraft.tileentity.TileEntityChest	filled	0	0	0	-	27	0	902
+village	OFF	library
+villagesecs	OFF	40
+generated	OFF	village	net.minecraft.tileentity.TileEntityChest	filled	2	0	0	-	27	2	901
+generated	OFF	village	net.minecraft.tileentity.TileEntityChest	filled	1	0	1	-	27	2	902
