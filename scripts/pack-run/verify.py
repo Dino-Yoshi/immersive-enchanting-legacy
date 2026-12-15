@@ -802,7 +802,53 @@ def read(path):
         return f.read()
 
 
+def speed_record_problems(record_text, game_exit, targets_expected=288):
+    if game_exit != 0:
+        return ["game exited with %d" % game_exit]
+    if record_text is None:
+        return ["speed record is missing"]
+    rows = [line.split("\t", 1) if "\t" in line else [line, ""]
+            for line in record_text.splitlines() if line]
+    values = {row[0]: row[1] for row in rows}
+    problems = ["the speed run did not finish"] if not any(row[0] == "done" for row in rows) else []
+    problems.extend("the speed run stopped: " + row[1] for row in rows if row[0] == "error")
+    required = ("total_ns", "ours_ns", "populate_calls", "disk_calls", "closer_calls",
+                "tick_calls", "targets_done", "mode")
+    missing = [key for key in required if key not in values]
+    if missing:
+        return problems + ["missing " + key for key in missing]
+    if values["mode"] != "REPLACE":
+        problems.append("speed run mode was not REPLACE")
+    try:
+        numbers = {key: int(values[key]) for key in required if key != "mode"}
+    except ValueError:
+        return problems + ["timing values must be integers"]
+    total = numbers["total_ns"]
+    ours = numbers["ours_ns"]
+    if total <= 0 or ours < 0 or ours >= total:
+        problems.append("invalid total or measured nanoseconds")
+    if numbers["populate_calls"] == 0:
+        problems.append("populate wrapper had zero calls")
+    if numbers["closer_calls"] == 0:
+        problems.append("closer wrapper had zero calls")
+    if numbers["targets_done"] != targets_expected:
+        problems.append("completed %d of %d targets" % (numbers["targets_done"], targets_expected))
+    if total > ours >= 0 and ours / (total - ours) > 0.10:
+        problems.append("overhead %.2f%% exceeds 10%%" % (100 * ours / (total - ours)))
+    return problems
+
+
+def speed_main(argv):
+    issues = speed_record_problems(read(argv[2]), int(argv[3]))
+    for issue in issues:
+        print(issue)
+    print("PASS" if not issues else "FAIL: %d problems" % len(issues))
+    return 1 if issues else 0
+
+
 def main(argv):
+    if len(argv) >= 2 and argv[1] == "--speed":
+        return speed_main(argv)
     log_path, record_path, game_exit, crash_dir, scripts_dir = argv[1:6]
     record_text = read(record_path)
     scripts = {table: read(os.path.join(scripts_dir, name)) for table, name in SCRIPTS.items()}
