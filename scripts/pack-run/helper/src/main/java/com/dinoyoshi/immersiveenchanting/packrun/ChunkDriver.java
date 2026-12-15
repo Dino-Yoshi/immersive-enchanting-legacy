@@ -27,6 +27,7 @@ final class ChunkDriver {
   };
 
   private static final Set<ChunkPos> finished = new HashSet<>();
+  private static long generationNanos;
 
   private ChunkDriver() {}
 
@@ -41,17 +42,25 @@ final class ChunkDriver {
         Integer.MAX_VALUE);
   }
 
-  /** Generates every target, then records how many finished. */
-  static void run(Steps steps, MinecraftServer server, String mode) throws Exception {
+  /** The time the last run spent asking for chunks, without the waits between its batches. */
+  static long generationNanos() {
+    return generationNanos;
+  }
+
+  /** Generates every target, then records and returns how many finished. */
+  static long run(Steps steps, MinecraftServer server, String mode) throws Exception {
     List<Areas.Target> targets = Areas.targets();
     finished.clear();
+    generationNanos = 0;
     for (int from = 0; from < targets.size(); from += PER_CALL) {
       List<Areas.Target> batch = targets.subList(from, Math.min(from + PER_CALL, targets.size()));
       steps.call(
           "chunks " + from,
           BATCH_TIMEOUT_SECONDS,
           () -> {
+            long start = System.nanoTime();
             generate(server, batch);
+            generationNanos += System.nanoTime() - start;
             return null;
           });
     }
@@ -60,6 +69,7 @@ final class ChunkDriver {
     if (mode.equals("REPLACE")) {
       steps.add("chunks\t" + done + "\t" + targets.size());
     }
+    return done;
   }
 
   private static boolean isFinished(Areas.Target target) {

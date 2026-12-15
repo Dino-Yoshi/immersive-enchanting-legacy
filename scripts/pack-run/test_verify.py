@@ -13,6 +13,7 @@ from verify import (
     infernal_case_problems,
     item_of,
     summary,
+    speed_record_problems,
     table_book_problems,
 )
 
@@ -1030,6 +1031,7 @@ class InfernalRowsTest(unittest.TestCase):
             ["infernal REMOVE pack tier 2: applied 3 modifiers, which is tier 1, not 2"],
             problems_of(rows))
 
+
     def test_replaceWithTooFewAncientBooksIsReported(self):
         rows = without(good_rows(), "infernaldrop\tREPLACE\tbooks\t3\t") + [
             "infernaldrop\tREPLACE\tbooks\t3\t%s\t29" % SHARPNESS_BOOK]
@@ -1120,6 +1122,39 @@ class InfernalRowsTest(unittest.TestCase):
         self.assertEqual(
             ["tossed book changed in KEEP: %s became nothing" % DROPPED_NBT],
             problems_of(rows))
+
+
+class GenerationSpeedTest(unittest.TestCase):
+    def record(self, **changes):
+        values = dict(total_ns="1000000", ours_ns="50000", populate_calls="288",
+                      disk_calls="40", closer_calls="288", tick_calls="20",
+                      targets_done="288", mode="REPLACE")
+        values.update(changes)
+        return "\n".join("%s\t%s" % item for item in values.items()) + "\ndone\n"
+
+    def test_acceptsAtOrBelowTenPercent(self):
+        self.assertEqual([], speed_record_problems(self.record(ours_ns="90909"), 0))
+
+    def test_rejectsOverTenPercent(self):
+        self.assertIn("overhead 11.11% exceeds 10%",
+                      speed_record_problems(self.record(ours_ns="100000"), 0))
+
+    def test_rejectsZeroPopulateAndCloserCalls(self):
+        self.assertEqual(["populate wrapper had zero calls", "closer wrapper had zero calls"],
+                         speed_record_problems(
+                             self.record(populate_calls="0", closer_calls="0"), 0))
+
+    def test_rejectsMissingTargets(self):
+        self.assertEqual(["completed 287 of 288 targets"],
+                         speed_record_problems(self.record(targets_done="287"), 0))
+
+    def test_rejectsBadTimeAndUnfinishedRun(self):
+        self.assertEqual(["game exited with 1"], speed_record_problems(self.record(), 1))
+        self.assertIn("invalid total or measured nanoseconds",
+                      speed_record_problems(self.record(total_ns="100", ours_ns="100"), 0))
+
+    def test_rejectsMissingTimingFields(self):
+        self.assertIn("missing closer_calls", speed_record_problems("done\n", 0))
 
 
 if __name__ == "__main__":

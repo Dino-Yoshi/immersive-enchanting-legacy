@@ -38,6 +38,7 @@ import org.apache.logging.log4j.Logger;
 public final class PackRun {
 
   static final String WORLD = "packrun";
+  private static final boolean SPEED_ONLY = "1".equals(System.getenv("PACKRUN_SPEED"));
   private static final Logger LOGGER = LogManager.getLogger("packrun");
   private static final int TICKS_IN_WORLD = 400;
   private static final long START_SECONDS = 300L;
@@ -120,6 +121,10 @@ public final class PackRun {
     switch (stage) {
       case FLAT_MENU:
         if (mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
+          if (SPEED_ONLY) {
+            launchSpeedWorld(mc);
+            break;
+          }
           LOGGER.info("Opening the test world");
           WorldSettings settings =
               new WorldSettings(0L, GameType.CREATIVE, false, false, WorldType.FLAT);
@@ -257,6 +262,20 @@ public final class PackRun {
     return type;
   }
 
+  private void launchSpeedWorld(Minecraft mc) {
+    BookMode.setWorldGeneration("REPLACE", true);
+    WorldSettings settings =
+        new WorldSettings(OtgWorld.seed(), GameType.CREATIVE, true, false, otgType());
+    settings.setGeneratorOptions(OtgWorld.GENERATOR_OPTIONS);
+    settings.enableCommands();
+    OtgWorld.forgetFlatWorld();
+    otgStart = System.nanoTime();
+    String name = OtgWorld.worldName(0);
+    LOGGER.info("Opening the generation speed world");
+    mc.launchIntegratedServer(name, name, settings);
+    setStage(Stage.OTG_WORLD);
+  }
+
   private static long seconds(long startNanos) {
     return TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startNanos);
   }
@@ -297,6 +316,11 @@ public final class PackRun {
   private void runOtg(Minecraft mc) throws Exception {
     MinecraftServer server = mc.getIntegratedServer();
     steps = new Steps(server, record);
+    if (SPEED_ONLY) {
+      runSpeed(server);
+      finish(mc);
+      return;
+    }
     int index = otgWorldIndex;
     String mode = OtgWorld.mode(index);
     OtgWorld.generateAreas(steps, server, otgStart, mode, OtgWorld.followsMode(index));
@@ -308,6 +332,22 @@ public final class PackRun {
     } else {
       clientWork.add(() -> leaveOtg(mc));
     }
+  }
+
+  private void runSpeed(MinecraftServer server) throws Exception {
+    BookMode.setWorldGeneration("REPLACE", true);
+    steps.call(
+        "install generation timing",
+        () -> {
+          GenerationSpeed.install();
+          return null;
+        });
+    long done = ChunkDriver.run(steps, server, "REPLACE");
+    for (String row : GenerationSpeed.rows(ChunkDriver.generationNanos(), done)) {
+      steps.add(row);
+    }
+    steps.add("mode\tREPLACE");
+    steps.flush();
   }
 
   /** Leaves one fresh OTG world before the next mode starts in the same game process. */
