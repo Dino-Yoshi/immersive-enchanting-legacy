@@ -39,6 +39,7 @@ final class LootRig {
   private static final AtomicInteger DUNGEON_ROLLS = new AtomicInteger();
   private static final AtomicInteger DEFERRED_ROLLS = new AtomicInteger();
   private static final AtomicReference<String> DEFERRED_TRACE = new AtomicReference<>("none");
+  private static final AtomicReference<Runnable> DEFERRED_HOOK = new AtomicReference<>();
 
   static int dungeonRolls() {
     return DUNGEON_ROLLS.get();
@@ -58,6 +59,14 @@ final class LootRig {
     return DEFERRED_TRACE.get();
   }
 
+  static void armDeferredHook(Runnable hook) {
+    DEFERRED_HOOK.set(hook);
+  }
+
+  static void clearDeferredHook() {
+    DEFERRED_HOOK.set(null);
+  }
+
   @SubscribeEvent
   public void addRiggedLoot(LootTableLoadEvent event) {
     String name = event.getName().toString();
@@ -70,7 +79,26 @@ final class LootRig {
       event.getTable().addPool(pool("deferred_book", Items.ENCHANTED_BOOK, THREE_ENCHANTMENTS));
       event.getTable().addPool(deferredDiagnosticPool());
       event.getTable().addPool(luckPool());
+      event.getTable().addPool(deferredHookPool());
     }
+  }
+
+  private static LootPool deferredHookPool() {
+    LootCondition[] conditions = {
+      (rand, context) -> {
+        Runnable hook = DEFERRED_HOOK.getAndSet(null);
+        if (hook != null) {
+          hook.run();
+        }
+        return false;
+      }
+    };
+    return new LootPool(
+        new LootEntry[0],
+        conditions,
+        new RandomValueRange(1),
+        new RandomValueRange(0),
+        "deferred_hook");
   }
 
   private static LootPool pool(String name, Item item, String storedNbt) {
