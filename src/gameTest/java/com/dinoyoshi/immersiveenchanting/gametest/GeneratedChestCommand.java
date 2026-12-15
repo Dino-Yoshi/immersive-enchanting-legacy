@@ -8,10 +8,13 @@ import com.dinoyoshi.immersiveenchanting.gametest.GeneratedChestStandIns.Point;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import com.dinoyoshi.immersiveenchanting.util.EnchantmentUtil;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.block.BlockChest;
+import net.minecraft.block.BlockHopper;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
@@ -22,12 +25,16 @@ import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityItemFrame;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.ContainerChest;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.tileentity.TileEntityHopper;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.AxisAlignedBB;
@@ -58,7 +65,8 @@ final class GeneratedChestCommand extends CommandBase {
   @Override
   public String getUsage(ICommandSender sender) {
     return "/ietestgen <option|mode|plan|provide|unload|request|place|at|exact|items|exactitems|"
-        + "counts|chests|loot|open|openplayer|retable|rolls|rolltrace|thread|baseline> ...";
+        + "counts|chests|loot|open|openplayer|retable|rolls|rolltrace|thread|baseline|hopper|"
+        + "hopperitems|insertbook|drops> ...";
   }
 
   @Override
@@ -174,6 +182,18 @@ final class GeneratedChestCommand extends CommandBase {
         return;
       case "baseline":
         reply(sender, sub, baselineSnapshot(world, chunkX, chunkZ));
+        return;
+      case "hopper":
+        reply(sender, sub, hopper(world, chunkX, chunkZ));
+        return;
+      case "hopperitems":
+        reply(sender, sub, hopperItems(world, chunkX, chunkZ));
+        return;
+      case "drops":
+        reply(sender, sub, drops(world, chunkX, chunkZ));
+        return;
+      case "insertbook":
+        reply(sender, sub, insertBook(sender, world, chunkX, chunkZ));
         return;
       default:
         throw new WrongUsageException(getUsage(sender));
@@ -449,6 +469,89 @@ final class GeneratedChestCommand extends CommandBase {
       luck.setBaseValue(baseLuck);
     }
     return describe(tile) + " luck=" + before + "/" + player.getLuck();
+  }
+
+  /** Places an empty real hopper below the generated chest. */
+  private static String hopper(WorldServer world, int chunkX, int chunkZ) {
+    Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
+    if (plan == null || !plan.chests.containsKey(Point.LOW)) {
+      return "none";
+    }
+    BlockPos chest = plan.chests.get(Point.LOW);
+    BlockPos hopper = chest.down();
+    world.setBlockToAir(hopper);
+    IBlockState state =
+        Blocks.HOPPER.getDefaultState().withProperty(BlockHopper.FACING, EnumFacing.DOWN);
+    world.setBlockState(hopper, state, 3);
+    TileEntity tile = world.getTileEntity(hopper);
+    return tile instanceof TileEntityHopper ? "placed" : "missing";
+  }
+
+  private static String hopperItems(WorldServer world, int chunkX, int chunkZ) {
+    Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
+    if (plan == null || !plan.chests.containsKey(Point.LOW)) {
+      return "none";
+    }
+    TileEntity tile = world.getTileEntity(plan.chests.get(Point.LOW).down());
+    return tile instanceof IInventory ? describeExact(tile) : "none";
+  }
+
+  /** Inserts a test book through the player's vanilla chest container. */
+  private static String insertBook(ICommandSender sender, WorldServer world, int chunkX, int chunkZ)
+      throws CommandException {
+    TileEntity tile = lowChest(world, chunkX, chunkZ);
+    if (!(tile instanceof TileEntityChest)) {
+      return "none";
+    }
+    EntityPlayerMP player = getCommandSenderAsPlayer(sender);
+    double x = player.posX;
+    double y = player.posY;
+    double z = player.posZ;
+    player.closeScreen();
+    player.setPosition(
+        tile.getPos().getX() + 0.5D, tile.getPos().getY() + 0.5D, tile.getPos().getZ() + 0.5D);
+    player.displayGUIChest((TileEntityChest) tile);
+    ItemStack inserted = LootCommand.vanillaBook();
+    ItemStack moved;
+    try {
+      int inventorySlot = -1;
+      for (int slot = 9; slot < 36; slot++) {
+        if (player.inventory.getStackInSlot(slot).isEmpty()) {
+          inventorySlot = slot;
+          break;
+        }
+      }
+      if (inventorySlot < 0) {
+        throw new CommandException("the test player has no empty main-inventory slot");
+      }
+      player.inventory.setInventorySlotContents(inventorySlot, inserted.copy());
+      Container container = player.openContainer;
+      if (!(container instanceof ContainerChest)) {
+        throw new CommandException("the player did not open a vanilla chest container");
+      }
+      moved = container.transferStackInSlot(player, 27 + inventorySlot - 9);
+    } finally {
+      player.closeScreen();
+      player.connection.setPlayerLocation(x, y, z, player.rotationYaw, player.rotationPitch);
+    }
+    if (moved.isEmpty() || !ItemStack.areItemStacksEqual(inserted, moved)) {
+      throw new CommandException("the vanilla chest container did not accept the player book");
+    }
+    return inserted.serializeNBT().toString();
+  }
+
+  /** Full serialized drop stacks for the generated chest's chunk. */
+  private static String drops(WorldServer world, int chunkX, int chunkZ) {
+    AxisAlignedBB bounds =
+        new AxisAlignedBB(chunkX * 16, 0, chunkZ * 16, chunkX * 16 + 16, 256, chunkZ * 16 + 16);
+    List<String> drops = new ArrayList<>();
+    for (EntityItem drop : world.getEntitiesWithinAABB(EntityItem.class, bounds)) {
+      if (!drop.getItem().isEmpty()) {
+        drops.add(drop.getItem().serializeNBT().toString());
+      }
+    }
+    Collections.sort(drops);
+    return joined(drops);
   }
 
   private static TileEntity lowChest(WorldServer world, int chunkX, int chunkZ) {
