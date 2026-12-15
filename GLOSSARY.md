@@ -80,7 +80,7 @@ A drop from a mob's death: from its loot table, added by another mod, or spawned
 The period when a chunk is populated, from its first populate event to the last world generator. Eligible containers found during it can be considered for the world-generation book rule. Structures built before populate are covered by the fresh chunk's load instead.
 
 **Fresh chunk**:
-A chunk that loads without having been read from disk since its last load, so it was generated. Its eligible containers are also considered when it loads.
+A chunk that loads without having been read from disk since its last load, so it was generated. Its eligible containers are also considered when it loads, and for the next ten seconds.
 _Avoid_: new chunk
 
 **Deferred eligibility**:
