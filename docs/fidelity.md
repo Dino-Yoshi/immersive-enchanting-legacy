@@ -88,7 +88,7 @@ Upstream has no KEEP mode, and its modifiers act on loot-table output, so a book
   - Containers that do not take a loot table, such as bookshelves and many modded crates, are never read.
   - The mod remembers unopened chests only in memory. A reload forgets them, and vanilla saves only the loot table of an unrolled chest, so its pre-placed books are gone.
   - A modded container that saves its items with an unrolled table keeps them vanilla after a reload.
-  - Structures placed by commands or later ticks, and generators that run after the mod's are not covered.
+  - Structures placed by commands or later ticks, generators that run after the mod's, and containers a later step adds to a chunk that has already loaded are not covered.
   - A book placed by hand in a generated structure cannot be told apart from a generated one.
   - A mod that writes a container's inventory directly, or fills it without the normal loot fill, is not supported.
 - **Accepted limits of the mob-drop rule.**
