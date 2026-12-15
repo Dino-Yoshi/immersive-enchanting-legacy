@@ -1,6 +1,8 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.nbt.JsonToNBT;
@@ -27,12 +29,34 @@ final class LootRig {
   static final String DUNGEON = "minecraft:chests/simple_dungeon";
   static final String FISHING = "minecraft:gameplay/fishing";
   static final String STRONGHOLD_CHESTS = "minecraft:chests/stronghold_corridor";
+  static final String DEFERRED = "immersiveenchanting:deferred_mixed";
 
   private static final String BOOK_POOL = "ietest_rig_book";
   private static final String ANCIENT_POOL = "ietest_rig_ancient";
   private static final String THREE_ENCHANTMENTS =
       "{StoredEnchantments:[{id:16s,lvl:2s},{id:21s,lvl:1s},{id:34s,lvl:3s}]}";
   private static final String SHARPNESS_ONE = "{StoredEnchantments:[{id:16s,lvl:1s}]}";
+  private static final AtomicInteger DUNGEON_ROLLS = new AtomicInteger();
+  private static final AtomicInteger DEFERRED_ROLLS = new AtomicInteger();
+  private static final AtomicReference<String> DEFERRED_TRACE = new AtomicReference<>("none");
+
+  static int dungeonRolls() {
+    return DUNGEON_ROLLS.get();
+  }
+
+  static void resetDungeonRolls() {
+    DUNGEON_ROLLS.set(0);
+    DEFERRED_ROLLS.set(0);
+    DEFERRED_TRACE.set("none");
+  }
+
+  static int deferredRolls() {
+    return DEFERRED_ROLLS.get();
+  }
+
+  static String deferredTrace() {
+    return DEFERRED_TRACE.get();
+  }
 
   @SubscribeEvent
   public void addRiggedLoot(LootTableLoadEvent event) {
@@ -40,6 +64,12 @@ final class LootRig {
     if (DUNGEON.equals(name) || FISHING.equals(name) || STRONGHOLD_CHESTS.equals(name)) {
       event.getTable().addPool(pool(BOOK_POOL, Items.ENCHANTED_BOOK, THREE_ENCHANTMENTS));
       event.getTable().addPool(pool(ANCIENT_POOL, ModItems.ANCIENT_BOOK, SHARPNESS_ONE));
+      event.getTable().addPool(luckPool());
+    }
+    if (DEFERRED.equals(name)) {
+      event.getTable().addPool(pool("deferred_book", Items.ENCHANTED_BOOK, THREE_ENCHANTMENTS));
+      event.getTable().addPool(deferredDiagnosticPool());
+      event.getTable().addPool(luckPool());
     }
   }
 
@@ -53,6 +83,67 @@ final class LootRig {
         new RandomValueRange(1),
         new RandomValueRange(0),
         name);
+  }
+
+  private static LootPool luckPool() {
+    LootCondition[] conditions = {
+      (rand, context) -> {
+        DUNGEON_ROLLS.incrementAndGet();
+        return context.getLuck() >= 4.0F;
+      }
+    };
+    LootEntry entry =
+        new LootEntryItem(
+            ModItems.MUSIC_DISC_BIBLIOCLASM,
+            1,
+            0,
+            new LootFunction[0],
+            new LootCondition[0],
+            "ietest_luck_entry");
+    return new LootPool(
+        new LootEntry[] {entry},
+        conditions,
+        new RandomValueRange(1),
+        new RandomValueRange(0),
+        "ietest_luck");
+  }
+
+  private static LootPool deferredDiagnosticPool() {
+    LootCondition[] conditions = {
+      (rand, context) -> {
+        DEFERRED_ROLLS.incrementAndGet();
+        StringBuilder trace =
+            new StringBuilder("dimension=")
+                .append(context.getWorld().provider.getDimension())
+                .append(" caller=");
+        for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+          String className = frame.getClassName();
+          if (className.endsWith("BlockRedstoneComparator")
+              || className.endsWith("BlockChest")
+              || className.endsWith("TileEntityLockableLoot")
+              || className.endsWith("LootTableWrapper")
+              || className.endsWith("LootPool")
+              || className.endsWith("LootTable")) {
+            int separator = className.lastIndexOf('.');
+            trace
+                .append(className.substring(separator + 1))
+                .append('.')
+                .append(frame.getMethodName())
+                .append('>');
+          }
+        }
+        DEFERRED_TRACE.set(trace.toString());
+        return true;
+      }
+    };
+    LootEntry entry =
+        new LootEntryItem(Items.DIAMOND, 1, 0, new LootFunction[0], new LootCondition[0], "entry");
+    return new LootPool(
+        new LootEntry[] {entry},
+        conditions,
+        new RandomValueRange(1),
+        new RandomValueRange(0),
+        "deferred_diagnostic");
   }
 
   private static NBTTagCompound storedBook(String json) {

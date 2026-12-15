@@ -112,6 +112,8 @@ if [ -n "$self_test" ]; then
   check "./gradlew runServerTests runGameTestsNoSme -PgameTestOnly=generated-chest" \
     src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestRuleScenarios.java
   check "./gradlew runServerTests runGameTestsNoSme -PgameTestOnly=generated-chest" \
+    src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestDeferredScenarios.java
+  check "./gradlew runServerTests runGameTestsNoSme -PgameTestOnly=generated-chest" \
     src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestStandIns.java
   check "./gradlew runServerTests -PgameTestOnly=generated-chest" \
     src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestSafetyScenarios.java

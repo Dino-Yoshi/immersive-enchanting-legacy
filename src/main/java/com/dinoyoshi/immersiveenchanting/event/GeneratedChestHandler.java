@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting.event;
 
 import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
+import com.dinoyoshi.immersiveenchanting.loot.DeferredGeneratedBooks;
 import com.dinoyoshi.immersiveenchanting.loot.EnchantedBookLoot;
 import com.dinoyoshi.immersiveenchanting.loot.GeneratedContainer;
 import com.dinoyoshi.immersiveenchanting.loot.GenerationScopes;
@@ -100,7 +101,9 @@ public final class GeneratedChestHandler {
         return;
       }
       for (TileEntity tile : added) {
-        convert(tile);
+        if (!DeferredGeneratedBooks.mark(tile)) {
+          convert(tile);
+        }
       }
     }
 

@@ -8,6 +8,8 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
+import net.minecraft.block.BlockChest;
+import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentData;
@@ -19,6 +21,7 @@ import net.minecraft.item.ItemEnchantedBook;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -65,12 +68,18 @@ final class GeneratedChestStandIns {
     BOOKS,
     /** Places a chest with a vanilla loot table and no items. */
     LOOT,
+    /** Places a vanilla book beside the table before assigning a deterministic test loot table. */
+    MIXED_LOOT,
+    /** Places a book beside a table that fills every remaining ordinary chest slot. */
+    MIXED_FULL,
     /** Places a chest with a book, then a second one with a book at the spill point. */
     SPILL,
     /** Places a chest with a book, then requests the target chunk, which populates inside. */
     NEST,
     /** Requests a throwing inner chunk and catches its failure in the outer stand-in. */
     NEST_CATCH,
+    /** Opens and fills an inner generated chest while the outer scope remains open. */
+    NEST_ACCESS,
     /** Places a chest with a book, then loads the target chunk, which the scenario unloaded. */
     LOAD,
     /** Places a chest with a book, then throws. */
@@ -93,6 +102,10 @@ final class GeneratedChestStandIns {
     String nestedFailure = "none";
     String baselineSnapshot = "none";
     String offThreadSnapshot = "none";
+    String chestAboveBefore = "unknown";
+    boolean chestBlockedBefore;
+    boolean nestedLoadedInOuterScope;
+    int nestedLateBookSlot = -1;
 
     Plan(Point fill, Action action, int targetX, int targetZ, boolean mixed) {
       this.fill = fill;
@@ -121,6 +134,29 @@ final class GeneratedChestStandIns {
 
   static Plan plan(World world, int chunkX, int chunkZ) {
     return PLANS.get(key(world, chunkX, chunkZ));
+  }
+
+  /**
+   * Reads the table and test roll count at provider return, then removes the comparator fixture.
+   */
+  static String observeDeferredReturn(
+      World world, int chunkX, int chunkZ, boolean removeComparator) {
+    Plan plan = plan(world, chunkX, chunkZ);
+    if (plan == null || plan.action != Action.MIXED_LOOT) {
+      return "";
+    }
+    BlockPos pos = plan.chests.get(plan.fill);
+    TileEntity tile = world.getTileEntity(pos);
+    String table = LootCommand.lootTableName(tile);
+    int rolls = LootRig.deferredRolls();
+    if (removeComparator) {
+      world.setBlockState(pos.east(), Blocks.AIR.getDefaultState(), 2);
+    }
+    return "deferredTable="
+        + (table.isEmpty() ? "none" : table)
+        + " deferredRolls="
+        + rolls
+        + (rolls == 0 ? "" : " deferredTrace=" + LootRig.deferredTrace());
   }
 
   static String key(World world, int chunkX, int chunkZ) {
@@ -154,6 +190,12 @@ final class GeneratedChestStandIns {
       case LOOT:
         placeLootChest(world, plan, chunkX, chunkZ, point);
         break;
+      case MIXED_LOOT:
+        placeMixedLootChest(world, plan, chunkX, chunkZ, point);
+        break;
+      case MIXED_FULL:
+        placeMixedFullChest(world, plan, chunkX, chunkZ, point);
+        break;
       case SPILL:
         placeBookChest(world, plan, chunkX, chunkZ, point);
         placeBookChest(world, plan, chunkX, chunkZ, Point.SPILL);
@@ -161,6 +203,33 @@ final class GeneratedChestStandIns {
       case NEST:
         placeBookChest(world, plan, chunkX, chunkZ, point);
         requestChunks(world, plan.targetX, plan.targetZ);
+        break;
+      case NEST_ACCESS:
+        placeBookChest(world, plan, chunkX, chunkZ, point);
+        requestChunks(world, plan.targetX, plan.targetZ);
+        Plan inner = plan(world, plan.targetX, plan.targetZ);
+        if (inner == null || inner.action != Action.MIXED_LOOT) {
+          throw new IllegalStateException("the nested mixed-chest plan is missing");
+        }
+        BlockPos innerPos = inner.chests.get(inner.fill);
+        TileEntity innerTile = world.getTileEntity(innerPos);
+        if (!(innerTile instanceof TileEntityChest)) {
+          throw new IllegalStateException("the nested mixed chest was not placed");
+        }
+        TileEntityChest innerChest = (TileEntityChest) innerTile;
+        innerChest.getStackInSlot(0);
+        int lateBookSlot = 8;
+        while (lateBookSlot < innerChest.getSizeInventory()
+            && !innerChest.getStackInSlot(lateBookSlot).isEmpty()) {
+          lateBookSlot++;
+        }
+        if (lateBookSlot == innerChest.getSizeInventory()) {
+          throw new IllegalStateException("the nested chest has no room for the player book");
+        }
+        innerChest.setInventorySlotContents(lateBookSlot, vanillaBook());
+        inner.baselineSnapshot = snapshot(innerChest);
+        inner.nestedLateBookSlot = lateBookSlot;
+        inner.nestedLoadedInOuterScope = world.loadedTileEntityList.contains(innerChest);
         break;
       case NEST_CATCH:
         placeBookChest(world, plan, chunkX, chunkZ, point);
@@ -220,6 +289,40 @@ final class GeneratedChestStandIns {
     BlockPos pos = pointPos(chunkX, chunkZ, point);
     TileEntityChest chest = placeChest(world, pos);
     chest.setLootTable(new ResourceLocation(LOOT_TABLE), LOOT_SEED);
+    plan.chests.put(point, pos);
+  }
+
+  private static void placeMixedLootChest(
+      World world, Plan plan, int chunkX, int chunkZ, Point point) {
+    BlockPos pos = pointPos(chunkX, chunkZ, point);
+    TileEntityChest chest = placeChest(world, pos);
+    plan.chestAboveBefore = world.getBlockState(pos.up()).toString();
+    plan.chestBlockedBefore = ((BlockChest) Blocks.CHEST).getLockableContainer(world, pos) == null;
+    world.setBlockState(pos.up(), Blocks.AIR.getDefaultState(), 2);
+    BlockPos comparator = pos.east();
+    world.setBlockState(comparator.down(), Blocks.STONE.getDefaultState(), 2);
+    world.setBlockState(
+        comparator,
+        Blocks.UNPOWERED_COMPARATOR
+            .getDefaultState()
+            .withProperty(BlockHorizontal.FACING, EnumFacing.WEST),
+        2);
+    chest.setInventorySlotContents(0, vanillaBook());
+    chest.setInventorySlotContents(3, new ItemStack(Items.ENCHANTED_BOOK));
+    chest.setInventorySlotContents(2, ancientBook(Enchantments.MENDING));
+    chest.setInventorySlotContents(4, new ItemStack(Items.DIAMOND));
+    plan.baselineSnapshot = snapshot(chest);
+    chest.setLootTable(new ResourceLocation(LootRig.DEFERRED), LOOT_SEED);
+    plan.chests.put(point, pos);
+  }
+
+  private static void placeMixedFullChest(
+      World world, Plan plan, int chunkX, int chunkZ, Point point) {
+    BlockPos pos = pointPos(chunkX, chunkZ, point);
+    TileEntityChest chest = placeChest(world, pos);
+    chest.setInventorySlotContents(0, vanillaBook());
+    plan.baselineSnapshot = snapshot(chest);
+    chest.setLootTable(new ResourceLocation("immersiveenchanting:deferred_full"), LOOT_SEED);
     plan.chests.put(point, pos);
   }
 

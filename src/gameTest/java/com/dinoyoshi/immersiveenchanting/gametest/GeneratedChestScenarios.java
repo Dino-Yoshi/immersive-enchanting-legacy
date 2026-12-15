@@ -128,10 +128,19 @@ final class GeneratedChestScenarios {
     query(h, "plan " + OVERWORLD + " " + chunkX + " 1000 " + point.toUpperCase());
   }
 
-  static void request(Harness h, int chunkX) throws Exception {
-    String reply = query(h, "request " + OVERWORLD + " " + chunkX + " 1000");
+  static String request(Harness h, int chunkX) throws Exception {
+    return request(h, chunkX, "request");
+  }
+
+  static String requestKeepingComparator(Harness h, int chunkX) throws Exception {
+    return request(h, chunkX, "requestkeep");
+  }
+
+  private static String request(Harness h, int chunkX, String command) throws Exception {
+    String reply = query(h, command + " " + OVERWORLD + " " + chunkX + " 1000");
     h.check(reply.contains("threw=none"), "the request threw: " + reply);
     h.check(reply.contains("populated=true"), "the chunk is not populated: " + reply);
+    return reply;
   }
 
   /** The stand-in calls of one point, read from a counts reply. */

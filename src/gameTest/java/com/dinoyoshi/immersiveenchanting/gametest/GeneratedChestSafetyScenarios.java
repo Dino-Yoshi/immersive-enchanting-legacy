@@ -489,7 +489,7 @@ final class GeneratedChestSafetyScenarios {
     return query(h, "at " + dim + " " + x + " " + z);
   }
 
-  private static String exactAt(Harness h, int dim, int x, int z) throws Exception {
+  static String exactAt(Harness h, int dim, int x, int z) throws Exception {
     return query(h, "exact " + dim + " " + x + " " + z);
   }
 
@@ -518,24 +518,6 @@ final class GeneratedChestSafetyScenarios {
   }
 
   private static String query(Harness h, String args) throws Exception {
-    String sub = args.split(" ")[0];
-    String prefix = GeneratedChestCommand.REPLY + sub + ": ";
-    h.onClient(
-        () -> {
-          ChatRecorder.clear();
-          return null;
-        });
-    h.runServerCommand("ietestgen " + args);
-    h.awaitUntil("the server to answer " + args, false, () -> replyText(prefix) != null, 200);
-    return h.onClient(() -> replyText(prefix));
-  }
-
-  private static String replyText(String prefix) {
-    for (String text : ChatRecorder.texts()) {
-      if (text.startsWith(prefix)) {
-        return text.substring(prefix.length());
-      }
-    }
-    return null;
+    return GeneratedChestScenarios.query(h, args);
   }
 }

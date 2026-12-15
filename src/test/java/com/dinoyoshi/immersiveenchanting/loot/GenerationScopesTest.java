@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -93,7 +92,7 @@ class GenerationScopesTest {
   }
 
   @Test
-  void discardedInnerCandidatesStayExcludedFromEveryOpenAncestor() {
+  void outerCloseSkipsWhatInnerScopesReturnedOrFailedOn() {
     GenerationScopes<String, Thing> scopes = new GenerationScopes<>();
     List<Thing> loaded = new ArrayList<>();
     scopes.open(OVERWORLD, 1, 1, loaded);
@@ -108,7 +107,8 @@ class GenerationScopesTest {
 
     assertEquals(
         Collections.singletonList(middle), scopes.close(OVERWORLD, 2, 2, loaded, Thing::chunk));
-    assertEquals(Arrays.asList(outer, middle), scopes.close(OVERWORLD, 1, 1, loaded, Thing::chunk));
+    assertEquals(
+        Collections.singletonList(outer), scopes.close(OVERWORLD, 1, 1, loaded, Thing::chunk));
   }
 
   @Test

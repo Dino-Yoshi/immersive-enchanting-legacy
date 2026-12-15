@@ -112,6 +112,26 @@ class BookSlotsTest {
         place(Arrays.asList("ancient:sharpness", "book:protection"), accepting()));
   }
 
+  @Test
+  void onlySelectedOriginalBookSlotsAreConverted() {
+    assertEquals(
+        Collections.singletonMap(1, "ancient:protection"),
+        BookSlots.place(
+            Arrays.asList("book:sharpness", "book:protection", EMPTY),
+            rules(accepting()),
+            Collections.singleton(1)));
+  }
+
+  @Test
+  void selectedBookStaysWhenNormalLootTookItsEmptyDestination() {
+    assertEquals(
+        Collections.emptyMap(),
+        BookSlots.place(
+            Arrays.asList("book:sharpness,protection", "normal-loot", "book:efficiency"),
+            rules(accepting()),
+            Collections.singleton(0)));
+  }
+
   private static BiPredicate<Integer, String> accepting() {
     return (slot, stack) -> true;
   }
@@ -123,42 +143,49 @@ class BookSlotsTest {
 
   private static Map<Integer, String> place(
       List<String> contents, BiPredicate<Integer, String> accepts, boolean removes) {
-    return BookSlots.place(
-        contents,
-        new BookSlots.Rules<String>() {
-          @Override
-          public boolean isVanillaBook(String stack) {
-            return stack.startsWith("book:");
-          }
+    return BookSlots.place(contents, rules(accepts, removes));
+  }
 
-          @Override
-          public List<String> becomes(String book) {
-            String enchantments = book.substring("book:".length());
-            if (removes || enchantments.isEmpty()) {
-              return Collections.emptyList();
-            }
-            List<String> books = new java.util.ArrayList<>();
-            for (String enchantment : enchantments.split(",")) {
-              books.add("ancient:" + enchantment);
-            }
-            return books;
-          }
+  private static BookSlots.Rules<String> rules(BiPredicate<Integer, String> accepts) {
+    return rules(accepts, false);
+  }
 
-          @Override
-          public boolean isEmpty(String stack) {
-            return EMPTY.equals(stack);
-          }
+  private static BookSlots.Rules<String> rules(
+      BiPredicate<Integer, String> accepts, boolean removes) {
+    return new BookSlots.Rules<String>() {
+      @Override
+      public boolean isVanillaBook(String stack) {
+        return stack.startsWith("book:");
+      }
 
-          @Override
-          public String empty() {
-            return EMPTY;
-          }
+      @Override
+      public List<String> becomes(String book) {
+        String enchantments = book.substring("book:".length());
+        if (removes || enchantments.isEmpty()) {
+          return Collections.emptyList();
+        }
+        List<String> books = new java.util.ArrayList<>();
+        for (String enchantment : enchantments.split(",")) {
+          books.add("ancient:" + enchantment);
+        }
+        return books;
+      }
 
-          @Override
-          public boolean accepts(int slot, String stack) {
-            return accepts.test(slot, stack);
-          }
-        });
+      @Override
+      public boolean isEmpty(String stack) {
+        return EMPTY.equals(stack);
+      }
+
+      @Override
+      public String empty() {
+        return EMPTY;
+      }
+
+      @Override
+      public boolean accepts(int slot, String stack) {
+        return accepts.test(slot, stack);
+      }
+    };
   }
 
   private static List<String> apply(List<String> contents, Map<Integer, String> changes) {

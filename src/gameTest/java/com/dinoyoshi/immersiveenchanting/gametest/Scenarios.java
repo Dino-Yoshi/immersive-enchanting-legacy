@@ -102,6 +102,7 @@ final class Scenarios {
     scenarios.addAll(PackIconScenarios.all());
     scenarios.addAll(BookTabScenarios.all());
     scenarios.addAll(GeneratedChestRuleScenarios.noSme());
+    scenarios.addAll(GeneratedChestDeferredScenarios.noSme());
     scenarios.addAll(ControlsHintScenarios.all());
     scenarios.addAll(ReplicateScenarios.all());
     scenarios.addAll(RemovalScenarios.all());

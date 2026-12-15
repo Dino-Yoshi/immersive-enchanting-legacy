@@ -1,0 +1,15 @@
+{
+  "pools": [
+    {
+      "name": "fill_all_empty_slots",
+      "rolls": 26,
+      "entries": [
+        {
+          "type": "item",
+          "name": "minecraft:diamond",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}
