@@ -341,9 +341,10 @@ public final class PackRun {
     }
     int index = otgWorldIndex;
     String mode = OtgWorld.mode(index);
-    OtgWorld.generateAreas(steps, server, otgStart, mode, OtgWorld.followsMode(index));
+    Villages.Square village =
+        OtgWorld.generateAreas(steps, server, otgStart, mode, OtgWorld.followsMode(index));
     if (index == 0) {
-      OtgWorld.run(steps, server, otgStart);
+      OtgWorld.run(steps, server, otgStart, village);
     }
     if (index + 1 == 3) {
       finish(mc);

@@ -2,13 +2,12 @@
 # Starts the real Dregora beta 3.1 pack headless with a candidate jar of this mod, has the pack-run
 # helper roll the dungeon chest, fishing and zombie loot tables and kill champions under each loot
 # source and book mode, and checks that the pack kept its original loot, its added loot and its
-# books. The instance itself is only read: the game runs in a copy under run/pack/instance.
+# books. The OTG worlds use the library seed that search-library-seed.sh wrote to run/pack/. The
+# instance itself is only read: the game runs in a copy under run/pack/instance.
 #
 #   scripts/pack-run/run.sh                    build this repo and run its production jar
 #   scripts/pack-run/run.sh <candidate.jar>    run that jar (a relative path is from your folder)
 #   PACKRUN_INSTANCE=<minecraft dir>           use another instance's minecraft folder
-#   PACKRUN_SEED_SAVE=<save dir>               the save whose seed the OTG world uses
-#                                              (default: the instance's saves/DregoraRL)
 #   PACKRUN_PRISM=<dir>                        Prism's data folder
 #   PACKRUN_JAVA=<java>                        the Java 8 that runs the pack
 #   PACKRUN_TIMEOUT=<seconds>                  game's limit (default 1800; exit 124 when hit)
@@ -27,7 +26,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 prism=${PACKRUN_PRISM:-$HOME/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher}
 instance=${PACKRUN_INSTANCE:-$prism/instances/RLCraft Dregora v1.2.0-beta-3.1/minecraft}
-seed_save=${PACKRUN_SEED_SAVE:-$instance/saves/DregoraRL}
 java=${PACKRUN_JAVA:-$prism/java/jre-legacy/bin/java}
 timeout_seconds=${PACKRUN_TIMEOUT:-1800}
 speed=${PACKRUN_SPEED:-0}
@@ -38,6 +36,7 @@ else
 fi
 run=$repo/run/pack
 work=$run/instance
+library_seed=$run/library-seed.txt
 
 fail() {
   echo "$@" >&2
@@ -60,7 +59,11 @@ if ps -eo comm,args | awk '$1=="java" && / (net.minecraft.launchwrapper.Launch|o
   fail "Minecraft is running; close it first"
 fi
 [ -d "$instance/mods" ] || fail "no instance at $instance"
-[ -f "$seed_save/level.dat" ] || fail "no save at $seed_save (set PACKRUN_SEED_SAVE)"
+# The village area needs the library seed: search-library-seed.sh writes it, and this run reads it by
+# path.
+if python3 "$here/library_seed.py" needs-search "$library_seed" 0; then
+  fail "run the library seed search first"
+fi
 
 if [ -z "$candidate" ]; then
   echo "== building this repo"
@@ -88,10 +91,7 @@ echo "== checking the pack's mods under test"
   fail "a mod under test differs from expected-jars.sha1; the pack run did not start"
 
 echo "== preparing the run"
-# The seed is read here, not printed: the game reads it from the file by path.
 mkdir -p "$run"
-python3 "$here/read_seed.py" "$seed_save/level.dat" "$run/seed.txt" ||
-  fail "could not read the seed from $seed_save/level.dat"
 # Nothing from an earlier run can pass this one: the record, the logs and the crash reports go first.
 if [ "$speed" != 0 ]; then
   rm -rf "$work/saves/PackRun-REPLACE" "$work/logs" "$work/crash-reports" \
@@ -132,7 +132,7 @@ IE_HEADLESS_STRACE=${PACKRUN_STRACE:-1} "$repo/scripts/run-headless.sh" -- \
   sh -c 'cd "$1" && shift && exec "$@"' sh "$work" \
   timeout "$timeout_seconds" env -u HYPRLAND_INSTANCE_SIGNATURE -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE \
   PACKRUN_SPEED="$speed" "$java" -Xms6400m -Xmx7168m -Dpackrun.otgSeconds="$otg_seconds" \
-  -Dpackrun.seedFile="$run/seed.txt" \
+  -Dpackrun.librarySeedFile="$library_seed" \
   -Djava.library.path="$natives" \
   -Dfml.ignoreInvalidMinecraftCertificates=true -Dfml.ignorePatchDiscrepancies=true \
   -cp "$classpath" net.minecraft.launchwrapper.Launch \

@@ -22,6 +22,11 @@ Doomlike-looking area each need a generated container with an enchanted book, va
 REPLACE, no vanilla enchanted book may be left in a read container of those two areas. Recurrent
 Complex areas are reported but not required.
 
+The village area is the nearest village to each generated world's spawn, with its square generated.
+A village without a VillageLargeLibrary is a setup failure, not a pass. REPLACE and REMOVE leave no
+vanilla enchanted book in its chests, and REPLACE must keep some Ancient Books there. OFF keeps
+vanilla books in its chests, so its check can fail.
+
 Each mode also needs a real fishing catch that fired one ItemFishedEvent per catch and gave a drop
 (REPLACE gives Ancient Books and no vanilla enchanted book, REMOVE neither, KEEP vanilla books and no
 Ancient Book), a generated container from the pack's OTG world, and the books tables rolled.
@@ -68,6 +73,12 @@ ROTTEN_FLESH = "minecraft:rotten_flesh"
 # The areas the run generates, by type. Only the first two must hold books.
 GENERATED_AREAS = ("rogue", "doom", "rc")
 REQUIRED_AREAS = ("rogue", "doom")
+GENERATED_WORLDS = ("REPLACE", "REMOVE", "OFF")
+VILLAGE_AREA = "village"
+VILLAGE_SETUP = {
+    "none": "no village near the spawn",
+    "nolibrary": "the village has no VillageLargeLibrary",
+}
 PLAIN_BOOK = "minecraft:book"
 INFERNAL_CASES = ("books", "nobooks", "pack")
 INFERNAL_TIERS = (1, 2, 3)
@@ -725,6 +736,63 @@ def generated_summary(rows):
     return lines
 
 
+def village_status(rows, world):
+    found = [row[2] for row in rows if row[0] == "village" and row[1] == world]
+    return found[0] if found else None
+
+
+def village_chests(rows, world):
+    return [row for row in rows
+            if row[0] == "generated" and row[1] == world and row[2] == VILLAGE_AREA]
+
+
+def village_problems(rows):
+    """The village area of each world. Its nearest village must hold a VillageLargeLibrary, or the
+    setup failed. REPLACE and REMOVE leave no vanilla enchanted book in its chests, and REPLACE
+    keeps Ancient Books there. OFF keeps vanilla books, so its check can fail."""
+    problems = []
+    for world in GENERATED_WORLDS:
+        status = village_status(rows, world)
+        if status is None:
+            problems.append("village row missing for %s world" % world)
+            continue
+        if status != "library":
+            problems.append("setup failure in %s world: %s"
+                            % (world, VILLAGE_SETUP.get(status, "unknown village status")))
+            continue
+        if not any(row[0] == "villagesecs" and row[1] == world for row in rows):
+            problems.append("village time row missing for %s world" % world)
+        chests = village_chests(rows, world)
+        if not chests:
+            problems.append("no generated chest in the village in %s world" % world)
+            continue
+        if world == "OFF":
+            if sum(int(row[5]) for row in chests if row[5] != "-") < 1:
+                problems.append("no vanilla enchanted book in the village chests of OFF world")
+            continue
+        filled = [row for row in chests if row[4] == "filled"]
+        vanilla = sum(int(row[5]) for row in filled)
+        if vanilla:
+            problems.append("%d vanilla enchanted books left in village chests of %s world"
+                            % (vanilla, world))
+        if world == "REPLACE" and sum(int(row[6]) for row in filled) < 1:
+            problems.append("no Ancient Book in the village chests of REPLACE world")
+    return problems
+
+
+def village_summary(rows):
+    lines = []
+    for world in GENERATED_WORLDS:
+        chests = village_chests(rows, world)
+        read = [row for row in chests if row[5] != "-"]
+        seconds = [row[2] for row in rows if row[0] == "villagesecs" and row[1] == world]
+        lines.append("village %s: %s, %d chests, %d vanilla enchanted books, %d Ancient Books, %s s"
+                     % (world.lower(), village_status(rows, world) or "missing", len(chests),
+                        sum(int(row[5]) for row in read), sum(int(row[6]) for row in read),
+                        seconds[0] if seconds else "missing"))
+    return lines
+
+
 def record_checks(rows, scripts):
     added = {table: added_items_for(scripts[table], table) if scripts.get(table) else set()
              for table in (DUNGEON, FISHING, ZOMBIE)}
@@ -742,6 +810,7 @@ def record_checks(rows, scripts):
         + unchanged_problems(rows)
         + otg_problems(rows)
         + generated_problems(rows)
+        + village_problems(rows)
         + vanilla_book_problems(rows)
     )
 
@@ -789,6 +858,7 @@ def summary(record_text, scripts):
     lines += infernal_summary(rows)
     lines += world_summary(rows)
     lines += generated_summary(rows)
+    lines += village_summary(rows)
     lines.append(
         "mods: " + ", ".join("%s %s" % (mod, versions.get(mod, "missing")) for mod in MODS)
     )
