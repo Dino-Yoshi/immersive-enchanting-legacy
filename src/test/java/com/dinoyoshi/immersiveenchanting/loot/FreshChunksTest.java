@@ -20,7 +20,7 @@ class FreshChunksTest {
   @Test
   void chunkReadFromDiskIsNotFresh() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.noteDiskRead(true, OVERWORLD, 1, 1);
+    chunks.noteDiskRead(OVERWORLD, 1, 1);
 
     assertFalse(chunks.takeFresh(true, OVERWORLD, 1, 1));
   }
@@ -28,7 +28,7 @@ class FreshChunksTest {
   @Test
   void diskReadNoteIsForgottenOnceUsed() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.noteDiskRead(true, OVERWORLD, 1, 1);
+    chunks.noteDiskRead(OVERWORLD, 1, 1);
     chunks.takeFresh(true, OVERWORLD, 1, 1);
 
     assertTrue(chunks.takeFresh(true, OVERWORLD, 1, 1));
@@ -39,7 +39,7 @@ class FreshChunksTest {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
     assertTrue(chunks.takeFresh(true, OVERWORLD, 1, 1));
 
-    chunks.noteDiskRead(true, OVERWORLD, 1, 1);
+    chunks.noteDiskRead(OVERWORLD, 1, 1);
 
     assertFalse(chunks.takeFresh(true, OVERWORLD, 1, 1));
   }
@@ -47,7 +47,7 @@ class FreshChunksTest {
   @Test
   void diskReadOfAnotherChunkLeavesThisChunkFresh() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.noteDiskRead(true, OVERWORLD, 2, 2);
+    chunks.noteDiskRead(OVERWORLD, 2, 2);
 
     assertTrue(chunks.takeFresh(true, OVERWORLD, 1, 1));
   }
@@ -55,7 +55,7 @@ class FreshChunksTest {
   @Test
   void diskReadInAnotherWorldLeavesTheSameChunkFresh() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.noteDiskRead(true, NETHER, 1, 1);
+    chunks.noteDiskRead(NETHER, 1, 1);
 
     assertTrue(chunks.takeFresh(true, OVERWORLD, 1, 1));
     assertFalse(chunks.takeFresh(true, NETHER, 1, 1));
@@ -69,19 +69,21 @@ class FreshChunksTest {
   }
 
   @Test
-  void diskReadOffTheServerThreadIsNotNoted() {
+  void diskReadNoteSurvivesAnOffThreadLoadForTheServerThreadLoad() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.noteDiskRead(false, OVERWORLD, 1, 1);
+    chunks.noteDiskRead(OVERWORLD, 1, 1);
 
-    assertTrue(chunks.takeFresh(true, OVERWORLD, 1, 1));
+    assertFalse(chunks.takeFresh(false, OVERWORLD, 1, 1));
+    assertFalse(chunks.takeFresh(true, OVERWORLD, 1, 1));
   }
 
   @Test
-  void loadOffTheServerThreadKeepsTheDiskNoteForTheServerThread() {
+  void diskReadNoteFromAnotherThreadStillMarksTheChunk() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.noteDiskRead(true, OVERWORLD, 1, 1);
+    Thread loader = new Thread(() -> chunks.noteDiskRead(OVERWORLD, 1, 1));
+    loader.start();
+    join(loader);
 
-    assertFalse(chunks.takeFresh(false, OVERWORLD, 1, 1));
     assertFalse(chunks.takeFresh(true, OVERWORLD, 1, 1));
   }
 
@@ -117,6 +119,15 @@ class FreshChunksTest {
 
     assertFalse(chunks.claim(false, chest));
     assertTrue(chunks.claim(true, chest));
+  }
+
+  private static void join(Thread thread) {
+    try {
+      thread.join();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
   }
 
   /** A stand-in for a tile entity. Equal ids are equal tiles, so identity is what matters. */

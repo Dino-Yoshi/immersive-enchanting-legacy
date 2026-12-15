@@ -8,13 +8,13 @@ import java.util.Set;
 
 /**
  * Tells the chunks that were generated apart from those read from disk, and keeps the tile entities
- * that the conversion has handled. Only the server thread may use a chunk or claim a tile. Off that
- * thread, no chunk is fresh and no tile is claimed.
+ * that the conversion has handled. Only the server thread may claim a tile, and off that thread no
+ * chunk is fresh and no tile is claimed.
  *
- * <p>A chunk read from disk is noted before its load event. A load with no note is a fresh chunk,
- * and a note is forgotten once a load uses it, so a chunk loaded again needs a new note. A claimed
- * tile entity is held weakly by identity, so the scope closer and the load step never both handle
- * one container.
+ * <p>A chunk read from disk is noted before its load event, from any thread, since a missed note
+ * would take a disk chunk for a fresh one. A load with no note is a fresh chunk, and a note is
+ * forgotten once a load uses it, so a chunk loaded again needs a new note. A claimed tile entity is
+ * held weakly by identity, so the scope closer and the load step never both handle one container.
  *
  * @param <W> the world type
  * @param <T> the tile entity type
@@ -25,18 +25,16 @@ public final class FreshChunks<W, T> {
   private final Set<ClaimedTile<T>> claimed = new HashSet<>();
   private final ReferenceQueue<T> collected = new ReferenceQueue<>();
 
-  /** Notes that a chunk of the world was read from disk. Nothing is noted off the server thread. */
-  public void noteDiskRead(boolean serverThread, W world, int chunkX, int chunkZ) {
-    if (serverThread) {
-      fromDisk.add(new ChunkKey<>(world, chunkX, chunkZ));
-    }
+  /** Notes that a chunk of the world was read from disk, on whichever thread reads it. */
+  public synchronized void noteDiskRead(W world, int chunkX, int chunkZ) {
+    fromDisk.add(new ChunkKey<>(world, chunkX, chunkZ));
   }
 
   /**
    * Tells whether a chunk that has just loaded was generated, and forgets its disk note. Off the
    * server thread the answer is false and the note is kept for the server thread's load.
    */
-  public boolean takeFresh(boolean serverThread, W world, int chunkX, int chunkZ) {
+  public synchronized boolean takeFresh(boolean serverThread, W world, int chunkX, int chunkZ) {
     if (!serverThread) {
       return false;
     }
