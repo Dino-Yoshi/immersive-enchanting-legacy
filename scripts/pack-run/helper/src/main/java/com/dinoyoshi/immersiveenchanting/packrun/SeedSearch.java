@@ -1,0 +1,172 @@
+package com.dinoyoshi.immersiveenchanting.packrun;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.gen.ChunkProviderServer;
+import net.minecraft.world.gen.structure.MapGenStructure;
+import net.minecraft.world.gen.structure.StructureStart;
+
+/**
+ * Searches test seeds for one whose nearest village holds a VillageLargeLibrary. Each try is one
+ * fresh OTG world, and each try runs on the server thread. The village is the one
+ * getNearestStructurePos returns for "Village", the call that /locate village makes. A square of
+ * chunks around it is generated. The village holds a library when one of its Recurrent Complex
+ * pieces has a structure ID that names VillageLargeLibrary. The seed goes to a private file and is
+ * never printed or logged.
+ */
+final class SeedSearch {
+
+  static final String LIBRARY = "VillageLargeLibrary";
+  private static final String VILLAGE = "Village";
+  private static final String HOOK =
+      "ivorius.reccomplex.world.gen.feature.structure.MapGenStructureHook";
+  private static final String PIECE =
+      "ivorius.reccomplex.world.gen.feature.villages.GenericVillagePiece";
+
+  /** Chunks each side of the village's chunk that are generated. */
+  private static final int RADIUS = 4;
+
+  private static final long ROW_TIMEOUT_SECONDS = 180L;
+  private static final long SEED_BASE = 0x5EEDL;
+  private static final long GOLDEN = 0x9E3779B97F4A7C15L;
+
+  private static long startNanos;
+
+  private SeedSearch() {}
+
+  static boolean enabled() {
+    return Boolean.getBoolean("packrun.search");
+  }
+
+  /** The most tries the search makes before it stops without a seed. */
+  static int tries() {
+    return Integer.getInteger("packrun.search.tries", 40);
+  }
+
+  static void begin() {
+    startNanos = System.nanoTime();
+  }
+
+  static String worldName(int index) {
+    return "PackRunSearch-" + index;
+  }
+
+  /** The seed of one try: a SplitMix64 step over the try's index, so each try differs. */
+  static long seed(int index) {
+    long z = SEED_BASE + (index + 1) * GOLDEN;
+    z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+    z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+    return z ^ (z >>> 31);
+  }
+
+  /** Runs one try, and returns whether the nearest village holds a library. */
+  static boolean attempt(Steps steps, MinecraftServer server, int index) throws Exception {
+    BlockPos spawn = steps.call("search spawn", () -> server.getWorld(0).getSpawnPoint());
+    BlockPos village = steps.call("search village", () -> nearestVillage(server, spawn));
+    String verdict = "novillage";
+    boolean found = false;
+    if (village != null) {
+      int centreX = village.getX() >> 4;
+      int centreZ = village.getZ() >> 4;
+      for (int x = -RADIUS; x <= RADIUS; x++) {
+        int chunkX = centreX + x;
+        steps.call(
+            "search chunks " + x,
+            ROW_TIMEOUT_SECONDS,
+            () -> {
+              generateRow(server, chunkX, centreZ);
+              return null;
+            });
+      }
+      found = steps.call("search library", () -> holdsLibrary(server, village));
+      verdict = found ? "library" : "nolibrary";
+    }
+    steps.add("search\ttry\t" + index + "\t" + verdict);
+    return found;
+  }
+
+  /** Writes the seed file and the result file for the try that found a library. */
+  static void keep(int index, Steps steps) throws IOException {
+    long seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startNanos);
+    Path seedFile = Paths.get(System.getProperty("packrun.search.seedFile"));
+    Files.deleteIfExists(seedFile);
+    Files.createFile(
+        seedFile,
+        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+    Files.write(seedFile, (seed(index) + "\n").getBytes(StandardCharsets.US_ASCII));
+    Path result = Paths.get(System.getProperty("packrun.search.result"));
+    Files.write(
+        result,
+        Arrays.asList("seconds\t" + seconds, "tries\t" + (index + 1)),
+        StandardCharsets.UTF_8);
+    steps.add("search\tfound\t" + (index + 1) + "\t" + seconds);
+  }
+
+  private static BlockPos nearestVillage(MinecraftServer server, BlockPos from) {
+    WorldServer world = server.getWorld(0);
+    return provider(server).getNearestStructurePos(world, VILLAGE, from, false);
+  }
+
+  private static void generateRow(MinecraftServer server, int chunkX, int centreZ) {
+    ChunkProviderServer provider = provider(server);
+    for (int z = -RADIUS; z <= RADIUS; z++) {
+      ChunkDriver.loadAround(provider, chunkX, centreZ + z);
+    }
+  }
+
+  private static boolean holdsLibrary(MinecraftServer server, BlockPos village) throws Exception {
+    Object start =
+        Reflect.call(
+            Reflect.type(HOOK),
+            null,
+            "getStructureStart",
+            villageGenerator(server),
+            new ChunkPos(village));
+    if (start == null) {
+      return false;
+    }
+    Field components = Reflect.field(StructureStart.class, "components", "field_75075_a");
+    Class<?> piece = Reflect.type(PIECE);
+    Field id = Reflect.field(piece, "structureID");
+    for (Object component : (List<?>) components.get(start)) {
+      if (piece.isInstance(component) && String.valueOf(id.get(component)).contains(LIBRARY)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The village structure generator, found among the fields of the chunk generator. */
+  private static MapGenStructure villageGenerator(MinecraftServer server) throws Exception {
+    Object generator =
+        Reflect.field(ChunkProviderServer.class, "chunkGenerator", "field_186029_c")
+            .get(provider(server));
+    for (Class<?> type = generator.getClass(); type != null; type = type.getSuperclass()) {
+      for (Field field : type.getDeclaredFields()) {
+        field.setAccessible(true);
+        Object value = field.get(generator);
+        if (value instanceof MapGenStructure
+            && VILLAGE.equals(((MapGenStructure) value).getStructureName())) {
+          return (MapGenStructure) value;
+        }
+      }
+    }
+    throw new IllegalStateException("no village generator in " + generator.getClass());
+  }
+
+  private static ChunkProviderServer provider(MinecraftServer server) {
+    return (ChunkProviderServer) server.getWorld(0).getChunkProvider();
+  }
+}
