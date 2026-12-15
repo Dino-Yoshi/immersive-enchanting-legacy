@@ -26,8 +26,11 @@ import java.util.Set;
  */
 public final class FreshChunks<W, T> {
 
-  /** The ticks a fresh chunk stays recent: long enough for the generation that built it. */
-  public static final int RECENT_TICKS = 200;
+  /**
+   * The ticks a fresh chunk stays recent: long enough for the generation that built it, too short
+   * for a player.
+   */
+  public static final int RECENT_TICKS = 5;
 
   private final Set<ChunkKey<W>> fromDisk = new HashSet<>();
   private final Map<ChunkKey<W>, Integer> recent = new HashMap<>();
