@@ -137,12 +137,15 @@ final class GenerationSpeed {
     private final Method noteChunkFromDisk;
     private final Method dropScopes;
     private final Method convertFreshChunk;
+    private final Method sweepFreshChunks;
 
     TimedEvents(Class<?> handler) {
       openScope = Reflect.method(handler, PopulateChunkEvent.Pre.class, "openScope");
       noteChunkFromDisk = Reflect.method(handler, ChunkDataEvent.Load.class, "noteChunkFromDisk");
       dropScopes = Reflect.method(handler, TickEvent.ServerTickEvent.class, "dropScopes");
       convertFreshChunk = Reflect.method(handler, ChunkEvent.Load.class, "convertFreshChunk");
+      sweepFreshChunks =
+          Reflect.method(handler, TickEvent.ServerTickEvent.class, "sweepFreshChunks");
     }
 
     @SubscribeEvent
@@ -151,6 +154,17 @@ final class GenerationSpeed {
       LOAD_CALLS.incrementAndGet();
       try {
         Reflect.invoke(convertFreshChunk, null, event);
+      } finally {
+        LOAD_NS.addAndGet(System.nanoTime() - start);
+      }
+    }
+
+    @SubscribeEvent
+    public void sweep(TickEvent.ServerTickEvent event) {
+      long start = System.nanoTime();
+      LOAD_CALLS.incrementAndGet();
+      try {
+        Reflect.invoke(sweepFreshChunks, null, event);
       } finally {
         LOAD_NS.addAndGet(System.nanoTime() - start);
       }
