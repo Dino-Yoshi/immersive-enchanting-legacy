@@ -3,7 +3,7 @@
 # scripts/affected-tests.tsv. A path the table does not know prints the "run everything" commands.
 #
 # Usage: scripts/affected-tests.sh [--base <ref>] [--fail-fast] [--self-test] [path...]
-#   --base       the branch to diff against (default feature/generated-books)
+#   --base       the branch to diff against (default feature/worldgen-books)
 #   --fail-fast  add -PgameTestFailFast=true to the game commands, for merge checks
 #   path...      check these paths instead of the diff against the base
 #   --self-test  check the mapping for a few sample paths and exit
@@ -11,7 +11,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 table="$here/affected-tests.tsv"
-base=feature/generated-books
+base=feature/worldgen-books
 fail_fast=
 self_test=
 paths=()
@@ -99,6 +99,24 @@ if [ -n "$self_test" ]; then
   check "./gradlew runLootTweakerServerTests" \
     src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/LootTweakerScenarios.java
   check "./gradlew runLootTweakerServerTests" src/gameTest/resources/loottweaker/scripts/loot.zs
+  check "./gradlew test runGameTestLaunches runServerTests runLootTweakerServerTests" \
+    src/main/java/com/dinoyoshi/immersiveenchanting/loot/GenerationScopes.java
+  check "./gradlew test runGameTestLaunches runServerTests runLootTweakerServerTests" \
+    src/main/java/com/dinoyoshi/immersiveenchanting/loot/BookSlots.java
+  check "./gradlew test runGameTestLaunches runServerTests runLootTweakerServerTests" \
+    src/main/java/com/dinoyoshi/immersiveenchanting/loot/GeneratedContainer.java
+  check "./gradlew test runGameTestLaunches runServerTests" \
+    src/main/java/com/dinoyoshi/immersiveenchanting/event/GeneratedChestHandler.java
+  check "./gradlew runServerTests -PgameTestOnly=generated-chest" \
+    src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestScenarios.java
+  check "./gradlew runServerTests runGameTestsNoSme -PgameTestOnly=generated-chest" \
+    src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestRuleScenarios.java
+  check "./gradlew runServerTests runGameTestsNoSme -PgameTestOnly=generated-chest" \
+    src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestDeferredScenarios.java
+  check "./gradlew runServerTests runGameTestsNoSme -PgameTestOnly=generated-chest" \
+    src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestStandIns.java
+  check "./gradlew runServerTests -PgameTestOnly=generated-chest" \
+    src/gameTest/java/com/dinoyoshi/immersiveenchanting/gametest/GeneratedChestSafetyScenarios.java
   check "./gradlew runLootTweakerServerTests" libs/test/LootTweaker-0.3.1+MC1.12.2.jar
   check "./gradlew test runGameTestLaunches runServerTests runLootTweakerServerTests" \
     src/main/java/com/dinoyoshi/immersiveenchanting/event/LootTableWrapHandler.java

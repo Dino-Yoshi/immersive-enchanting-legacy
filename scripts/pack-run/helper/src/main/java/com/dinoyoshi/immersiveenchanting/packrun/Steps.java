@@ -36,9 +36,14 @@ final class Steps {
 
   /** Runs one call on the server thread, records how long it took, and returns its value. */
   <T> T call(String name, Callable<T> work) throws Exception {
+    return call(name, CALL_TIMEOUT_SECONDS, work);
+  }
+
+  /** Runs one call on the server thread, waiting at most the given seconds for it to return. */
+  <T> T call(String name, long timeoutSeconds, Callable<T> work) throws Exception {
     lastStep = name;
     long start = System.nanoTime();
-    T value = server.callFromMainThread(work).get(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    T value = server.callFromMainThread(work).get(timeoutSeconds, TimeUnit.SECONDS);
     record.add("time\t" + name + "\t" + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
     Thread.sleep(PAUSE_MS);
     return value;
@@ -47,6 +52,7 @@ final class Steps {
   /** Runs one call that gives record rows, and adds them to the record. */
   void rows(String name, Callable<List<String>> work) throws Exception {
     record.addAll(call(name, work));
+    record.save();
   }
 
   void add(String row) {
@@ -55,6 +61,10 @@ final class Steps {
 
   void addAll(List<String> rows) {
     record.addAll(rows);
+  }
+
+  void flush() {
+    record.save();
   }
 
   /** Runs a step. A failure becomes its error row, and the record is saved when it ends. */

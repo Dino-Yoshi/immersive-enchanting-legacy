@@ -70,10 +70,22 @@ public final class ServerConfig {
 
   public static final class Loot {
 
-    @Config.Comment(
-        "What happens to vanilla enchanted books in loot tables and mob drops. REPLACE turns each one into an Ancient Book per enchantment, with the level dropped. REMOVE deletes them. KEEP leaves them vanilla, with their levels. A kept book can be applied at an anvil, which skips the table's costs. KEEP may suit a pack that turns off the Ancient Book requirement.")
+    @Config.Comment({
+      "What happens to vanilla enchanted books from loot and mob drops.",
+      "REPLACE makes one Ancient Book per enchantment; REMOVE deletes the book.",
+      "KEEP leaves it vanilla. Eligible books placed during chunk generation",
+      "also follow this mode when worldGenBooksFollowMode is enabled."
+    })
     @Config.LangKey("immersiveenchanting.config.enchanted_book_loot_mode")
     public EnchantedBookLootMode enchantedBookLootMode = EnchantedBookLootMode.REPLACE;
+
+    @Config.Comment({
+      "If enabled, eligible vanilla books placed during chunk generation follow",
+      "enchantedBookLootMode. Unopened eligible chests are remembered only in memory",
+      "until first fill; a reload forgets them. Existing containers are not scanned."
+    })
+    @Config.LangKey("immersiveenchanting.config.world_gen_books_follow_mode")
+    public boolean worldGenBooksFollowMode = true;
   }
 
   public static final class Villagers {

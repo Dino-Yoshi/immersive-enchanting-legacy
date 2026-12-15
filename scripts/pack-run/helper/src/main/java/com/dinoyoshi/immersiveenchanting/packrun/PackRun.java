@@ -21,11 +21,10 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
- * Opens a fresh flat world from the main menu, rolls the pack's loot tables after the join (the
- * dungeon chest, fishing and zombies), kills champions, catches fish and checks books in a pickup
- * and a death. Then it leaves for the pack's OTG world, checks the containers it generated, writes
- * the record to {@code packrun/record.tsv} in the game folder as it goes, and quits. The pack run's
- * verifier reads the record and the log.
+ * Opens a fresh flat world from the main menu for the pack's loot tables, Champion and Infernal
+ * Mobs checks, fishing catches, pickups and a death. It then creates three fresh OTG worlds for
+ * generated-area checks under REPLACE, REMOVE and option-off settings. It writes the record to
+ * {@code packrun/record.tsv} in the game folder as it goes, then quits for the verifier.
  *
  * <p>Every stage has a time limit, and a stage that loses its server, its player or its connection
  * fails with an error row that names the stage and the last step.
@@ -39,6 +38,7 @@ import org.apache.logging.log4j.Logger;
 public final class PackRun {
 
   static final String WORLD = "packrun";
+  private static final boolean SPEED_ONLY = "1".equals(System.getenv("PACKRUN_SPEED"));
   private static final Logger LOGGER = LogManager.getLogger("packrun");
   private static final int TICKS_IN_WORLD = 400;
   private static final long START_SECONDS = 300L;
@@ -82,11 +82,13 @@ public final class PackRun {
   private volatile Record record;
   private volatile long stageStart = System.nanoTime();
   private long otgStart;
+  private int otgWorldIndex;
   private int ticks;
 
   @Mod.EventHandler
   public void init(FMLInitializationEvent event) {
     record = new Record(Minecraft.getMinecraft().gameDir);
+    ChunkDriver.register();
     MinecraftForge.EVENT_BUS.register(this);
     startWatchdog();
   }
@@ -119,6 +121,10 @@ public final class PackRun {
     switch (stage) {
       case FLAT_MENU:
         if (mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
+          if (SPEED_ONLY) {
+            launchSpeedWorld(mc);
+            break;
+          }
           LOGGER.info("Opening the test world");
           WorldSettings settings =
               new WorldSettings(0L, GameType.CREATIVE, false, false, WorldType.FLAT);
@@ -135,13 +141,18 @@ public final class PackRun {
         break;
       case OTG_MENU:
         if (mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
-          LOGGER.info("Opening the OTG world");
-          WorldSettings settings = new WorldSettings(0L, GameType.CREATIVE, true, false, otgType());
+          String mode = OtgWorld.mode(otgWorldIndex);
+          boolean followMode = OtgWorld.followsMode(otgWorldIndex);
+          LOGGER.info("Opening generated-area world {}", mode);
+          BookMode.setWorldGeneration(mode.equals("OFF") ? "REPLACE" : mode, followMode);
+          WorldSettings settings =
+              new WorldSettings(OtgWorld.seed(), GameType.CREATIVE, true, false, otgType());
           settings.setGeneratorOptions(OtgWorld.GENERATOR_OPTIONS);
           settings.enableCommands();
           OtgWorld.forgetFlatWorld();
           otgStart = System.nanoTime();
-          mc.launchIntegratedServer(OtgWorld.NAME, OtgWorld.NAME, settings);
+          String worldName = OtgWorld.worldName(otgWorldIndex);
+          mc.launchIntegratedServer(worldName, worldName, settings);
           setStage(Stage.OTG_WORLD);
         }
         break;
@@ -251,6 +262,20 @@ public final class PackRun {
     return type;
   }
 
+  private void launchSpeedWorld(Minecraft mc) {
+    BookMode.setWorldGeneration("REPLACE", true);
+    WorldSettings settings =
+        new WorldSettings(OtgWorld.seed(), GameType.CREATIVE, true, false, otgType());
+    settings.setGeneratorOptions(OtgWorld.GENERATOR_OPTIONS);
+    settings.enableCommands();
+    OtgWorld.forgetFlatWorld();
+    otgStart = System.nanoTime();
+    String name = OtgWorld.worldName(0);
+    LOGGER.info("Opening the generation speed world");
+    mc.launchIntegratedServer(name, name, settings);
+    setStage(Stage.OTG_WORLD);
+  }
+
   private static long seconds(long startNanos) {
     return TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startNanos);
   }
@@ -291,8 +316,47 @@ public final class PackRun {
   private void runOtg(Minecraft mc) throws Exception {
     MinecraftServer server = mc.getIntegratedServer();
     steps = new Steps(server, record);
-    OtgWorld.run(steps, server, otgStart);
-    finish(mc);
+    if (SPEED_ONLY) {
+      runSpeed(server);
+      finish(mc);
+      return;
+    }
+    int index = otgWorldIndex;
+    String mode = OtgWorld.mode(index);
+    OtgWorld.generateAreas(steps, server, otgStart, mode, OtgWorld.followsMode(index));
+    if (index == 0) {
+      OtgWorld.run(steps, server, otgStart);
+    }
+    if (index + 1 == 3) {
+      finish(mc);
+    } else {
+      clientWork.add(() -> leaveOtg(mc));
+    }
+  }
+
+  private void runSpeed(MinecraftServer server) throws Exception {
+    BookMode.setWorldGeneration("REPLACE", true);
+    steps.call(
+        "install generation timing",
+        () -> {
+          GenerationSpeed.install();
+          return null;
+        });
+    long done = ChunkDriver.run(steps, server, "REPLACE");
+    for (String row : GenerationSpeed.rows(ChunkDriver.generationNanos(), done)) {
+      steps.add(row);
+    }
+    steps.add("mode\tREPLACE");
+    steps.flush();
+  }
+
+  /** Leaves one fresh OTG world before the next mode starts in the same game process. */
+  private void leaveOtg(Minecraft mc) {
+    mc.world.sendQuittingDisconnectingPacket();
+    mc.loadWorld((WorldClient) null);
+    mc.displayGuiScreen(new GuiMainMenu());
+    otgWorldIndex++;
+    setStage(Stage.OTG_MENU);
   }
 
   private void fail(Minecraft mc, String message) {

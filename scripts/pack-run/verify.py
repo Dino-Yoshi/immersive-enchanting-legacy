@@ -17,6 +17,11 @@ drops unchanged in every mode. REPLACE turns each enchanted book into Ancient Bo
 book, which catches drops counted again from earlier kills. KEEP leaves them vanilla, and REMOVE
 drops none.
 
+The generated areas need their chunk targets all finished, and a Roguelike-looking and a
+Doomlike-looking area each need a generated container with an enchanted book, vanilla or Ancient. In
+REPLACE, no vanilla enchanted book may be left in a read container of those two areas. Recurrent
+Complex areas are reported but not required.
+
 Each mode also needs a real fishing catch that fired one ItemFishedEvent per catch and gave a drop
 (REPLACE gives Ancient Books and no vanilla enchanted book, REMOVE neither, KEEP vanilla books and no
 Ancient Book), a generated container from the pack's OTG world, and the books tables rolled.
@@ -60,6 +65,9 @@ CHAMPION_CASES = (
     ("BOTH", "plain"), ("BOTH", "stored"), ("BOTH", "empty"), ("BOTH", "unknown"),
 )
 ROTTEN_FLESH = "minecraft:rotten_flesh"
+# The areas the run generates, by type. Only the first two must hold books.
+GENERATED_AREAS = ("rogue", "doom", "rc")
+REQUIRED_AREAS = ("rogue", "doom")
 PLAIN_BOOK = "minecraft:book"
 INFERNAL_CASES = ("books", "nobooks", "pack")
 INFERNAL_TIERS = (1, 2, 3)
@@ -619,6 +627,104 @@ def world_summary(rows):
     return lines
 
 
+def generated_problems(rows):
+    problems = []
+    worlds = ("REPLACE", "REMOVE", "OFF")
+    for world in sorted(worlds):
+        scan = [row for row in rows if row[0] == "generated" and row[1] == world]
+        if not scan:
+            problems.append("generated area rows missing for %s world" % world)
+            continue
+        chunk_rows = [row for row in rows if row[0] == "areachunks" and row[1] == world]
+        if not chunk_rows:
+            problems.append("generated chunk row missing for %s world" % world)
+        elif chunk_rows[0][2] != chunk_rows[0][3]:
+            problems.append("%s of %s chunk targets finished in %s world, expected all"
+                            % (chunk_rows[0][2], chunk_rows[0][3], world))
+        time_rows = [row for row in rows if row[0] == "areasecs" and row[1] == world]
+        if not time_rows:
+            problems.append("generated area time row missing for %s world" % world)
+        elif int(time_rows[0][2]) > int(time_rows[0][3]):
+            problems.append("generated %s world took %s s, over its %s s cap"
+                            % (world, time_rows[0][2], time_rows[0][3]))
+        for area in REQUIRED_AREAS:
+            area_rows = [row for row in scan if row[2] == area]
+            readable = [row for row in area_rows if row[4] == "filled"]
+            if not readable:
+                problems.append("no readable generated container rows in %s areas of %s world"
+                                % (area, world))
+            vanilla = sum(int(row[5]) for row in readable)
+            books = vanilla + sum(int(row[6]) for row in readable)
+            if world == "OFF":
+                if vanilla < 1:
+                    problems.append("no vanilla enchanted book witness in %s areas of OFF world"
+                                    % area)
+            elif vanilla:
+                problems.append("%d vanilla enchanted books left in %s areas of %s world"
+                                % (vanilla, area, world))
+            if world == "REPLACE" and books == 0:
+                problems.append("no generated container holds an enchanted book in the %s areas"
+                                % area)
+        unrolled = [row for row in scan if row[4] == "unrolled"]
+        if not unrolled:
+            problems.append("no unrolled generated table chest in %s world" % world)
+        if world == "OFF":
+            witness = [row for row in unrolled if row[2] in REQUIRED_AREAS
+                       and row[5] != "-" and int(row[5]) > 0]
+            if not witness:
+                problems.append("no pre-placed-book unrolled chest witness in OFF world")
+            if any(row[0] == "opened" and row[1] == "OFF" for row in rows):
+                problems.append("an unrolled table chest was opened in OFF world")
+        else:
+            for row in unrolled:
+                if row[5] != "-" and int(row[5]) > 0:
+                    opened = [entry for entry in rows if entry[0] == "opened"
+                              and entry[1] == world and entry[2] == row[11]]
+                    if not opened:
+                        problems.append("pre-placed-book table chest was not opened in %s world"
+                                        % world)
+        if world in ("REPLACE", "REMOVE"):
+            for row in unrolled:
+                if row[5] != "-" and int(row[5]) > 0:
+                    opened = [entry for entry in rows if entry[0] == "opened"
+                              and entry[1] == world and entry[2] == row[11]]
+                    if opened:
+                        post_vanilla = int(opened[0][3])
+                        # A chest left full may not have had room to convert a book.
+                        if post_vanilla and (world == "REMOVE" or post_vanilla > 1
+                                             or opened[0][6] != "true"):
+                            problems.append("%d vanilla books remain after opening a table chest "
+                                            "in %s world (full=%s)"
+                                            % (post_vanilla, world, opened[0][6]))
+    return problems
+
+
+def generated_summary(rows):
+    lines = []
+    for row in rows:
+        if row[0] == "areachunks":
+            lines.append("generated %s chunk targets finished: %s of %s"
+                         % (row[1], row[2], row[3]))
+    for area in GENERATED_AREAS:
+        for mode in ("REPLACE", "REMOVE", "OFF"):
+            containers = [row for row in rows if row[0] == "generated"
+                          and row[1] == mode and row[2] == area]
+            read = [row for row in containers if row[4] == "filled"]
+            lines.append("generated %s %s areas: %d containers, %d read, %d vanilla "
+                         "enchanted books, %d Ancient Books"
+                         % (mode.lower(), area, len(containers), len(read),
+                            sum(int(row[5]) for row in read),
+                            sum(int(row[6]) for row in read)))
+    unreadable = {row[1] for row in rows if row[0] == "noitems" and len(row) > 1}
+    unreadable.update(
+        row[3] for row in rows
+        if row[0] == "generated"
+        and (row[4] == "unchecked" or (row[4] == "unrolled" and row[5] == "-")))
+    if unreadable:
+        lines.append("unreadable container classes: " + ", ".join(sorted(unreadable)))
+    return lines
+
+
 def record_checks(rows, scripts):
     added = {table: added_items_for(scripts[table], table) if scripts.get(table) else set()
              for table in (DUNGEON, FISHING, ZOMBIE)}
@@ -635,6 +741,7 @@ def record_checks(rows, scripts):
         + table_book_problems(rows)
         + unchanged_problems(rows)
         + otg_problems(rows)
+        + generated_problems(rows)
         + vanilla_book_problems(rows)
     )
 
@@ -681,6 +788,7 @@ def summary(record_text, scripts):
     lines += champion_summary(rows)
     lines += infernal_summary(rows)
     lines += world_summary(rows)
+    lines += generated_summary(rows)
     lines.append(
         "mods: " + ", ".join("%s %s" % (mod, versions.get(mod, "missing")) for mod in MODS)
     )
@@ -694,7 +802,53 @@ def read(path):
         return f.read()
 
 
+def speed_record_problems(record_text, game_exit, targets_expected=288):
+    if game_exit != 0:
+        return ["game exited with %d" % game_exit]
+    if record_text is None:
+        return ["speed record is missing"]
+    rows = [line.split("\t", 1) if "\t" in line else [line, ""]
+            for line in record_text.splitlines() if line]
+    values = {row[0]: row[1] for row in rows}
+    problems = ["the speed run did not finish"] if not any(row[0] == "done" for row in rows) else []
+    problems.extend("the speed run stopped: " + row[1] for row in rows if row[0] == "error")
+    required = ("total_ns", "ours_ns", "populate_calls", "disk_calls", "closer_calls",
+                "tick_calls", "targets_done", "mode")
+    missing = [key for key in required if key not in values]
+    if missing:
+        return problems + ["missing " + key for key in missing]
+    if values["mode"] != "REPLACE":
+        problems.append("speed run mode was not REPLACE")
+    try:
+        numbers = {key: int(values[key]) for key in required if key != "mode"}
+    except ValueError:
+        return problems + ["timing values must be integers"]
+    total = numbers["total_ns"]
+    ours = numbers["ours_ns"]
+    if total <= 0 or ours < 0 or ours >= total:
+        problems.append("invalid total or measured nanoseconds")
+    if numbers["populate_calls"] == 0:
+        problems.append("populate wrapper had zero calls")
+    if numbers["closer_calls"] == 0:
+        problems.append("closer wrapper had zero calls")
+    if numbers["targets_done"] != targets_expected:
+        problems.append("completed %d of %d targets" % (numbers["targets_done"], targets_expected))
+    if total > ours >= 0 and ours / (total - ours) > 0.10:
+        problems.append("overhead %.2f%% exceeds 10%%" % (100 * ours / (total - ours)))
+    return problems
+
+
+def speed_main(argv):
+    issues = speed_record_problems(read(argv[2]), int(argv[3]))
+    for issue in issues:
+        print(issue)
+    print("PASS" if not issues else "FAIL: %d problems" % len(issues))
+    return 1 if issues else 0
+
+
 def main(argv):
+    if len(argv) >= 2 and argv[1] == "--speed":
+        return speed_main(argv)
     log_path, record_path, game_exit, crash_dir, scripts_dir = argv[1:6]
     record_text = read(record_path)
     scripts = {table: read(os.path.join(scripts_dir, name)) for table, name in SCRIPTS.items()}

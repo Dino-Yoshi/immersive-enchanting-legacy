@@ -7,7 +7,7 @@ On `LootTableLoadEvent` (lowest priority) the mod calls `setTable` with a `LootT
 Rejected: rewriting `enchant_*` functions in each table (one-to-many is impossible, `LootEntryItem.functions` is protected), and wrapping each pool entry (needs reflection to list entries, and wraps far more objects than needed).
 
 Consequences:
-- Books stored directly in a container's items, item frames or mob gear are untouched, the same as upstream.
+- Books stored directly in container items do not pass through this wrapper, except eligible books placed during chunk population, which use the verified first-fill path in ADR 0006. Books in item frames, mob gear and other existing storage remain untouched.
 - Injection tables are hardcoded upstream defaults for now. Upstream targets the same two layers; targets and enchantments that 1.12.2 lacks are dropped, not remapped.
 - Villager offers are handled separately: enchanted-book offers are removed only when generated, as upstream does.
 - The mod declares an optional load-after on LootTweaker, so its wrapper goes on last. The wrapper shares the wrapped table's pool list, so a table that LootTweaker edits keeps its original pools, and its loot, conversion and injection still apply. This holds on LootTweaker 0.3.1 and 0.5.1. In 0.5.1 the table is rebuilt by its bundled Daomephsta Loot Shared mod, which sorts before LootTweaker and so before this mod.

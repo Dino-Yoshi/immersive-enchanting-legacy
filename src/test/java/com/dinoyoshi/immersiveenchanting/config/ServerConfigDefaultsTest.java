@@ -41,6 +41,13 @@ class ServerConfigDefaultsTest {
   }
 
   @Test
+  void worldGenBooksFollowTheModeByDefault() {
+    ServerConfig.Loot loot = new ServerConfig.Loot();
+
+    assertTrue(loot.worldGenBooksFollowMode);
+  }
+
+  @Test
   void disablesEnchantedBookTradesByDefault() {
     ServerConfig.Villagers villagers = new ServerConfig.Villagers();
 

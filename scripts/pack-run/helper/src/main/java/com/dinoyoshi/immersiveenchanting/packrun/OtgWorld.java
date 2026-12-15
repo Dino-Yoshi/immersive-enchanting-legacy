@@ -1,5 +1,9 @@
 package com.dinoyoshi.immersiveenchanting.packrun;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -27,8 +31,8 @@ import net.minecraft.world.WorldServer;
  */
 final class OtgWorld {
 
-  static final String NAME = "DregoraRL";
   static final String WORLD_TYPE = "OTG";
+  private static final String[] AREA_MODES = {"REPLACE", "REMOVE", "OFF"};
 
   /** OTG refuses to load a world whose generator options do not hold this mark. */
   static final String GENERATOR_OPTIONS = "OpenTerrainGenerator";
@@ -42,6 +46,21 @@ final class OtgWorld {
 
   private OtgWorld() {}
 
+  static String mode(int index) {
+    if (index < 0 || index >= AREA_MODES.length) {
+      throw new IllegalArgumentException("no generated-area mode " + index);
+    }
+    return AREA_MODES[index];
+  }
+
+  static String worldName(int index) {
+    return "PackRun-" + mode(index);
+  }
+
+  static boolean followsMode(int index) {
+    return index < 2;
+  }
+
   /**
    * Forgets the dimension settings that the flat world left in OTG, as its own screen does. Without
    * it the new world would reuse them and find no preset. Runs before the world is launched.
@@ -50,17 +69,29 @@ final class OtgWorld {
     Reflect.call(Reflect.type("com.pg85.otg.OTG"), null, "setDimensionsConfig", (Object) null);
   }
 
-  /** Runs off the server thread; every call on the server thread is a short step of its own. */
+  /** The save's world seed, read from the file the run script wrote. Never logged. */
+  static long seed() {
+    String path = System.getProperty("packrun.seedFile");
+    if (path == null) {
+      throw new IllegalStateException("no packrun.seedFile property");
+    }
+    try {
+      String text = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
+      return Long.parseLong(text.trim());
+    } catch (IOException e) {
+      throw new IllegalStateException("no seed file", e);
+    }
+  }
+
+  /** Checks the existing spawn-side containers in the REPLACE world. */
   static void run(Steps steps, MinecraftServer server, long startNanos) throws Exception {
+    BlockPos spawn = steps.call("otg spawn", () -> server.getWorld(0).getSpawnPoint());
+    steps.add("spawn\t" + spawn.getX() + "\t" + spawn.getZ());
     Map<BlockPos, String> found = new LinkedHashMap<>();
     for (int spot = 0; spot < SPOTS && found.size() < CONTAINERS && !expired(startNanos); spot++) {
       int at = spot;
-      steps.call(
-          "otg teleport " + spot,
-          () -> {
-            teleport(server, at);
-            return null;
-          });
+      BlockPos stood = steps.call("otg teleport " + spot, () -> teleport(server, at));
+      steps.add("spot\t" + spot + "\t" + stood.getX() + "\t" + stood.getZ());
       Thread.sleep(SETTLE_MS);
       found.putAll(steps.call("otg scan " + spot, () -> loots(server)));
     }
@@ -71,6 +102,7 @@ final class OtgWorld {
     } else {
       steps.add("otgsecs\t" + seconds(startNanos));
     }
+    steps.addAll(UnrolledItems.unreadableRows());
     Object saved = steps.call("otg modes", BookMode::save);
     try {
       for (int mode = 0; mode < BookMode.MODES.length; mode++) {
@@ -88,6 +120,26 @@ final class OtgWorld {
     }
   }
 
+  /** Generates and scans the pack's areas before opening witnessed tables, in the selected mode. */
+  static void generateAreas(
+      Steps steps, MinecraftServer server, long startNanos, String mode, boolean followMode)
+      throws Exception {
+    steps.add("otgopen\t" + seconds(startNanos));
+    steps.call(
+        "generated set",
+        () -> {
+          BookMode.setWorldGeneration(mode.equals("OFF") ? "REPLACE" : mode, followMode);
+          return null;
+        });
+    ChunkDriver.run(steps, server, mode);
+    steps.rows("generated chests " + mode, () -> GeneratedChests.scan(server, mode, followMode));
+    if (followMode) {
+      steps.rows("generated opened " + mode, () -> GeneratedChests.openWitnesses(server, mode));
+    }
+    steps.add("areasecs\t" + mode + "\t" + seconds(startNanos) + "\t" + CAP_SECONDS);
+    steps.flush();
+  }
+
   /** Each mode opens its own containers: every container goes to one mode, in turn. */
   private static List<BlockPos> ownShare(List<BlockPos> positions, int mode) {
     List<BlockPos> own = new ArrayList<>();
@@ -97,7 +149,7 @@ final class OtgWorld {
     return own;
   }
 
-  private static void teleport(MinecraftServer server, int spot) {
+  private static BlockPos teleport(MinecraftServer server, int spot) {
     WorldServer world = server.getWorld(0);
     EntityPlayerMP player = (EntityPlayerMP) server.getPlayerList().getPlayers().get(0);
     BlockPos spawn = world.getSpawnPoint();
@@ -105,16 +157,21 @@ final class OtgWorld {
     int z = spawn.getZ();
     BlockPos ground = world.getTopSolidOrLiquidBlock(new BlockPos(x, 0, z));
     player.setPositionAndUpdate(x + 0.5, ground.getY(), z + 0.5);
+    return new BlockPos(x, ground.getY(), z);
   }
 
-  /** The loot table of each loaded container that still holds one, by position. */
+  /**
+   * The loot table of each loaded container that still holds one, by position. The generated areas
+   * are left out: opening their containers would roll their tables before the scan reads them.
+   */
   private static Map<BlockPos, String> loots(MinecraftServer server) {
     Map<BlockPos, String> loots = new LinkedHashMap<>();
     for (TileEntity tile : server.getWorld(0).loadedTileEntityList) {
       if (tile instanceof TileEntityLockableLoot) {
         ResourceLocation table = ((TileEntityLockableLoot) tile).getLootTable();
-        if (table != null) {
-          loots.put(tile.getPos(), table.toString());
+        BlockPos pos = tile.getPos();
+        if (table != null && Areas.typeAt(pos.getX(), pos.getZ()) == null) {
+          loots.put(pos, table.toString());
         }
       }
     }
@@ -169,8 +226,28 @@ final class OtgWorld {
     if (table == null) {
       return new Opening(false, Collections.emptyList());
     }
+    UnrolledItems.Counts before = UnrolledItems.count(container);
     container.fillWithLoot(FlatRolls.player(server));
-    return new Opening(true, contents(container, mode, table.toString()));
+    List<String> rows = new ArrayList<>();
+    rows.add(
+        "preroll\t"
+            + mode
+            + "\t"
+            + container.getClass().getName()
+            + "\t"
+            + table
+            + "\t"
+            + areaOf(pos)
+            + "\t"
+            + UnrolledItems.cells(before));
+    rows.addAll(contents(container, mode, table.toString()));
+    return new Opening(true, rows);
+  }
+
+  /** The area a position is in, or "spawn" for a container the spot loop found outside them. */
+  private static String areaOf(BlockPos pos) {
+    String type = Areas.typeAt(pos.getX(), pos.getZ());
+    return type == null ? "spawn" : type;
   }
 
   /** What one container gave: whether it was opened, and its record rows. */

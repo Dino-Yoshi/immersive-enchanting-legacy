@@ -33,6 +33,9 @@ public final class DedicatedServerHooks {
   @Mod.EventHandler
   public void preInit(FMLPreInitializationEvent event) {
     MinecraftForge.EVENT_BUS.register(new LootRig());
+    if (Boolean.getBoolean(GeneratedChestStandIns.PROPERTY)) {
+      GeneratedChestStandIns.register();
+    }
   }
 
   @Mod.EventHandler
@@ -43,6 +46,7 @@ public final class DedicatedServerHooks {
     event.registerServerCommand(new CatchCommand());
     event.registerServerCommand(new TradeCommand());
     event.registerServerCommand(new LibraryTestCommand());
+    event.registerServerCommand(new GeneratedChestCommand());
     event.registerServerCommand(new MobDropCommand());
     event.registerServerCommand(new SpawnedDropCommand());
   }
