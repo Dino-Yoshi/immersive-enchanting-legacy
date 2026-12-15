@@ -21,8 +21,8 @@ import java.util.function.ToLongFunction;
  * elements, and additions made while tiles tick go to another list. Both fail safe: the container
  * is not converted.
  *
- * <p>Nested scopes may hand the same element to two closes. Converting is idempotent, so no element
- * is claimed by one scope only.
+ * <p>An element that one close returned is excluded from the scopes around it, so nothing is
+ * handled twice: a player may have used the container in between.
  *
  * @param <W> the world type
  * @param <T> the element type
@@ -49,9 +49,9 @@ public final class GenerationScopes<W, T> {
   }
 
   /**
-   * Closes the topmost scope for the chunk and returns the elements it added, in list order. Scopes
-   * above it are discarded unprocessed. With no matching scope, nothing changes and nothing is
-   * returned.
+   * Closes the topmost scope for the chunk and returns the elements it added, in list order, less
+   * those an inner close already returned. Scopes above it are discarded unprocessed. With no
+   * matching scope, nothing changes and nothing is returned.
    */
   public List<T> close(
       W world, int chunkX, int chunkZ, List<T> loaded, ToLongFunction<T> chunkKeyOf) {
@@ -63,11 +63,12 @@ public final class GenerationScopes<W, T> {
     for (int i = scope.windowStart(); i < loaded.size(); i++) {
       T element = loaded.get(i);
       if (!scope.remembered.contains(element)
-          && !scope.discarded.contains(element)
+          && !scope.excluded.contains(element)
           && !scope.fromDisk.contains(chunkKeyOf.applyAsLong(element))) {
         added.add(element);
       }
     }
+    excludeFromOpen(scope.world, added);
     return added;
   }
 
@@ -97,25 +98,26 @@ public final class GenerationScopes<W, T> {
         if (discarded != found) {
           // An unmatched inner scope failed: exclude its new elements from every ancestor in
           // the same world, including containers spilled into neighboring chunks.
+          List<T> failed = new ArrayList<>(discarded.excluded);
           for (int j = discarded.windowStart(); j < discarded.loaded.size(); j++) {
             T element = discarded.loaded.get(j);
             if (!discarded.remembered.contains(element)) {
-              for (Scope<W, T> ancestor : open) {
-                if (ancestor.world == discarded.world) {
-                  ancestor.discarded.add(element);
-                }
-              }
+              failed.add(element);
             }
           }
-          for (Scope<W, T> ancestor : open) {
-            if (ancestor.world == discarded.world) {
-              ancestor.discarded.addAll(discarded.discarded);
-            }
-          }
+          excludeFromOpen(discarded.world, failed);
         }
       }
     }
     return found;
+  }
+
+  private void excludeFromOpen(W world, List<T> elements) {
+    for (Scope<W, T> scope : open) {
+      if (scope.world == world) {
+        scope.excluded.addAll(elements);
+      }
+    }
   }
 
   /** What one open scope remembers. */
@@ -124,7 +126,7 @@ public final class GenerationScopes<W, T> {
     final long chunk;
     final int openSize;
     final Set<T> remembered = Collections.newSetFromMap(new IdentityHashMap<>());
-    final Set<T> discarded = Collections.newSetFromMap(new IdentityHashMap<>());
+    final Set<T> excluded = Collections.newSetFromMap(new IdentityHashMap<>());
     final Set<Long> fromDisk = new HashSet<>();
     final List<T> loaded;
 
