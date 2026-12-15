@@ -11,13 +11,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import net.minecraft.block.BlockChest;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityItemFrame;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
@@ -25,6 +29,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
@@ -52,8 +57,8 @@ final class GeneratedChestCommand extends CommandBase {
 
   @Override
   public String getUsage(ICommandSender sender) {
-    return "/ietestgen <option|mode|plan|provide|unload|request|place|at|exact|items|exactitems|counts|chests|loot"
-        + "|open|thread|baseline> ...";
+    return "/ietestgen <option|mode|plan|provide|unload|request|place|at|exact|items|exactitems|"
+        + "counts|chests|loot|open|openplayer|retable|rolls|rolltrace|thread|baseline> ...";
   }
 
   @Override
@@ -64,8 +69,13 @@ final class GeneratedChestCommand extends CommandBase {
   @Override
   public void execute(MinecraftServer server, ICommandSender sender, String[] args)
       throws CommandException {
-    requireArgs(sender, args, 2);
     String sub = args[0];
+    if ("rolltrace".equals(sub)) {
+      requireArgs(sender, args, 1);
+      reply(sender, sub, LootRig.deferredTrace());
+      return;
+    }
+    requireArgs(sender, args, 2);
     if ("option".equals(sub)) {
       ServerConfig.loot.worldGenBooksFollowMode = Boolean.parseBoolean(args[1]);
       reply(sender, sub, "option " + ServerConfig.loot.worldGenBooksFollowMode);
@@ -74,6 +84,16 @@ final class GeneratedChestCommand extends CommandBase {
     if ("mode".equals(sub)) {
       ServerConfig.loot.enchantedBookLootMode = EnchantedBookLootMode.valueOf(args[1]);
       reply(sender, sub, "mode " + ServerConfig.loot.enchantedBookLootMode);
+      return;
+    }
+    if ("rolls".equals(sub)) {
+      if ("reset".equals(args[1])) {
+        LootRig.resetDungeonRolls();
+      }
+      reply(
+          sender,
+          sub,
+          "dungeon=" + LootRig.dungeonRolls() + " deferred=" + LootRig.deferredRolls());
       return;
     }
     WorldServer world = server.getWorld(parseInt(args[1]));
@@ -116,7 +136,13 @@ final class GeneratedChestCommand extends CommandBase {
         reply(sender, sub, unload(world, chunkX, chunkZ));
         return;
       case "request":
-        reply(sender, sub, request(world, chunkX, chunkZ, args));
+        reply(sender, sub, request(world, chunkX, chunkZ, args, true));
+        return;
+      case "requestkeep":
+        reply(sender, sub, request(world, chunkX, chunkZ, args, false));
+        return;
+      case "comparator":
+        reply(sender, sub, comparator(world, chunkX, chunkZ));
         return;
       case "counts":
         reply(sender, sub, counts(world, chunkX, chunkZ));
@@ -135,6 +161,13 @@ final class GeneratedChestCommand extends CommandBase {
         return;
       case "open":
         reply(sender, sub, open(world, chunkX, chunkZ));
+        return;
+      case "openplayer":
+        reply(sender, sub, openPlayer(sender, world, chunkX, chunkZ));
+        return;
+      case "retable":
+        requireArgs(sender, args, 5);
+        reply(sender, sub, retable(world, chunkX, chunkZ, args[4]));
         return;
       case "thread":
         reply(sender, sub, threadSnapshot(world, chunkX, chunkZ));
@@ -199,7 +232,8 @@ final class GeneratedChestCommand extends CommandBase {
   }
 
   /** Requests the chunk and its neighbours, and reports the chunk's state in the same command. */
-  private static String request(WorldServer world, int chunkX, int chunkZ, String[] args)
+  private static String request(
+      WorldServer world, int chunkX, int chunkZ, String[] args, boolean removeComparator)
       throws CommandException {
     String threw;
     try {
@@ -209,6 +243,11 @@ final class GeneratedChestCommand extends CommandBase {
       threw = e.getClass().getSimpleName();
     }
     String text = "threw=" + threw + " " + chunkState(world, chunkX, chunkZ);
+    String deferred =
+        GeneratedChestStandIns.observeDeferredReturn(world, chunkX, chunkZ, removeComparator);
+    if (!deferred.isEmpty()) {
+      text += " " + deferred;
+    }
     if (args.length > 5) {
       BlockPos pos = new BlockPos(parseInt(args[4]), CHEST_Y, parseInt(args[5]));
       loaded(world, pos.getX() >> 4, pos.getZ() >> 4);
@@ -218,9 +257,44 @@ final class GeneratedChestCommand extends CommandBase {
     return text;
   }
 
+  private static String comparator(WorldServer world, int chunkX, int chunkZ) {
+    Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
+    if (plan == null) {
+      return "no plan";
+    }
+    BlockPos pos = plan.chests.get(plan.fill).east();
+    BlockPos chestPos = pos.west();
+    boolean blockedBefore =
+        ((BlockChest) Blocks.CHEST).getLockableContainer(world, chestPos) == null;
+    world.updateComparatorOutputLevel(chestPos, Blocks.CHEST);
+    return "aboveBefore="
+        + plan.chestAboveBefore
+        + " blockedAtPlacement="
+        + plan.chestBlockedBefore
+        + " blockedNow="
+        + blockedBefore
+        + " table="
+        + (LootCommand.lootTableName(world.getTileEntity(chestPos)).isEmpty()
+            ? "none"
+            : LootCommand.lootTableName(world.getTileEntity(chestPos)));
+  }
+
   private static String provide(WorldServer world, int chunkX, int chunkZ) {
     world.getChunkProvider().provideChunk(chunkX, chunkZ);
     return chunkState(world, chunkX, chunkZ);
+  }
+
+  private static String retable(WorldServer world, int chunkX, int chunkZ, String table) {
+    Plan plan = GeneratedChestStandIns.plan(world, chunkX, chunkZ);
+    if (plan == null) {
+      return "no plan";
+    }
+    TileEntity tile = world.getTileEntity(plan.chests.get(plan.fill));
+    if (!(tile instanceof TileEntityChest)) {
+      return "no chest";
+    }
+    ((TileEntityChest) tile).setLootTable(new ResourceLocation(table), 20261214L);
+    return "retabled=" + table;
   }
 
   /** Saves and unloads a loaded chunk, so the next load reads it from disk. */
@@ -259,6 +333,10 @@ final class GeneratedChestCommand extends CommandBase {
           .append(plan.calls.getOrDefault(point, 0));
     }
     text.append(" nested=").append(plan.nestedFailure);
+    if (plan.nestedLateBookSlot >= 0) {
+      text.append(" nestedLoadedInOuterScope=").append(plan.nestedLoadedInOuterScope);
+      text.append(" lateBookSlot=").append(plan.nestedLateBookSlot);
+    }
     return text.toString();
   }
 
@@ -352,6 +430,25 @@ final class GeneratedChestCommand extends CommandBase {
     }
     ((TileEntityChest) tile).fillWithLoot(null);
     return describe(tile);
+  }
+
+  private static String openPlayer(ICommandSender sender, WorldServer world, int chunkX, int chunkZ)
+      throws CommandException {
+    TileEntity tile = lowChest(world, chunkX, chunkZ);
+    if (!(tile instanceof TileEntityChest)) {
+      return "none";
+    }
+    EntityPlayer player = getCommandSenderAsPlayer(sender);
+    IAttributeInstance luck = player.getEntityAttribute(SharedMonsterAttributes.LUCK);
+    double baseLuck = luck.getBaseValue();
+    float before = player.getLuck();
+    luck.setBaseValue(4.0D);
+    try {
+      ((TileEntityChest) tile).createContainer(player.inventory, player);
+    } finally {
+      luck.setBaseValue(baseLuck);
+    }
+    return describe(tile) + " luck=" + before + "/" + player.getLuck();
   }
 
   private static TileEntity lowChest(WorldServer world, int chunkX, int chunkZ) {

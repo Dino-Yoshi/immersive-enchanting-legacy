@@ -75,6 +75,7 @@ final class Suite {
           scenarios.addAll(NaturalLibraryScenarios.all());
           scenarios.addAll(FishingStructureScenarios.structures());
           scenarios.addAll(GeneratedChestScenarios.all());
+          scenarios.addAll(GeneratedChestDeferredScenarios.all());
           scenarios.addAll(GeneratedChestRuleScenarios.all());
           scenarios.addAll(GeneratedChestSafetyScenarios.all());
         } else if (SME_SYNC.equals(System.getProperty(PHASE_PROPERTY))) {

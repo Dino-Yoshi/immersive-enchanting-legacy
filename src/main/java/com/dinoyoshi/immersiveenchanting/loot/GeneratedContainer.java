@@ -2,12 +2,15 @@ package com.dinoyoshi.immersiveenchanting.loot;
 
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig.EnchantedBookLootMode;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.world.storage.loot.ILootContainer;
 
 /** Converts the vanilla enchanted books in a container that a world generator filled. */
@@ -27,11 +30,49 @@ public final class GeneratedContainer {
       return;
     }
     IInventory inventory = (IInventory) tile;
+    convertBooks(tile, inventory, mode, null, false);
+  }
+
+  /** Converts only the unchanged vanilla books captured before a normal loot fill. */
+  static void convertBooks(
+      TileEntityChest tile, EnchantedBookLootMode mode, Map<Integer, ItemStack> capturedBooks) {
+    if (tile.getLootTable() != null) {
+      return;
+    }
+    if (capturedBooks.isEmpty()) {
+      return;
+    }
+    convertBooks(tile, tile, mode, capturedBooks, true);
+  }
+
+  private static void convertBooks(
+      TileEntity tile,
+      IInventory inventory,
+      EnchantedBookLootMode mode,
+      Map<Integer, ItemStack> capturedBooks,
+      boolean revalidateLiveTile) {
     List<ItemStack> contents = new ArrayList<>(inventory.getSizeInventory());
     for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
       contents.add(inventory.getStackInSlot(slot));
     }
-    Map<Integer, ItemStack> changes = BookSlots.place(contents, new Rules(inventory, mode));
+    Set<Integer> selected = null;
+    if (capturedBooks != null) {
+      selected = new HashSet<>();
+      for (Map.Entry<Integer, ItemStack> entry : capturedBooks.entrySet()) {
+        int slot = entry.getKey();
+        if (slot >= 0
+            && slot < contents.size()
+            && ItemStack.areItemStacksEqual(entry.getValue(), contents.get(slot))) {
+          selected.add(slot);
+        }
+      }
+    }
+    Map<Integer, ItemStack> changes =
+        BookSlots.place(contents, new Rules(inventory, mode), selected);
+    if (revalidateLiveTile
+        && (tile.getWorld() == null || tile.getWorld().getTileEntity(tile.getPos()) != tile)) {
+      return;
+    }
     changes.forEach(inventory::setInventorySlotContents);
   }
 

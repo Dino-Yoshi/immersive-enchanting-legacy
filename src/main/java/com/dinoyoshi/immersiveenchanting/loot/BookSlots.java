@@ -32,11 +32,19 @@ public final class BookSlots {
    * all fit is left out, and so are its slots. Slots are judged by their contents before the call.
    */
   public static <S> Map<Integer, S> place(List<S> contents, Rules<S> rules) {
+    return place(contents, rules, null);
+  }
+
+  /** Places only the books at the selected original slots; null selects every vanilla book. */
+  public static <S> Map<Integer, S> place(
+      List<S> contents, Rules<S> rules, Set<Integer> selectedSlots) {
     Map<Integer, S> changes = new LinkedHashMap<>();
     Set<Integer> taken = new HashSet<>();
     for (int slot = 0; slot < contents.size(); slot++) {
       S stack = contents.get(slot);
-      if (taken.contains(slot) || !rules.isVanillaBook(stack)) {
+      if (taken.contains(slot)
+          || (selectedSlots != null && !selectedSlots.contains(slot))
+          || !rules.isVanillaBook(stack)) {
         continue;
       }
       List<S> books = rules.becomes(stack);

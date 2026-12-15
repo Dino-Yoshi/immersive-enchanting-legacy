@@ -4,6 +4,7 @@ import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Random;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.storage.loot.LootContext;
 import net.minecraft.world.storage.loot.LootPool;
@@ -52,6 +53,18 @@ public final class LootTableWrapper extends LootTable {
     List<ItemStack> generated = delegate.generateLootForPools(rand, context);
     List<ItemStack> injected = LootInjection.apply(table, generated, rand);
     return EnchantedBookLoot.apply(injected, ServerConfig.loot.enchantedBookLootMode);
+  }
+
+  @Override
+  public void fillInventory(IInventory inventory, Random rand, LootContext context) {
+    DeferredGeneratedBooks.Attempt attempt = DeferredGeneratedBooks.begin(this, inventory, context);
+    super.fillInventory(inventory, rand, context);
+    DeferredGeneratedBooks.finish(attempt, inventory, context);
+  }
+
+  /** The resource id of the loaded table this wrapper represents. */
+  String getTableId() {
+    return table;
   }
 
   @Override
