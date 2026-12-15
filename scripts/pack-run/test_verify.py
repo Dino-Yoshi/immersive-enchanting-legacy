@@ -14,6 +14,7 @@ from verify import (
     item_of,
     summary,
     speed_record_problems,
+    speed_summary,
     table_book_problems,
 )
 
@@ -1126,23 +1127,29 @@ class InfernalRowsTest(unittest.TestCase):
 
 class GenerationSpeedTest(unittest.TestCase):
     def record(self, **changes):
-        values = dict(total_ns="1000000", ours_ns="50000", populate_calls="288",
-                      disk_calls="40", closer_calls="288", tick_calls="20",
-                      targets_done="288", mode="REPLACE")
+        values = dict(total_ns="1000000", scope_ns="40000", load_ns="10000",
+                      populate_calls="288", disk_calls="40", closer_calls="288",
+                      load_calls="288", tick_calls="20", targets_done="288", mode="REPLACE")
         values.update(changes)
         return "\n".join("%s\t%s" % item for item in values.items()) + "\ndone\n"
 
     def test_acceptsAtOrBelowTenPercent(self):
-        self.assertEqual([], speed_record_problems(self.record(ours_ns="90909"), 0))
+        self.assertEqual([], speed_record_problems(
+            self.record(scope_ns="40000", load_ns="50909"), 0))
 
     def test_rejectsOverTenPercent(self):
         self.assertIn("overhead 11.11% exceeds 10%",
-                      speed_record_problems(self.record(ours_ns="100000"), 0))
+                      speed_record_problems(self.record(scope_ns="40000", load_ns="60000"), 0))
 
-    def test_rejectsZeroPopulateAndCloserCalls(self):
-        self.assertEqual(["populate wrapper had zero calls", "closer wrapper had zero calls"],
-                         speed_record_problems(
-                             self.record(populate_calls="0", closer_calls="0"), 0))
+    def test_countsScopeAndLoadTogether(self):
+        self.assertIn("overhead 11.11% exceeds 10%",
+                      speed_record_problems(self.record(scope_ns="60000", load_ns="40000"), 0))
+
+    def test_rejectsZeroPopulateCloserAndLoadCalls(self):
+        self.assertEqual(["populate wrapper had zero calls", "closer wrapper had zero calls",
+                          "load wrapper had zero calls"],
+                         speed_record_problems(self.record(
+                             populate_calls="0", closer_calls="0", load_calls="0"), 0))
 
     def test_rejectsMissingTargets(self):
         self.assertEqual(["completed 287 of 288 targets"],
@@ -1151,10 +1158,44 @@ class GenerationSpeedTest(unittest.TestCase):
     def test_rejectsBadTimeAndUnfinishedRun(self):
         self.assertEqual(["game exited with 1"], speed_record_problems(self.record(), 1))
         self.assertIn("invalid total or measured nanoseconds",
-                      speed_record_problems(self.record(total_ns="100", ours_ns="100"), 0))
+                      speed_record_problems(
+                          self.record(total_ns="100", scope_ns="60", load_ns="40"), 0))
 
     def test_rejectsMissingTimingFields(self):
         self.assertIn("missing closer_calls", speed_record_problems("done\n", 0))
+
+    def test_rejectsUnknownMode(self):
+        self.assertEqual(["speed run mode was not REPLACE or OFF"],
+                         speed_record_problems(self.record(mode="KEEP"), 0))
+
+    def test_acceptsOffRunWhoseLoadStepIsNegligible(self):
+        self.assertEqual([], speed_record_problems(
+            self.record(mode="OFF", scope_ns="0", load_ns="5000"), 0))
+
+    def test_rejectsOffRunWhoseLoadStepDoesWork(self):
+        self.assertEqual(["load step took 2.04% with the option off, limit 1%"],
+                         speed_record_problems(
+                             self.record(mode="OFF", scope_ns="0", load_ns="20000"), 0))
+
+    def test_summaryShowsTheTimingsAndOverhead(self):
+        lines = speed_summary(self.record(total_ns="1000000000", scope_ns="30000000",
+                                          load_ns="5000000"))
+        self.assertIn("scope work: 30.0 ms", lines)
+        self.assertIn("load work: 5.0 ms", lines)
+        self.assertIn("targets generated: 288 of 288", lines)
+        self.assertIn("overhead (scope plus load over generation without them): 3.63%, limit 10%",
+                      lines)
+
+    def test_summaryIsEmptyWithoutATimingRecord(self):
+        self.assertEqual([], speed_summary(None))
+        self.assertEqual([], speed_summary("done\n"))
+
+    def test_summaryStatesTheLoadLimitForOffRunsOnly(self):
+        timings = dict(total_ns="1000000000", scope_ns="0", load_ns="5000000")
+        self.assertIn("load share of that generation: 0.503%",
+                      speed_summary(self.record(**timings)))
+        self.assertIn("load share of that generation: 0.503%, limit 1%",
+                      speed_summary(self.record(mode="OFF", **timings)))
 
 
 if __name__ == "__main__":

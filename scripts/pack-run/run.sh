@@ -14,7 +14,10 @@
 #   PACKRUN_TIMEOUT=<seconds>                  game's limit (default 1800; exit 124 when hit)
 #   PACKRUN_OTG_SECONDS=<seconds>              each OTG world's cap (default 480)
 #   PACKRUN_STRACE=0                            start sway without strace (default 1)
-#   PACKRUN_SPEED=1                             run only one fresh REPLACE generation timing
+#   PACKRUN_SPEED=1                             one fresh generation timing with the book option
+#                                               on, result in run/pack/speed-1.tsv
+#   PACKRUN_SPEED=OFF                           the same timing with the option off, result in
+#                                               run/pack/speed-OFF.tsv
 #
 # The first run copies the whole instance (about 3 GB); later runs copy only what changed. Prints the
 # elapsed seconds for the copy and for the game. Its exit code is the verifier's: 0 when the pack passed.
@@ -28,7 +31,7 @@ seed_save=${PACKRUN_SEED_SAVE:-$instance/saves/DregoraRL}
 java=${PACKRUN_JAVA:-$prism/java/jre-legacy/bin/java}
 timeout_seconds=${PACKRUN_TIMEOUT:-1800}
 speed=${PACKRUN_SPEED:-0}
-if [ "$speed" = 1 ]; then
+if [ "$speed" != 0 ]; then
   otg_seconds=${PACKRUN_OTG_SECONDS:-1800}
 else
   otg_seconds=${PACKRUN_OTG_SECONDS:-480}
@@ -40,6 +43,11 @@ fail() {
   echo "$@" >&2
   exit 1
 }
+
+case $speed in
+  0 | 1 | OFF) ;;
+  *) fail "PACKRUN_SPEED must be 0, 1 or OFF" ;;
+esac
 
 candidate=
 if [ -n "${1:-}" ]; then
@@ -85,9 +93,10 @@ mkdir -p "$run"
 python3 "$here/read_seed.py" "$seed_save/level.dat" "$run/seed.txt" ||
   fail "could not read the seed from $seed_save/level.dat"
 # Nothing from an earlier run can pass this one: the record, the logs and the crash reports go first.
-if [ "$speed" = 1 ]; then
+if [ "$speed" != 0 ]; then
   rm -rf "$work/saves/PackRun-REPLACE" "$work/logs" "$work/crash-reports" \
-    "$work/packrun" "$run/record.tsv" "$run/latest.log" "$run/game.log"
+    "$work/packrun" "$run/record.tsv" "$run/latest.log" "$run/game.log" \
+    "$run/speed-$speed.tsv"
 else
   rm -rf "$work/saves/packrun" "$work/saves/DregoraRL" \
     "$work/saves/PackRun-REPLACE" "$work/saves/PackRun-REMOVE" "$work/saves/PackRun-OFF" \
@@ -110,8 +119,8 @@ fi
 classpath=$(grep -v '^#' "$here/classpath.txt" | sed "s|^|$prism/libraries/|" | paste -sd: -)
 
 echo "== starting the game (output in run/pack/game.log)"
-if [ "$speed" = 1 ]; then
-  echo "== one fresh REPLACE OTG world: generation timing only"
+if [ "$speed" != 0 ]; then
+  echo "== one fresh OTG world: generation timing only (PACKRUN_SPEED=$speed)"
 else
   echo "== one game process: REPLACE, REMOVE and option-off fresh OTG worlds"
 fi
@@ -139,8 +148,10 @@ for kept in packrun/record.tsv logs/latest.log; do
   [ -f "$work/$kept" ] && cp "$work/$kept" "$run/$(basename "$kept")"
 done
 set +e
-if [ "$speed" = 1 ]; then
-  python3 "$here/verify.py" --speed "$run/record.tsv" "$status"
+if [ "$speed" != 0 ]; then
+  speed_record=$run/speed-$speed.tsv
+  [ -f "$work/packrun/record.tsv" ] && cp "$work/packrun/record.tsv" "$speed_record"
+  python3 "$here/verify.py" --speed "$speed_record" "$status"
   exit $?
 fi
 python3 "$here/verify.py" "$run/latest.log" "$run/record.tsv" "$status" "$work/crash-reports" \
