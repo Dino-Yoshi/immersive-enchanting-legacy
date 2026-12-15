@@ -38,7 +38,12 @@ import org.apache.logging.log4j.Logger;
 public final class PackRun {
 
   static final String WORLD = "packrun";
-  private static final boolean SPEED_ONLY = "1".equals(System.getenv("PACKRUN_SPEED"));
+  private static final String SPEED = System.getenv("PACKRUN_SPEED");
+  private static final boolean SPEED_ONLY = "1".equals(SPEED) || "OFF".equals(SPEED);
+
+  /** The timing run's book mode: REPLACE with the follow option on, or OFF with it off. */
+  private static final String SPEED_MODE = "OFF".equals(SPEED) ? "OFF" : "REPLACE";
+
   private static final Logger LOGGER = LogManager.getLogger("packrun");
   private static final int TICKS_IN_WORLD = 400;
   private static final long START_SECONDS = 300L;
@@ -272,7 +277,7 @@ public final class PackRun {
   }
 
   private void launchSpeedWorld(Minecraft mc) {
-    BookMode.setWorldGeneration("REPLACE", true);
+    setSpeedBooks();
     WorldSettings settings =
         new WorldSettings(OtgWorld.seed(), GameType.CREATIVE, true, false, otgType());
     settings.setGeneratorOptions(OtgWorld.GENERATOR_OPTIONS);
@@ -379,19 +384,24 @@ public final class PackRun {
     }
   }
 
+  /** Sets the book options of the timing run: REPLACE with the follow option, or OFF without it. */
+  private static void setSpeedBooks() {
+    BookMode.setWorldGeneration("REPLACE", SPEED_MODE.equals("REPLACE"));
+  }
+
   private void runSpeed(MinecraftServer server) throws Exception {
-    BookMode.setWorldGeneration("REPLACE", true);
+    setSpeedBooks();
     steps.call(
         "install generation timing",
         () -> {
           GenerationSpeed.install();
           return null;
         });
-    long done = ChunkDriver.run(steps, server, "REPLACE");
+    long done = ChunkDriver.run(steps, server, SPEED_MODE);
     for (String row : GenerationSpeed.rows(ChunkDriver.generationNanos(), done)) {
       steps.add(row);
     }
-    steps.add("mode\tREPLACE");
+    steps.add("mode\t" + SPEED_MODE);
     steps.flush();
   }
 
