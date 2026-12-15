@@ -3,6 +3,10 @@ package com.dinoyoshi.immersiveenchanting.gametest;
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig.EnchantedBookLootMode;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Covers deferred conversion through real hopper ticks and the vanilla chest break path. */
 final class GeneratedChestAutomationScenarios {
@@ -12,6 +16,7 @@ final class GeneratedChestAutomationScenarios {
   private static final int HOPPER_CHUNK = 1270;
   private static final int BREAK_CHUNK = 1272;
   private static final int CHEST_Y = GeneratedChestStandIns.CHEST_Y;
+  private static final Pattern COUNT = Pattern.compile("Count:(\\d+)b,?");
 
   private GeneratedChestAutomationScenarios() {}
 
@@ -80,14 +85,26 @@ final class GeneratedChestAutomationScenarios {
       h.check(
           !drops.contains("biblioclasm"), "the no-player break unexpectedly received player luck");
       h.awaitTicks(24);
+      String later = query(h, "drops " + OVERWORLD + " " + BREAK_CHUNK + " " + ROW);
       h.check(
-          drops.equals(query(h, "drops " + OVERWORLD + " " + BREAK_CHUNK + " " + ROW)),
-          "a spilled full stack changed after the break");
+          totals(drops).equals(totals(later)),
+          "a spilled stack changed after the break: " + drops + " then " + later);
       assertRolls(h, 1);
       return "vanilla break rolled, converted, and spilled full stacks unchanged";
     } finally {
       restore(h);
     }
+  }
+
+  /** Counts per stack, so two spilled stacks of one item that merge on the ground are equal. */
+  private static Map<String, Integer> totals(String drops) {
+    Map<String, Integer> totals = new TreeMap<>();
+    for (String stack : drops.split(";")) {
+      Matcher count = COUNT.matcher(stack);
+      int size = count.find() ? Integer.parseInt(count.group(1)) : 1;
+      totals.merge(COUNT.matcher(stack).replaceFirst(""), size, Integer::sum);
+    }
+    return totals;
   }
 
   private static void setup(Harness h, int chunkX) throws Exception {
