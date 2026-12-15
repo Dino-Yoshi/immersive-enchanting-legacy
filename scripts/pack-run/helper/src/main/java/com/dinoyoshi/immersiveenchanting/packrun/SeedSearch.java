@@ -183,7 +183,7 @@ final class SeedSearch {
         field.setAccessible(true);
         Object value = field.get(holder);
         if (value instanceof MapGenStructure
-            && VILLAGE.equals(((MapGenStructure) value).getStructureName())) {
+            && ((MapGenStructure) value).getStructureName().contains(VILLAGE)) {
           return (MapGenStructure) value;
         }
       }
