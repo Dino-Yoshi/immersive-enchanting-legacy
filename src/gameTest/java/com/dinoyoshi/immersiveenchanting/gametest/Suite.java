@@ -77,6 +77,7 @@ final class Suite {
           scenarios.addAll(GeneratedChestScenarios.all());
           scenarios.addAll(GeneratedChestDeferredScenarios.all());
           scenarios.addAll(GeneratedChestAutomationScenarios.all());
+          scenarios.addAll(GeneratedChestFailureScenarios.all());
           scenarios.addAll(GeneratedChestRuleScenarios.all());
           scenarios.addAll(GeneratedChestSafetyScenarios.all());
         } else if (SME_SYNC.equals(System.getProperty(PHASE_PROPERTY))) {

@@ -418,13 +418,12 @@ def stopDedicatedProcess = { List problems, Process process, String name ->
     }
 }
 
-// The chunks the generated-chest scenarios populate. Overworld: the boxes of GeneratedChestScenarios,
-// GeneratedChestSafetyScenarios and GeneratedChestDeferredScenarios. Nether: the two chunks of the
-// nether scenario. Only these may cascade.
+// The chunks the generated-chest scenarios populate. Overworld: the boxes of the generated-chest
+// scenarios, including deferred failure cases. Nether: the two chunks of the nether scenario.
 def generatedChestBox = { int chunkX, int chunkZ ->
     chunkZ >= 1000 && chunkZ < 1002 &&
             ((chunkX >= 1000 && chunkX < 1040) || (chunkX >= 1100 && chunkX < 1136) ||
-                    (chunkX >= 1200 && chunkX < 1222))
+                    (chunkX >= 1200 && chunkX < 1280))
 }
 def generatedChestNetherBox = { int chunkX, int chunkZ -> chunkZ >= 1000 && chunkZ < 1002 && chunkX >= 1120 && chunkX < 1122 }
 

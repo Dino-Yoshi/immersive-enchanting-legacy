@@ -11,7 +11,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.block.BlockChest;
 import net.minecraft.block.BlockHopper;
 import net.minecraft.block.state.IBlockState;
@@ -42,6 +44,8 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.storage.loot.LootContext;
+import net.minecraft.world.storage.loot.LootTable;
 
 /**
  * Drives the generated-chest scenarios from the op player's chat: plans chunks, requests them,
@@ -55,6 +59,9 @@ final class GeneratedChestCommand extends CommandBase {
   /** Every reply line, including replies from the integrated server. */
   static final List<String> REPLIES = new CopyOnWriteArrayList<>();
 
+  private static volatile String failureExpected = "none";
+  private static volatile TileEntityChest failureDetached;
+
   private static final int CHEST_Y = GeneratedChestStandIns.CHEST_Y;
 
   @Override
@@ -64,9 +71,10 @@ final class GeneratedChestCommand extends CommandBase {
 
   @Override
   public String getUsage(ICommandSender sender) {
-    return "/ietestgen <option|mode|plan|provide|unload|request|place|at|exact|items|exactitems|"
-        + "counts|chests|loot|open|openplayer|retable|rolls|rolltrace|thread|baseline|hopper|"
-        + "hopperitems|insertbook|drops> ...";
+    return "/ietestgen <option|mode|failurehook|failureguard|failureexpected|failuredetached|plan|"
+        + "provide|unload|request|place|at|exact|items|exactitems|counts|chests|loot|open|openresult|"
+        + "openplayer|retable|rolls|rolltrace|thread|baseline|hopper|hopperitems|insertbook|drops>"
+        + " ...";
   }
 
   @Override
@@ -81,6 +89,119 @@ final class GeneratedChestCommand extends CommandBase {
     if ("rolltrace".equals(sub)) {
       requireArgs(sender, args, 1);
       reply(sender, sub, LootRig.deferredTrace());
+      return;
+    }
+    if ("failureexpected".equals(sub)) {
+      requireArgs(sender, args, 1);
+      reply(sender, sub, failureExpected);
+      return;
+    }
+    if ("failuredetached".equals(sub)) {
+      reply(sender, sub, describeExact(failureDetached));
+      return;
+    }
+    if ("failurehook".equals(sub)) {
+      requireArgs(sender, args, 5);
+      WorldServer world = server.getWorld(parseInt(args[2]));
+      int chunkX = parseInt(args[3]);
+      int chunkZ = parseInt(args[4]);
+      TileEntity tile =
+          world.getTileEntity(
+              new BlockPos(chunkX * 16 + Point.LOW.offset, CHEST_Y, chunkZ * 16 + 2));
+      if (!(tile instanceof TileEntityChest) || tile.getClass() != TileEntityChest.class) {
+        throw new CommandException("the failure fixture is not an ordinary chest");
+      }
+      TileEntityChest chest = (TileEntityChest) tile;
+      String action = args[1];
+      failureExpected = "none";
+      LootRig.armDeferredHook(
+          () -> {
+            switch (action) {
+              case "throw":
+                throw new IllegalStateException("deferred test roll failure");
+              case "mutate":
+                ItemStack changedBook = LootCommand.vanillaBook();
+                chest.setInventorySlotContents(0, changedBook);
+                failureExpected = changedBook.serializeNBT().toString();
+                break;
+              case "replace":
+                failureDetached = chest;
+                world.removeTileEntity(chest.getPos());
+                world.setBlockToAir(chest.getPos());
+                world.setBlockState(chest.getPos(), Blocks.CHEST.getDefaultState(), 2);
+                break;
+              case "reenter":
+                LootTable table =
+                    world
+                        .getLootTableManager()
+                        .getLootTableFromLocation(new ResourceLocation(LootRig.DEFERRED));
+                LootContext context = new LootContext.Builder(world).build();
+                table.fillInventory(chest, new Random(20261130L), context);
+                break;
+              default:
+                throw new IllegalArgumentException("unknown deferred hook " + action);
+            }
+          });
+      reply(sender, sub, "armed=" + action);
+      return;
+    }
+    if ("failureguard".equals(sub)) {
+      requireArgs(sender, args, 5);
+      WorldServer world = server.getWorld(parseInt(args[2]));
+      WorldServer contextWorld = "wrong-world".equals(args[1]) ? server.getWorld(-1) : world;
+      int chunkX = parseInt(args[3]);
+      int chunkZ = parseInt(args[4]);
+      TileEntity tile =
+          world.getTileEntity(
+              new BlockPos(chunkX * 16 + Point.LOW.offset, CHEST_Y, chunkZ * 16 + 2));
+      if (tile == null || tile.getClass() != TileEntityChest.class || contextWorld == null) {
+        throw new CommandException("the failure guard fixture is unavailable");
+      }
+      TileEntityChest chest = (TileEntityChest) tile;
+      ResourceLocation id = chest.getLootTable();
+      if (id == null) {
+        throw new CommandException("the failure guard fixture has no pending table");
+      }
+      LootTable table = world.getLootTableManager().getLootTableFromLocation(id);
+      if ("wrong-world".equals(args[1]) || "off-thread".equals(args[1])) {
+        chest.setLootTable(null, 0L);
+      } else if (!"unrolled".equals(args[1])) {
+        throw new WrongUsageException(getUsage(sender));
+      }
+      LootContext context = new LootContext.Builder(contextWorld).build();
+      AtomicReference<Throwable> thrown = new AtomicReference<>();
+      Runnable fill =
+          () -> {
+            try {
+              table.fillInventory(chest, new Random(20261130L), context);
+            } catch (Throwable error) {
+              thrown.set(error);
+            }
+          };
+      if ("off-thread".equals(args[1])) {
+        Thread thread = new Thread(fill, "deferred-fill-off-thread-test");
+        thread.setDaemon(true);
+        thread.start();
+        try {
+          thread.join(5000L);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new CommandException("the deferred fill thread was interrupted");
+        }
+        if (thread.isAlive()) {
+          throw new CommandException("the deferred fill thread did not finish");
+        }
+      } else {
+        fill.run();
+      }
+      chest.setLootTable(null, 0L);
+      reply(
+          sender,
+          sub,
+          "guard="
+              + args[1]
+              + " threw="
+              + (thrown.get() == null ? "none" : thrown.get().getClass().getSimpleName()));
       return;
     }
     requireArgs(sender, args, 2);
@@ -169,6 +290,9 @@ final class GeneratedChestCommand extends CommandBase {
         return;
       case "open":
         reply(sender, sub, open(world, chunkX, chunkZ));
+        return;
+      case "openresult":
+        reply(sender, sub, openResult(world, chunkX, chunkZ));
         return;
       case "openplayer":
         reply(sender, sub, openPlayer(sender, world, chunkX, chunkZ));
@@ -450,6 +574,19 @@ final class GeneratedChestCommand extends CommandBase {
     }
     ((TileEntityChest) tile).fillWithLoot(null);
     return describe(tile);
+  }
+
+  private static String openResult(WorldServer world, int chunkX, int chunkZ) {
+    TileEntity tile = lowChest(world, chunkX, chunkZ);
+    if (!(tile instanceof TileEntityChest)) {
+      return "none";
+    }
+    try {
+      ((TileEntityChest) tile).fillWithLoot(null);
+      return "threw=none " + describe(tile);
+    } catch (RuntimeException e) {
+      return "threw=" + e.getClass().getSimpleName() + " " + describe(tile);
+    }
   }
 
   private static String openPlayer(ICommandSender sender, WorldServer world, int chunkX, int chunkZ)

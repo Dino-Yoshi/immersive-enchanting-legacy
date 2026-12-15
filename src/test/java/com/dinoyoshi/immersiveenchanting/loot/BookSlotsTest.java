@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.loot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -132,8 +133,61 @@ class BookSlotsTest {
             Collections.singleton(0)));
   }
 
+  @Test
+  void aPlanningErrorOnTheSecondBookProducesNoChanges() {
+    List<String> contents = Arrays.asList("book:sharpness", "book:protection");
+    Rules rules =
+        new Rules(accepting()) {
+          private int conversions;
+
+          @Override
+          public List<String> becomes(String book) {
+            if (++conversions == 2) {
+              throw new IllegalStateException("conversion failed");
+            }
+            return super.becomes(book);
+          }
+        };
+
+    assertThrows(IllegalStateException.class, () -> BookSlots.place(contents, rules));
+    assertEquals(Arrays.asList("book:sharpness", "book:protection"), contents);
+  }
+
   private static BiPredicate<Integer, String> accepting() {
     return (slot, stack) -> true;
+  }
+
+  private static class Rules implements BookSlots.Rules<String> {
+    private final BiPredicate<Integer, String> accepts;
+
+    Rules(BiPredicate<Integer, String> accepts) {
+      this.accepts = accepts;
+    }
+
+    @Override
+    public boolean isVanillaBook(String stack) {
+      return stack.startsWith("book:");
+    }
+
+    @Override
+    public List<String> becomes(String book) {
+      return Collections.singletonList("ancient:" + book.substring("book:".length()));
+    }
+
+    @Override
+    public boolean isEmpty(String stack) {
+      return EMPTY.equals(stack);
+    }
+
+    @Override
+    public String empty() {
+      return EMPTY;
+    }
+
+    @Override
+    public boolean accepts(int slot, String stack) {
+      return accepts.test(slot, stack);
+    }
   }
 
   private static Map<Integer, String> place(
