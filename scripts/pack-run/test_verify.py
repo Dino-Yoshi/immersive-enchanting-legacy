@@ -1190,6 +1190,13 @@ class GenerationSpeedTest(unittest.TestCase):
         self.assertEqual([], speed_summary(None))
         self.assertEqual([], speed_summary("done\n"))
 
+    def test_summaryStatesTheLoadLimitForOffRunsOnly(self):
+        timings = dict(total_ns="1000000000", scope_ns="0", load_ns="5000000")
+        self.assertIn("load share of that generation: 0.503%",
+                      speed_summary(self.record(**timings)))
+        self.assertIn("load share of that generation: 0.503%, limit 1%",
+                      speed_summary(self.record(mode="OFF", **timings)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -879,8 +879,10 @@ def speed_summary(record_text):
         generation = total - scope - load
         lines.append("overhead (scope plus load over generation without them): %.2f%%, limit %d%%"
                      % (100 * (scope + load) / generation, 100 * SPEED_OVERHEAD_LIMIT))
-        lines.append("load share of that generation: %.3f%%, limit %d%% with the option off"
-                     % (100 * load / generation, 100 * SPEED_OFF_LOAD_LIMIT))
+        share = "load share of that generation: %.3f%%" % (100 * load / generation)
+        if values["mode"] == "OFF":
+            share += ", limit %d%%" % (100 * SPEED_OFF_LOAD_LIMIT)
+        lines.append(share)
     return lines
 
 
