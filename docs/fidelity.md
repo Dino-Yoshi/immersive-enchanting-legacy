@@ -81,14 +81,14 @@ Upstream has no KEEP mode, and its modifiers act on loot-table output, so a book
 - **KEEP mode.** `enchantedBookLootMode` set to `KEEP` leaves generated vanilla enchanted books as they are, with their levels. An anvil can then apply them, which skips the table's costs.
 - **Mob drops.** A book another mod adds to a mob's drops, or spawns where the mob died during its drop event, follows the mode. Player deaths are never converted.
 - **Existing books.** Apart from the world-generation rule below, a book that already exists is never changed: one in an inventory, a container, an item frame or a mob's gear, a book a player throws or a broken container spills, a dead player's books, a book a mob picked up, and a chested horse's or llama's contents.
-- **World-generation books (1.2.0).** With `worldGenBooksFollowMode` on, vanilla enchanted books placed into a container while its chunk generates follow `enchantedBookLootMode`. No Ancient Books are injected there. `REPLACE` needs a slot for every Ancient Book, or the vanilla book stays.
+- **World-generation books (1.2.0).** With `worldGenBooksFollowMode` on, a vanilla enchanted book in a container of a freshly generated chunk follows `enchantedBookLootMode`, whichever mod placed the container. That includes a structure built while its chunk generates, before populate. A chunk read from disk, or loaded again after unloading, is never treated as fresh. No Ancient Books are injected there. `REPLACE` needs a slot for every Ancient Book, or the vanilla book stays.
 - **Chests with a loot table still to roll.** Only an ordinary vanilla chest is covered. Its pre-placed books are handled at its first fill (opening, hopper or breaking), after the loot, with the settings of that moment. There is one attempt.
 - **Accepted limits of the world-generation rule.**
   - Containers generated before the update, or while the option is off, are never scanned.
   - Containers that do not take a loot table, such as bookshelves and many modded crates, are never read.
   - The mod remembers unopened chests only in memory. A reload forgets them, and vanilla saves only the loot table of an unrolled chest, so its pre-placed books are gone.
   - A modded container that saves its items with an unrolled table keeps them vanilla after a reload.
-  - Structures placed by commands or later ticks, generators without populate events and generators that run after the mod's are not covered.
+  - Structures placed by commands or later ticks, generators that run after the mod's, and containers a later step adds to a chunk that has already loaded are not covered.
   - A book placed by hand in a generated structure cannot be told apart from a generated one.
   - A mod that writes a container's inventory directly, or fills it without the normal loot fill, is not supported.
 - **Accepted limits of the mob-drop rule.**
