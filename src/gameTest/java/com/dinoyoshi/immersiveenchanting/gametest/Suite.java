@@ -80,6 +80,7 @@ final class Suite {
           scenarios.addAll(GeneratedChestFailureScenarios.all());
           scenarios.addAll(GeneratedChestRuleScenarios.all());
           scenarios.addAll(GeneratedChestSafetyScenarios.all());
+          scenarios.addAll(FreshChunkScenarios.all());
         } else if (SME_SYNC.equals(System.getProperty(PHASE_PROPERTY))) {
           scenarios.addAll(DedicatedUpgradeScenarios.all());
         } else if (LOOTTWEAKER.equals(System.getProperty(PHASE_PROPERTY))) {

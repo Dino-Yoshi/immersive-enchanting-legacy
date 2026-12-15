@@ -25,11 +25,14 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.IChunkGenerator;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.terraingen.PopulateChunkEvent;
+import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.fml.common.IWorldGenerator;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.registry.GameRegistry;
 
@@ -53,7 +56,9 @@ final class GeneratedChestStandIns {
     POPULATE(6),
     LOW(10),
     HIGH(14),
-    SPILL(-2);
+    SPILL(-2),
+    /** Fills on the chunk's load event, before the load step, outside any population scope. */
+    GENERATED(0);
 
     final int offset;
 
@@ -119,6 +124,7 @@ final class GeneratedChestStandIns {
   static void register() {
     MinecraftForge.EVENT_BUS.register(new Listener());
     MinecraftForge.TERRAIN_GEN_BUS.register(new PopulateListener());
+    MinecraftForge.EVENT_BUS.register(new LoadListener());
     GameRegistry.registerWorldGenerator(new Generator(Point.LOW), LOW_WEIGHT);
     GameRegistry.registerWorldGenerator(new Generator(Point.HIGH), HIGH_WEIGHT);
   }
@@ -402,6 +408,19 @@ final class GeneratedChestStandIns {
     @SubscribeEvent
     public void onPopulatePre(PopulateChunkEvent.Pre event) {
       stand(event.getWorld(), event.getChunkX(), event.getChunkZ(), Point.PRE);
+    }
+  }
+
+  /**
+   * The stand-in for a chunk load. It runs before the mod's own load step, which is what a
+   * structure built during chunk generation looks like to the mod.
+   */
+  public static final class LoadListener {
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onChunkLoad(ChunkEvent.Load event) {
+      Chunk chunk = event.getChunk();
+      stand(chunk.getWorld(), chunk.x, chunk.z, Point.GENERATED);
     }
   }
 
