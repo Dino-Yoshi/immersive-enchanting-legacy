@@ -7,17 +7,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.gen.ChunkProviderServer;
 import net.minecraft.world.gen.structure.MapGenStructure;
+import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureStart;
 
 /**
@@ -32,8 +35,6 @@ final class SeedSearch {
 
   static final String LIBRARY = "VillageLargeLibrary";
   private static final String VILLAGE = "Village";
-  private static final String HOOK =
-      "ivorius.reccomplex.world.gen.feature.structure.MapGenStructureHook";
   private static final String PIECE =
       "ivorius.reccomplex.world.gen.feature.villages.GenericVillagePiece";
 
@@ -140,28 +141,63 @@ final class SeedSearch {
     }
   }
 
-  /** The structure IDs of the Recurrent Complex pieces of the village's structure start. */
+  /**
+   * The piece names of every village start whose bounds touch the generated square. A Recurrent
+   * Complex piece gives its structure ID, any other piece its class name.
+   */
   private static Set<String> pieceIds(MinecraftServer server, BlockPos village) throws Exception {
     Set<String> ids = new TreeSet<>();
-    Object start =
-        Reflect.call(
-            Reflect.type(HOOK),
-            null,
-            "getStructureStart",
-            villageGenerator(server),
-            new ChunkPos(village));
-    if (start == null) {
-      return ids;
+    Collection<Object> starts = new ArrayList<>();
+    Field map = Reflect.field(MapGenStructure.class, "structureMap", "field_75053_d");
+    for (MapGenStructure generator : withWrapped(villageGenerator(server))) {
+      starts.addAll(((Map<?, ?>) map.get(generator)).values());
     }
     Field components = Reflect.field(StructureStart.class, "components", "field_75075_a");
     Class<?> piece = Reflect.type(PIECE);
     Field id = Reflect.field(piece, "structureID");
-    for (Object component : (List<?>) components.get(start)) {
-      if (piece.isInstance(component)) {
-        ids.add(String.valueOf(id.get(component)));
+    int minX = (village.getX() >> 4) - RADIUS;
+    int maxX = (village.getX() >> 4) + RADIUS;
+    int minZ = (village.getZ() >> 4) - RADIUS;
+    int maxZ = (village.getZ() >> 4) + RADIUS;
+    for (Object value : starts) {
+      StructureStart start = (StructureStart) value;
+      StructureBoundingBox box = start.getBoundingBox();
+      if (box.maxX >> 4 < minX
+          || box.minX >> 4 > maxX
+          || box.maxZ >> 4 < minZ
+          || box.minZ >> 4 > maxZ) {
+        continue;
+      }
+      for (Object component : (List<?>) components.get(start)) {
+        ids.add(
+            piece.isInstance(component)
+                ? String.valueOf(id.get(component))
+                : "c:" + component.getClass().getSimpleName());
       }
     }
     return ids;
+  }
+
+  /**
+   * The generator and the generators it wraps, found through its fields. Recurrent Complex wraps a
+   * village generator in a hook that holds the real one, and the real one keeps the starts.
+   */
+  private static List<MapGenStructure> withWrapped(MapGenStructure generator) throws Exception {
+    List<MapGenStructure> all = new ArrayList<>();
+    all.add(generator);
+    for (int i = 0; i < all.size() && all.size() < 8; i++) {
+      Object holder = all.get(i);
+      for (Class<?> type = holder.getClass(); type != null; type = type.getSuperclass()) {
+        for (Field field : type.getDeclaredFields()) {
+          field.setAccessible(true);
+          Object inner = field.get(holder);
+          if (inner instanceof MapGenStructure && !all.contains(inner)) {
+            all.add((MapGenStructure) inner);
+          }
+        }
+      }
+    }
+    return all;
   }
 
   /**
