@@ -52,6 +52,7 @@ final class Steps {
   /** Runs one call that gives record rows, and adds them to the record. */
   void rows(String name, Callable<List<String>> work) throws Exception {
     record.addAll(call(name, work));
+    record.save();
   }
 
   void add(String row) {
@@ -60,6 +61,10 @@ final class Steps {
 
   void addAll(List<String> rows) {
     record.addAll(rows);
+  }
+
+  void flush() {
+    record.save();
   }
 
   /** Runs a step. A failure becomes its error row, and the record is saved when it ends. */

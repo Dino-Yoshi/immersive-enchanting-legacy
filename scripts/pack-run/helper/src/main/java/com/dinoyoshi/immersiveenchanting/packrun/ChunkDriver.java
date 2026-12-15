@@ -42,7 +42,7 @@ final class ChunkDriver {
   }
 
   /** Generates every target, then records how many finished. */
-  static void run(Steps steps, MinecraftServer server) throws Exception {
+  static void run(Steps steps, MinecraftServer server, String mode) throws Exception {
     List<Areas.Target> targets = Areas.targets();
     finished.clear();
     for (int from = 0; from < targets.size(); from += PER_CALL) {
@@ -56,7 +56,10 @@ final class ChunkDriver {
           });
     }
     long done = targets.stream().filter(ChunkDriver::isFinished).count();
-    steps.add("chunks\t" + done + "\t" + targets.size());
+    steps.add("areachunks\t" + mode + "\t" + done + "\t" + targets.size());
+    if (mode.equals("REPLACE")) {
+      steps.add("chunks\t" + done + "\t" + targets.size());
+    }
   }
 
   private static boolean isFinished(Areas.Target target) {

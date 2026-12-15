@@ -9,6 +9,7 @@ from verify import (
     champion_problems,
     check,
     generated_problems,
+    generated_summary,
     infernal_case_problems,
     item_of,
     summary,
@@ -216,7 +217,7 @@ WORLD_ROWS = ["otgsecs\t120"] + [row for mode in MODES for row in world_case_row
 
 
 def good_rows():
-    generated = ["\t".join(row) for row in generated_good_rows()]
+    generated = ["\t".join(row) for row in fixture(GENERATED_FIXTURE)]
     return (DUNGEON_ROWS + FISHING_ROWS + ZOMBIE_ROWS + CHAMPION_ROWS + WORLD_ROWS
             + INFERNAL_ROWS + generated)
 
@@ -451,22 +452,17 @@ class CheckTest(unittest.TestCase):
 GENERATED_FIXTURE = "generated-chests.tsv"
 
 
-def replaced(row):
-    """A recorded row as REPLACE leaves it: the vanilla books of a read container are Ancient."""
-    if row[0] == "generated" and row[3] == "filled":
-        return row[:4] + ["0", str(int(row[4]) + int(row[5]))]
-    return row
-
-
-def generated_good_rows():
-    return [replaced(row) for row in fixture(GENERATED_FIXTURE)]
-
-
 def with_books(rows, area, vanilla, ancient):
-    """The rows with every read container of the area holding the given books."""
-    return [row[:4] + [str(vanilla), str(ancient)]
-            if row[0] == "generated" and row[1] == area and row[3] == "filled" else row
-            for row in rows]
+    """Sets the REPLACE witness counts for one area in a copy of the recorded rows."""
+    changed = []
+    for source in rows:
+        row = list(source)
+        if (row[0] == "generated" and row[1] == "REPLACE" and row[2] == area
+                and row[4] == "filled"):
+            row[5] = str(vanilla)
+            row[6] = str(ancient)
+        changed.append(row)
+    return changed
 
 
 def lost_record():
@@ -480,39 +476,161 @@ def fixture(name):
 
 
 class GeneratedChestsTest(unittest.TestCase):
-    """The generated areas of a pack run on 1.1.0, which leaves vanilla books in the chests."""
+    """The generated-area checks use representative rows from the passing real pack run."""
 
-    def test_recordedRunLeavesVanillaBooksInRogueAndDoomAreas(self):
-        problems = generated_problems(fixture(GENERATED_FIXTURE))
-        self.assertEqual(2, len(problems))
-        self.assertRegex(problems[0], r"^\d+ vanilla enchanted books left in generated containers "
-                         r"in the rogue areas, expected none in REPLACE$")
-        self.assertRegex(problems[1], r"^\d+ vanilla enchanted books left in generated containers "
-                         r"in the doom areas, expected none in REPLACE$")
+    def test_recordedRealWorldRowsPass(self):
+        self.assertEqual([], generated_problems(fixture(GENERATED_FIXTURE)))
 
-    def test_replacedRecordedRunPasses(self):
-        self.assertEqual([], generated_problems(generated_good_rows()))
+    def testEnabledWorldWithVanillaBookIsReported(self):
+        rows = fixture(GENERATED_FIXTURE)
+        next(row for row in rows if row[0] == "generated" and row[1] == "REPLACE"
+             and row[2] == "rogue" and row[4] == "filled")[5] = "1"
+        self.assertIn("1 vanilla enchanted books left in rogue areas of REPLACE world",
+                      generated_problems(rows))
 
     def test_roguePassWithoutAnyBookIsReported(self):
-        rows = with_books(generated_good_rows(), "rogue", 0, 0)
+        rows = with_books(fixture(GENERATED_FIXTURE), "rogue", 0, 0)
         self.assertEqual(["no generated container holds an enchanted book in the rogue areas"],
                          generated_problems(rows))
 
     def test_unfinishedChunkTargetsAreReported(self):
-        rows = [["chunks", "287", "288"] if row[0] == "chunks" else row
-                for row in generated_good_rows()]
-        self.assertEqual(["287 of 288 chunk targets finished generating, expected all"],
-                         generated_problems(rows))
+        rows = fixture(GENERATED_FIXTURE)
+        next(row for row in rows if row[0] == "areachunks" and row[1] == "REPLACE")[2] = "287"
+        self.assertIn("287 of 288 chunk targets finished in REPLACE world, expected all",
+                      generated_problems(rows))
 
     def test_recordWithoutChunkRowIsReported(self):
-        rows = [row for row in generated_good_rows() if row[0] != "chunks"]
-        self.assertEqual(["the generated areas were not run: no chunk row in the record"],
-                         generated_problems(rows))
+        rows = [row for row in fixture(GENERATED_FIXTURE)
+                if not (row[0] == "areachunks" and row[1] == "REPLACE")]
+        self.assertIn("generated chunk row missing for REPLACE world", generated_problems(rows))
 
     def test_recurrentComplexVanillaBookIsNotRequired(self):
-        rows = generated_good_rows() + [
-            ["generated", "rc", "net.minecraft.tileentity.TileEntityChest", "filled", "2", "0"]]
+        rows = fixture(GENERATED_FIXTURE) + [
+            ["generated", "OFF", "rc", "net.minecraft.tileentity.TileEntityChest", "filled",
+             "2", "0", "0", "-", "27", "2", "9000"]]
         self.assertEqual([], generated_problems(rows))
+
+
+class RealWorldGeneratedTest(unittest.TestCase):
+    def good_rows(self):
+        return fixture(GENERATED_FIXTURE)
+
+    def test_threeWorldChecksPassWithWitnessesAndDeferredConversion(self):
+        self.assertEqual([], generated_problems(self.good_rows()))
+
+    def test_missingOffWorldBookWitnessFails(self):
+        rows = self.good_rows()
+        rows = [row[:5] + ["0"] + row[6:] for row in rows
+                if not (row[0] == "generated" and row[1] == "OFF" and row[2] == "doom")]
+        rows += [["generated", "OFF", "doom", "TileEntityChest", "filled",
+                  "0", "0", "0", "-", "27", "4", "OFF-doom-filled"]]
+        self.assertIn("no vanilla enchanted book witness in doom areas of OFF world",
+                      generated_problems(rows))
+
+    def testMissingOffWorldPrePlacedBookWitnessFails(self):
+        rows = self.good_rows()
+        for row in rows:
+            if row[0] == "generated" and row[1] == "OFF" and row[4] == "unrolled":
+                row[5] = "0"
+        self.assertIn("no pre-placed-book unrolled chest witness in OFF world",
+                      generated_problems(rows))
+
+    def testOnWorldVanillaBookFails(self):
+        rows = self.good_rows()
+        next(row for row in rows if row[0] == "generated" and row[1] == "REPLACE"
+             and row[2] == "rogue" and row[4] == "filled")[5] = "1"
+        self.assertIn("1 vanilla enchanted books left in rogue areas of REPLACE world",
+                      generated_problems(rows))
+
+    def testPrePlacedTableChestMustBeOpened(self):
+        rows = [row for row in self.good_rows()
+                if not (row[0] == "opened" and row[1] == "REMOVE")]
+        self.assertIn("pre-placed-book table chest was not opened in REMOVE world",
+                      generated_problems(rows))
+
+    def testFullChestMayRetainVanillaAndIsRecordedAsFull(self):
+        rows = self.good_rows()
+        next(row for row in rows if row[0] == "generated" and row[1] == "REPLACE"
+             and row[4] == "unrolled" and int(row[5]) > 0)[10] = "27"
+        opened = next(row for row in rows if row[0] == "opened" and row[1] == "REPLACE")
+        opened[3] = "1"
+        opened[6] = "true"
+        self.assertEqual([], generated_problems(rows))
+
+    def testOffWorldMustLeaveTableChestUnopened(self):
+        rows = self.good_rows() + [["opened", "OFF", "227", "0", "0", "0", "false"]]
+        self.assertIn("an unrolled table chest was opened in OFF world",
+                      generated_problems(rows))
+
+    def testVanillaBookCannotRemainInNonFullOpenedChest(self):
+        rows = self.good_rows()
+        for row in rows:
+            if row[0] == "opened" and row[1] == "REPLACE":
+                row[3] = "1"
+        self.assertIn("1 vanilla books remain after opening a table chest in REPLACE world "
+                      "(full=false)", generated_problems(rows))
+
+    def testFullChestCannotRetainMoreThanOneVanillaBook(self):
+        rows = self.good_rows()
+        next(row for row in rows if row[0] == "generated" and row[1] == "REPLACE"
+             and row[4] == "unrolled" and int(row[5]) > 0)[10] = "27"
+        opened = next(row for row in rows if row[0] == "opened" and row[1] == "REPLACE")
+        opened[3] = "2"
+        opened[6] = "true"
+        self.assertIn("2 vanilla books remain after opening a table chest in REPLACE world "
+                      "(full=true)",
+                      generated_problems(rows))
+
+    def testMissingWorldRowsFail(self):
+        rows = [row for row in self.good_rows() if row[1] != "REMOVE"]
+        self.assertIn("generated area rows missing for REMOVE world", generated_problems(rows))
+
+    def testMissingRequiredAreaRowsFail(self):
+        rows = [row for row in self.good_rows()
+                if not (row[0] == "generated" and row[1] == "REPLACE" and row[2] == "doom")]
+        self.assertIn("no readable generated container rows in doom areas of REPLACE world",
+                      generated_problems(rows))
+
+    def testNoReadableContainerRowsFail(self):
+        rows = [row for row in self.good_rows()
+                if not (row[0] == "generated" and row[1] == "REMOVE" and row[2] == "rogue"
+                        and row[4] == "filled")]
+        self.assertIn("no readable generated container rows in rogue areas of REMOVE world",
+                      generated_problems(rows))
+
+    def testIncompleteWorldChunksFail(self):
+        rows = self.good_rows()
+        next(row for row in rows if row[0] == "areachunks" and row[1] == "OFF")[2] = "287"
+        self.assertIn("287 of 288 chunk targets finished in OFF world, expected all",
+                      generated_problems(rows))
+
+    def testMissingUnrolledTableRowFails(self):
+        rows = [row for row in self.good_rows()
+                if not (row[0] == "generated" and row[1] == "REMOVE" and row[4] == "unrolled")]
+        self.assertIn("no unrolled generated table chest in REMOVE world",
+                      generated_problems(rows))
+
+    def testMissingAreaTimeFails(self):
+        rows = [row for row in self.good_rows()
+                if not (row[0] == "areasecs" and row[1] == "OFF")]
+        self.assertIn("generated area time row missing for OFF world", generated_problems(rows))
+
+    def testAreaTimeoutFails(self):
+        rows = self.good_rows()
+        next(row for row in rows if row[0] == "areasecs" and row[1] == "REMOVE")[2] = "481"
+        self.assertIn("generated REMOVE world took 481 s, over its 480 s cap",
+                      generated_problems(rows))
+
+    def testUnreadableContainerClassesAreListed(self):
+        rows = self.good_rows() + [
+            ["generated", "OFF", "rogue", "mod.Crate", "unchecked", "-", "-", "-", "-",
+             "27", "3", "OFF-rogue-unreadable"],
+            ["noitems", "mod.LootChest"],
+        ]
+        summary_line = next(line for line in generated_summary(rows)
+                            if line.startswith("unreadable container classes: "))
+        self.assertIn("mod.Crate", summary_line)
+        self.assertIn("mod.LootChest", summary_line)
 
 
 class BooksTableRecordTest(unittest.TestCase):
@@ -686,13 +804,31 @@ class SummaryTest(unittest.TestCase):
                 "containers REMOVE: 20 opened",
                 "containers KEEP: 20 opened",
                 "OTG world opened and scanned in 120 s",
-                "generated chunk targets finished: 288 of 288",
-                "generated rogue areas: 12 containers, 8 read, 0 vanilla enchanted books, "
-                "6 Ancient Books",
-                "generated doom areas: 12 containers, 8 read, 0 vanilla enchanted books, "
-                "6 Ancient Books",
-                "generated rc areas: 3 containers, 0 read, 0 vanilla enchanted books, "
+                "generated REPLACE chunk targets finished: 288 of 288",
+                "generated REMOVE chunk targets finished: 288 of 288",
+                "generated OFF chunk targets finished: 288 of 288",
+                "generated replace rogue areas: 3 containers, 1 read, 0 vanilla enchanted books, "
+                "1 Ancient Books",
+                "generated remove rogue areas: 2 containers, 1 read, 0 vanilla enchanted books, "
                 "0 Ancient Books",
+                "generated off rogue areas: 2 containers, 1 read, 1 vanilla enchanted books, "
+                "0 Ancient Books",
+                "generated replace doom areas: 2 containers, 1 read, 0 vanilla enchanted books, "
+                "2 Ancient Books",
+                "generated remove doom areas: 2 containers, 1 read, 0 vanilla enchanted books, "
+                "0 Ancient Books",
+                "generated off doom areas: 2 containers, 1 read, 1 vanilla enchanted books, "
+                "0 Ancient Books",
+                "generated replace rc areas: 0 containers, 0 read, 0 vanilla enchanted books, "
+                "0 Ancient Books",
+                "generated remove rc areas: 0 containers, 0 read, 0 vanilla enchanted books, "
+                "0 Ancient Books",
+                "generated off rc areas: 0 containers, 0 read, 0 vanilla enchanted books, "
+                "0 Ancient Books",
+                "unreadable container classes: net.minecraft.tileentity.TileEntityFurnace, "
+                "rustic.common.tileentity.TileEntityBarrel, "
+                "rustic.common.tileentity.TileEntityCabinet, "
+                "rustic.common.tileentity.TileEntityVase",
                 "mods: immersiveenchanting 1.0.0, loottweaker 0.3.1, champions 1.0.11.10, "
                 "infernalmobs 1.0",
             ],

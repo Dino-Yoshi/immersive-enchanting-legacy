@@ -11,9 +11,9 @@
 #                                              (default: the instance's saves/DregoraRL)
 #   PACKRUN_PRISM=<dir>                        Prism's data folder
 #   PACKRUN_JAVA=<java>                        the Java 8 that runs the pack
-#   PACKRUN_TIMEOUT=<seconds>                  the game's limit (default 1200; exit 124 when it is hit)
-#   PACKRUN_OTG_SECONDS=<seconds>              the OTG world's time cap for opening and scanning (default 480)
-#   PACKRUN_STRACE=0                           start sway without strace (default 1, needed on some machines)
+#   PACKRUN_TIMEOUT=<seconds>                  game's limit (default 1800; exit 124 when hit)
+#   PACKRUN_OTG_SECONDS=<seconds>              each OTG world's cap (default 480)
+#   PACKRUN_STRACE=0                            start sway without strace (default 1)
 #
 # The first run copies the whole instance (about 3 GB); later runs copy only what changed. Prints the
 # elapsed seconds for the copy and for the game. Its exit code is the verifier's: 0 when the pack passed.
@@ -25,7 +25,7 @@ prism=${PACKRUN_PRISM:-$HOME/.var/app/org.prismlauncher.PrismLauncher/data/Prism
 instance=${PACKRUN_INSTANCE:-$prism/instances/RLCraft Dregora v1.2.0-beta-3.1/minecraft}
 seed_save=${PACKRUN_SEED_SAVE:-$instance/saves/DregoraRL}
 java=${PACKRUN_JAVA:-$prism/java/jre-legacy/bin/java}
-timeout_seconds=${PACKRUN_TIMEOUT:-1200}
+timeout_seconds=${PACKRUN_TIMEOUT:-1800}
 otg_seconds=${PACKRUN_OTG_SECONDS:-480}
 run=$repo/run/pack
 work=$run/instance
@@ -79,7 +79,9 @@ mkdir -p "$run"
 python3 "$here/read_seed.py" "$seed_save/level.dat" "$run/seed.txt" ||
   fail "could not read the seed from $seed_save/level.dat"
 # Nothing from an earlier run can pass this one: the record, the logs and the crash reports go first.
-rm -rf "$work/saves/packrun" "$work/saves/DregoraRL" "$work/logs" "$work/crash-reports" "$work/packrun" "$run/record.tsv" \
+rm -rf "$work/saves/packrun" "$work/saves/DregoraRL" \
+  "$work/saves/PackRun-REPLACE" "$work/saves/PackRun-REMOVE" "$work/saves/PackRun-OFF" \
+  "$work/logs" "$work/crash-reports" "$work/packrun" "$run/record.tsv" \
   "$run/latest.log" "$run/game.log"
 rm -f "$work"/mods/immersiveenchanting-*.jar "$work"/mods/packrun-*.jar
 cp "$candidate" "$work/mods/"
@@ -97,6 +99,7 @@ fi
 classpath=$(grep -v '^#' "$here/classpath.txt" | sed "s|^|$prism/libraries/|" | paste -sd: -)
 
 echo "== starting the game (output in run/pack/game.log)"
+echo "== one game process: REPLACE, REMOVE and option-off fresh OTG worlds"
 start=$(date +%s)
 status=0
 # run-headless.sh runs its command from the repo folder, so the game changes into the copy first.

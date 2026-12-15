@@ -26,11 +26,15 @@ final class UnrolledItems {
     final int vanilla;
     final int ancient;
     final int other;
+    final int slots;
+    final int occupied;
 
-    Counts(int vanilla, int ancient, int other) {
+    Counts(int vanilla, int ancient, int other, int slots, int occupied) {
       this.vanilla = vanilla;
       this.ancient = ancient;
       this.other = other;
+      this.slots = slots;
+      this.occupied = occupied;
     }
   }
 
@@ -43,10 +47,12 @@ final class UnrolledItems {
     int vanilla = 0;
     int ancient = 0;
     int other = 0;
+    int occupied = 0;
     for (ItemStack stack : items) {
       if (stack.isEmpty()) {
         continue;
       }
+      occupied++;
       if (stack.getItem() == Items.ENCHANTED_BOOK) {
         vanilla += stack.getCount();
       } else if (ANCIENT_BOOK.equals(String.valueOf(stack.getItem().getRegistryName()))) {
@@ -55,7 +61,7 @@ final class UnrolledItems {
         other += stack.getCount();
       }
     }
-    return new Counts(vanilla, ancient, other);
+    return new Counts(vanilla, ancient, other, items.size(), occupied);
   }
 
   /** The counts as three record cells, or dashes when the container could not be read. */

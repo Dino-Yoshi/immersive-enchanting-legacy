@@ -627,46 +627,101 @@ def world_summary(rows):
     return lines
 
 
-def generated_rows(rows, area):
-    return [row for row in rows if row[0] == "generated" and row[1] == area]
-
-
-def read_rows(rows, area):
-    """The containers of an area that were read: a filled one, not unrolled or unchecked."""
-    return [row for row in generated_rows(rows, area) if row[3] == "filled"]
-
-
 def generated_problems(rows):
-    chunks = [row for row in rows if row[0] == "chunks"]
-    if not chunks:
-        return ["the generated areas were not run: no chunk row in the record"]
     problems = []
-    if chunks[0][1] != chunks[0][2]:
-        problems.append("%s of %s chunk targets finished generating, expected all"
-                        % (chunks[0][1], chunks[0][2]))
-    for area in REQUIRED_AREAS:
-        read = read_rows(rows, area)
-        if not any(int(row[4]) + int(row[5]) for row in read):
-            problems.append("no generated container holds an enchanted book in the %s areas"
-                            % area)
-        vanilla = sum(int(row[4]) for row in read)
-        if vanilla:
-            problems.append("%d vanilla enchanted books left in generated containers in the %s "
-                            "areas, expected none in REPLACE" % (vanilla, area))
+    worlds = ("REPLACE", "REMOVE", "OFF")
+    for world in sorted(worlds):
+        scan = [row for row in rows if row[0] == "generated" and row[1] == world]
+        if not scan:
+            problems.append("generated area rows missing for %s world" % world)
+            continue
+        chunk_rows = [row for row in rows if row[0] == "areachunks" and row[1] == world]
+        if not chunk_rows:
+            problems.append("generated chunk row missing for %s world" % world)
+        elif chunk_rows[0][2] != chunk_rows[0][3]:
+            problems.append("%s of %s chunk targets finished in %s world, expected all"
+                            % (chunk_rows[0][2], chunk_rows[0][3], world))
+        time_rows = [row for row in rows if row[0] == "areasecs" and row[1] == world]
+        if not time_rows:
+            problems.append("generated area time row missing for %s world" % world)
+        elif int(time_rows[0][2]) > int(time_rows[0][3]):
+            problems.append("generated %s world took %s s, over its %s s cap"
+                            % (world, time_rows[0][2], time_rows[0][3]))
+        for area in REQUIRED_AREAS:
+            area_rows = [row for row in scan if row[2] == area]
+            readable = [row for row in area_rows if row[4] == "filled"]
+            if not readable:
+                problems.append("no readable generated container rows in %s areas of %s world"
+                                % (area, world))
+            vanilla = sum(int(row[5]) for row in readable)
+            books = vanilla + sum(int(row[6]) for row in readable)
+            if world == "OFF":
+                if vanilla < 1:
+                    problems.append("no vanilla enchanted book witness in %s areas of OFF world"
+                                    % area)
+            elif vanilla:
+                problems.append("%d vanilla enchanted books left in %s areas of %s world"
+                                % (vanilla, area, world))
+            if world == "REPLACE" and books == 0:
+                problems.append("no generated container holds an enchanted book in the %s areas"
+                                % area)
+        unrolled = [row for row in scan if row[4] == "unrolled"]
+        if not unrolled:
+            problems.append("no unrolled generated table chest in %s world" % world)
+        if world == "OFF":
+            witness = [row for row in unrolled if row[2] in REQUIRED_AREAS
+                       and row[5] != "-" and int(row[5]) > 0]
+            if not witness:
+                problems.append("no pre-placed-book unrolled chest witness in OFF world")
+            if any(row[0] == "opened" and row[1] == "OFF" for row in rows):
+                problems.append("an unrolled table chest was opened in OFF world")
+        else:
+            for row in unrolled:
+                if row[5] != "-" and int(row[5]) > 0:
+                    opened = [entry for entry in rows if entry[0] == "opened"
+                              and entry[1] == world and entry[2] == row[11]]
+                    if not opened:
+                        problems.append("pre-placed-book table chest was not opened in %s world"
+                                        % world)
+        if world in ("REPLACE", "REMOVE"):
+            for row in unrolled:
+                if row[5] != "-" and int(row[5]) > 0:
+                    opened = [entry for entry in rows if entry[0] == "opened"
+                              and entry[1] == world and entry[2] == row[11]]
+                    if opened:
+                        post_vanilla = int(opened[0][3])
+                        # A chest left full may not have had room to convert a book.
+                        if post_vanilla and (world == "REMOVE" or post_vanilla > 1
+                                             or opened[0][6] != "true"):
+                            problems.append("%d vanilla books remain after opening a table chest "
+                                            "in %s world (full=%s)"
+                                            % (post_vanilla, world, opened[0][6]))
     return problems
 
 
 def generated_summary(rows):
     lines = []
     for row in rows:
-        if row[0] == "chunks":
-            lines.append("generated chunk targets finished: %s of %s" % (row[1], row[2]))
+        if row[0] == "areachunks":
+            lines.append("generated %s chunk targets finished: %s of %s"
+                         % (row[1], row[2], row[3]))
     for area in GENERATED_AREAS:
-        read = read_rows(rows, area)
-        lines.append("generated %s areas: %d containers, %d read, %d vanilla enchanted books, "
-                     "%d Ancient Books"
-                     % (area, len(generated_rows(rows, area)), len(read),
-                        sum(int(row[4]) for row in read), sum(int(row[5]) for row in read)))
+        for mode in ("REPLACE", "REMOVE", "OFF"):
+            containers = [row for row in rows if row[0] == "generated"
+                          and row[1] == mode and row[2] == area]
+            read = [row for row in containers if row[4] == "filled"]
+            lines.append("generated %s %s areas: %d containers, %d read, %d vanilla "
+                         "enchanted books, %d Ancient Books"
+                         % (mode.lower(), area, len(containers), len(read),
+                            sum(int(row[5]) for row in read),
+                            sum(int(row[6]) for row in read)))
+    unreadable = {row[1] for row in rows if row[0] == "noitems" and len(row) > 1}
+    unreadable.update(
+        row[3] for row in rows
+        if row[0] == "generated"
+        and (row[4] == "unchecked" or (row[4] == "unrolled" and row[5] == "-")))
+    if unreadable:
+        lines.append("unreadable container classes: " + ", ".join(sorted(unreadable)))
     return lines
 
 

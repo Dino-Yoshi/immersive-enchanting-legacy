@@ -1,28 +1,24 @@
-chunks	288	288
-generated	rogue	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	rogue	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	rogue	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	rogue	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	rogue	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	rogue	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	rogue	net.minecraft.tileentity.TileEntityDispenser	filled	0	0
-generated	rogue	net.minecraft.tileentity.TileEntityDispenser	filled	0	0
-generated	rogue	net.minecraft.tileentity.TileEntityChest	unrolled	-	-
-generated	rogue	net.minecraft.tileentity.TileEntityChest	unrolled	-	-
-generated	rogue	knightminer.inspirations.building.tileentity.TileBookshelf	unchecked	-	-
-generated	rogue	knightminer.inspirations.building.tileentity.TileBookshelf	unchecked	-	-
-generated	doom	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	doom	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	doom	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	doom	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	doom	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	doom	net.minecraft.tileentity.TileEntityChest	filled	1	0
-generated	doom	net.minecraft.tileentity.TileEntityChest	filled	0	0
-generated	doom	net.minecraft.tileentity.TileEntityChest	filled	0	0
-generated	doom	net.minecraft.tileentity.TileEntityChest	unrolled	-	-
-generated	doom	net.minecraft.tileentity.TileEntityChest	unrolled	-	-
-generated	doom	net.minecraft.tileentity.TileEntityFurnace	unchecked	-	-
-generated	doom	knightminer.inspirations.building.tileentity.TileBookshelf	unchecked	-	-
-generated	rc	net.minecraft.tileentity.TileEntityChest	unrolled	-	-
-generated	rc	net.minecraft.tileentity.TileEntityChest	unrolled	-	-
-generated	rc	net.minecraft.tileentity.TileEntityChest	unrolled	-	-
+areachunks	REPLACE	288	288
+areasecs	REPLACE	94	480
+generated	REPLACE	rogue	net.minecraft.tileentity.TileEntityChest	filled	0	1	9	-	27	3	113
+generated	REPLACE	rogue	net.minecraft.tileentity.TileEntityChest	unrolled	1	0	4	minecraft:chests/simple_dungeon	27	5	553
+generated	REPLACE	rogue	net.minecraft.tileentity.TileEntityFurnace	unchecked	-	-	-	-	3	1	4
+generated	REPLACE	doom	net.minecraft.tileentity.TileEntityChest	filled	0	2	9	-	27	6	157
+generated	REPLACE	doom	net.minecraft.tileentity.TileEntityChest	unrolled	0	0	0	minecraft:chests/simple_dungeon	27	0	160
+areachunks	REMOVE	288	288
+areasecs	REMOVE	81	480
+generated	REMOVE	rogue	net.minecraft.tileentity.TileEntityDispenser	filled	0	0	0	-	9	0	25
+generated	REMOVE	rogue	net.minecraft.tileentity.TileEntityChest	unrolled	0	0	0	minecraft:chests/simple_dungeon	27	0	0
+generated	REMOVE	doom	net.minecraft.tileentity.TileEntityChest	filled	0	0	3	-	27	3	270
+generated	REMOVE	doom	net.minecraft.tileentity.TileEntityChest	unrolled	1	0	4	minecraft:chests/simple_dungeon	27	5	450
+areachunks	OFF	288	288
+areasecs	OFF	78	480
+generated	OFF	rogue	net.minecraft.tileentity.TileEntityChest	filled	1	0	11	-	27	12	229
+generated	OFF	rogue	net.minecraft.tileentity.TileEntityChest	unrolled	2	0	4	minecraft:chests/simple_dungeon	27	6	227
+generated	OFF	doom	net.minecraft.tileentity.TileEntityChest	filled	1	0	5	-	27	3	291
+generated	OFF	doom	net.minecraft.tileentity.TileEntityChest	unrolled	0	0	0	dregora:special/mimic_chest	27	0	294
+opened	REPLACE	553	0	1	28	false
+opened	REMOVE	450	0	0	32	false
+noitems	rustic.common.tileentity.TileEntityBarrel
+noitems	rustic.common.tileentity.TileEntityCabinet
+noitems	rustic.common.tileentity.TileEntityVase
