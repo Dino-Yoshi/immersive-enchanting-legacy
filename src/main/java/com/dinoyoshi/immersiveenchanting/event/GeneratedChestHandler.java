@@ -7,11 +7,14 @@ import com.dinoyoshi.immersiveenchanting.loot.EnchantedBookLoot;
 import com.dinoyoshi.immersiveenchanting.loot.FreshChunks;
 import com.dinoyoshi.immersiveenchanting.loot.GeneratedContainer;
 import com.dinoyoshi.immersiveenchanting.loot.GenerationScopes;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.IChunkGenerator;
@@ -29,8 +32,8 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
  * Converts the vanilla enchanted books that world generation places into a container, whichever mod
  * places it. A scope opens when a chunk starts populating, and the closer, the last world
  * generator, converts the containers the scope found. A chunk that was generated, rather than read
- * from disk, is converted as it loads, for structures that are built outside populate. Nothing is
- * opened or converted off the server thread.
+ * from disk, is converted as it loads, and swept at the end of each tick for a few seconds, for
+ * structures that are built outside populate. Nothing is opened or converted off the server thread.
  */
 @Mod.EventBusSubscriber(modid = ImmersiveEnchanting.MODID)
 public final class GeneratedChestHandler {
@@ -67,6 +70,29 @@ public final class GeneratedChestHandler {
     for (TileEntity tile : chunk.getTileEntityMap().values()) {
       convertGenerated(tile);
     }
+  }
+
+  /**
+   * Converts the containers a structure adds to a fresh chunk after the chunk's load event, as one
+   * built while its chunk generates does. Only chunks that were fresh in the last few seconds are
+   * swept.
+   */
+  @SubscribeEvent
+  public static void sweepFreshChunks(TickEvent.ServerTickEvent event) {
+    if (event.phase != TickEvent.Phase.END || !onServerThread()) {
+      return;
+    }
+    if (followsMode() && CHUNKS.hasRecent()) {
+      for (WorldServer world : FMLCommonHandler.instance().getMinecraftServerInstance().worlds) {
+        for (TileEntity tile : new ArrayList<>(world.loadedTileEntityList)) {
+          BlockPos pos = tile.getPos();
+          if (CHUNKS.isRecent(true, world, pos.getX() >> 4, pos.getZ() >> 4)) {
+            convertGenerated(tile);
+          }
+        }
+      }
+    }
+    CHUNKS.advance(true);
   }
 
   /** Drops any scope a failed generator left open, so it cannot match a later chunk. */

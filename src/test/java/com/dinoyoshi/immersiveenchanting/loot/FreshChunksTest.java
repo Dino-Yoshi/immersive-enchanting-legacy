@@ -11,6 +11,71 @@ class FreshChunksTest {
   private static final String NETHER = "nether";
 
   @Test
+  void freshChunkIsRecent() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+
+    assertTrue(chunks.isRecent(true, OVERWORLD, 1, 1));
+    assertTrue(chunks.hasRecent());
+  }
+
+  @Test
+  void chunkReadFromDiskIsNotRecent() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.noteDiskRead(OVERWORLD, 1, 1);
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+
+    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
+    assertFalse(chunks.hasRecent());
+  }
+
+  @Test
+  void freshChunkStaysRecentForTheWindowThenExpires() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+
+    for (int tick = 1; tick < FreshChunks.RECENT_TICKS; tick++) {
+      chunks.advance(true);
+    }
+    assertTrue(chunks.isRecent(true, OVERWORLD, 1, 1));
+
+    chunks.advance(true);
+
+    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
+    assertFalse(chunks.hasRecent());
+  }
+
+  @Test
+  void chunkReadFromDiskAfterBeingFreshIsNoLongerRecent() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+    chunks.noteDiskRead(OVERWORLD, 1, 1);
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+
+    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
+  }
+
+  @Test
+  void recentChunksOfAnotherWorldAreSeparate() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+
+    assertFalse(chunks.isRecent(true, NETHER, 1, 1));
+  }
+
+  @Test
+  void offTheServerThreadNothingIsRecentAndTimeDoesNotPass() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+
+    assertFalse(chunks.isRecent(false, OVERWORLD, 1, 1));
+    for (int tick = 0; tick < FreshChunks.RECENT_TICKS; tick++) {
+      chunks.advance(false);
+    }
+    assertTrue(chunks.isRecent(true, OVERWORLD, 1, 1));
+  }
+
+  @Test
   void chunkWithoutADiskReadIsFresh() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
 
