@@ -37,6 +37,7 @@ public final class FreshChunks<W, T> {
   private final Set<ChunkKey<W>> fresh = new HashSet<>();
   private final Map<ChunkKey<W>, Integer> recent = new HashMap<>();
   private final Set<ClaimedTile<T>> claimed = new HashSet<>();
+  private final Set<ClaimedTile<T>> shielded = new HashSet<>();
   private final ReferenceQueue<T> collected = new ReferenceQueue<>();
 
   /** Notes that a chunk of the world was read from disk, on whichever thread reads it. */
@@ -130,10 +131,27 @@ public final class FreshChunks<W, T> {
     return true;
   }
 
+  /**
+   * Shields a tile entity from the sweep alone, since it is older than the generation next to it. A
+   * scope that finds it later may still claim it.
+   */
+  public void shield(boolean serverThread, T tile) {
+    if (serverThread) {
+      forgetCollected();
+      shielded.add(new ClaimedTile<>(tile, collected));
+    }
+  }
+
+  /** Claims a tile entity for the sweep, unless it is shielded or another path has claimed it. */
+  public boolean claimForSweep(boolean serverThread, T tile) {
+    return serverThread && !shielded.contains(new ClaimedTile<>(tile)) && claim(serverThread, tile);
+  }
+
   private void forgetCollected() {
     Reference<? extends T> stale;
     while ((stale = collected.poll()) != null) {
       claimed.remove(stale);
+      shielded.remove(stale);
     }
   }
 

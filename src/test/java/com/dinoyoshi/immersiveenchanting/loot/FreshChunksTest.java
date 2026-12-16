@@ -151,6 +151,42 @@ class FreshChunksTest {
   }
 
   @Test
+  void shieldedTileIsNotClaimedForTheSweep() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    Tile tile = new Tile(1);
+    chunks.shield(true, tile);
+
+    assertFalse(chunks.claimForSweep(true, tile));
+  }
+
+  @Test
+  void shieldedTileCanStillBeClaimedByAScope() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    Tile tile = new Tile(1);
+    chunks.shield(true, tile);
+
+    assertTrue(chunks.claim(true, tile));
+    assertFalse(chunks.claim(true, tile));
+  }
+
+  @Test
+  void sweepClaimStopsALaterClaim() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    Tile tile = new Tile(1);
+
+    assertTrue(chunks.claimForSweep(true, tile));
+
+    assertFalse(chunks.claim(true, tile));
+  }
+
+  @Test
+  void offTheServerThreadNothingIsClaimedForTheSweep() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+
+    assertFalse(chunks.claimForSweep(false, new Tile(1)));
+  }
+
+  @Test
   void chunkWithoutADiskReadIsFresh() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
 

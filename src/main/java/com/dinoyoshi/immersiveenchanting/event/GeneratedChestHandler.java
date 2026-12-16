@@ -90,7 +90,7 @@ public final class GeneratedChestHandler {
         if (chunk != null
             && CHUNKS.isFresh(true, world, x, z)
             && !CHUNKS.isRecent(true, world, x, z)) {
-          chunk.getTileEntityMap().values().forEach(tile -> CHUNKS.claim(true, tile));
+          chunk.getTileEntityMap().values().forEach(tile -> CHUNKS.shield(true, tile));
         }
       }
     }
@@ -129,8 +129,10 @@ public final class GeneratedChestHandler {
       for (WorldServer world : FMLCommonHandler.instance().getMinecraftServerInstance().worlds) {
         for (TileEntity tile : new ArrayList<>(world.loadedTileEntityList)) {
           BlockPos pos = tile.getPos();
-          if (CHUNKS.isRecent(true, world, pos.getX() >> 4, pos.getZ() >> 4)) {
-            convertGenerated(tile);
+          if (CHUNKS.isRecent(true, world, pos.getX() >> 4, pos.getZ() >> 4)
+              && CHUNKS.claimForSweep(true, tile)
+              && !DeferredGeneratedBooks.mark(tile)) {
+            convert(tile);
           }
         }
       }
