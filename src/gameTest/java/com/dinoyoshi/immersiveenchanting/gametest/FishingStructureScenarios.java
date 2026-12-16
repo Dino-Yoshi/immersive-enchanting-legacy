@@ -13,6 +13,9 @@ import net.minecraft.util.math.BlockPos;
  */
 final class FishingStructureScenarios {
 
+  /** Ticks for the chunks around a teleport to finish generating. */
+  private static final int SETTLE_TICKS = 100;
+
   private static final String ANCIENT_BOOK = "immersiveenchanting:ancient_book";
   private static final String ANCIENT_SHARPNESS = ANCIENT_BOOK + "=minecraft:sharpness";
   private static final String ANCIENT_LOOTING = ANCIENT_BOOK + "=minecraft:looting";
@@ -103,6 +106,7 @@ final class FishingStructureScenarios {
     int z = Integer.parseInt(at.get(1));
     h.teleport(x + 0.5, TELEPORT_Y, z + 0.5, 0F, 0F);
     int chests = awaitChests(h);
+    h.awaitTicks(SETTLE_TICKS);
 
     BlockPos frame = new BlockPos(x - 2, TELEPORT_Y, z);
     BlockPos container = new BlockPos(x + 2, TELEPORT_Y, z);

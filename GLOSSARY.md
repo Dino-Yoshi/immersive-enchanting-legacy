@@ -80,8 +80,11 @@ A drop from a mob's death: from its loot table, added by another mod, or spawned
 The period when a chunk is populated, from its first populate event to the last world generator. Eligible containers found during it can be considered for the world-generation book rule. Structures built before populate are covered by the fresh chunk's load instead.
 
 **Fresh chunk**:
-A chunk that loads without having been read from disk since its last load, so it was generated. Its eligible containers are also considered when it loads, and for the next few ticks.
+A chunk that loads without having been read from disk since its last load, so it was generated. Its eligible containers are also considered when it loads, and during the generation window.
 _Avoid_: new chunk
+
+**Generation window**:
+The 5 ticks after the latest fresh chunk load or populate event, restarted by each one. While it is open, the mod converts the eligible containers that any fresh chunk gains. Containers a fresh chunk held before a burst began are shielded from this sweep.
 
 **Deferred eligibility**:
 An in-memory record for an eligible generated chest with an unrolled loot table. It lasts only until its first fill or a reload.
