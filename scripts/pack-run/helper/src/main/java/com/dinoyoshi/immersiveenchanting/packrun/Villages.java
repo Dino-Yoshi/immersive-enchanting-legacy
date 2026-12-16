@@ -29,7 +29,7 @@ final class Villages {
   /** Chunks each side of the village's chunk that are generated. */
   static final int RADIUS = 4;
 
-  private static final long ROW_TIMEOUT_SECONDS = 180L;
+  private static final long CHUNK_TIMEOUT_SECONDS = 180L;
 
   private Villages() {}
 
@@ -39,20 +39,26 @@ final class Villages {
     return provider(server).getNearestStructurePos(world, VILLAGE, from, false);
   }
 
-  /** Generates the square around a village, one row of chunks per call, on the server thread. */
+  /**
+   * Generates the square around a village the way a player's travel does: one chunk per call, row
+   * by row, so a chunk loads many ticks before its neighbours let it populate.
+   */
   static void generate(Steps steps, MinecraftServer server, BlockPos village, String label)
       throws Exception {
     int centreX = village.getX() >> 4;
     int centreZ = village.getZ() >> 4;
-    for (int x = -RADIUS; x <= RADIUS; x++) {
-      int chunkX = centreX + x;
-      steps.call(
-          label + " chunks " + x,
-          ROW_TIMEOUT_SECONDS,
-          () -> {
-            generateRow(server, chunkX, centreZ);
-            return null;
-          });
+    for (int z = -RADIUS; z <= RADIUS + 1; z++) {
+      for (int x = -RADIUS; x <= RADIUS + 1; x++) {
+        int chunkX = centreX + x;
+        int chunkZ = centreZ + z;
+        steps.call(
+            label + " chunk " + x + " " + z,
+            CHUNK_TIMEOUT_SECONDS,
+            () -> {
+              provider(server).provideChunk(chunkX, chunkZ);
+              return null;
+            });
+      }
     }
   }
 
@@ -96,13 +102,6 @@ final class Villages {
       }
     }
     return ids;
-  }
-
-  private static void generateRow(MinecraftServer server, int chunkX, int centreZ) {
-    ChunkProviderServer provider = provider(server);
-    for (int z = -RADIUS; z <= RADIUS; z++) {
-      ChunkDriver.loadAround(provider, chunkX, centreZ + z);
-    }
   }
 
   /**
