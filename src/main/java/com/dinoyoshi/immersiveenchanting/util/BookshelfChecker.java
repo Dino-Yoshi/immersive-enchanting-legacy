@@ -6,19 +6,23 @@ import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import com.dinoyoshi.immersiveenchanting.item.ModItems;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.block.Block;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraftforge.fml.common.registry.ForgeRegistries;
 
-/** Finds the enchantments the chiseled bookshelves around a table unlock. */
+/** Finds the enchantments the bookshelves around a table unlock. */
 public final class BookshelfChecker {
 
   private BookshelfChecker() {}
 
   /**
-   * The enchantment ids unlocked by the Ancient Books in the chiseled bookshelves around the table.
+   * The enchantment ids unlocked by the Ancient Books in the bookshelves around the table.
    * Duplicates are kept. A Creative Bookshelf in the ring, or the Ancient Book requirement being
    * off, unlocks every enchantment in the game, as upstream does, whether or not it has a cost
    * file.
@@ -34,17 +38,43 @@ public final class BookshelfChecker {
     List<String> result = new ArrayList<>();
     for (BlockPos pos : ring) {
       TileEntity tile = world.getTileEntity(pos);
-      if (!(tile instanceof ChiseledBookshelfBlockEntity)) {
+      List<ItemStack> stacks;
+      if (tile instanceof ChiseledBookshelfBlockEntity) {
+        stacks = new ArrayList<>();
+        ChiseledBookshelfBlockEntity shelf = (ChiseledBookshelfBlockEntity) tile;
+        for (int slot = 0; slot < ChiseledBookshelfBlockEntity.SLOTS; slot++) {
+          stacks.add(shelf.getStack(slot));
+        }
+      } else if (ServerConfig.bookshelves.enableInspirationsBookshelves
+          && tile instanceof IInventory
+          && InspirationsShelf.BLOCK != null
+          && world.getBlockState(pos).getBlock() == InspirationsShelf.BLOCK) {
+        stacks = new ArrayList<>();
+        IInventory shelf = (IInventory) tile;
+        for (int slot = 0; slot < shelf.getSizeInventory(); slot++) {
+          stacks.add(shelf.getStackInSlot(slot));
+        }
+      } else {
         continue;
       }
-      ChiseledBookshelfBlockEntity shelf = (ChiseledBookshelfBlockEntity) tile;
-      for (int slot = 0; slot < ChiseledBookshelfBlockEntity.SLOTS; slot++) {
-        ItemStack stack = shelf.getStack(slot);
-        if (stack.getItem() == ModItems.ANCIENT_BOOK) {
-          Enchantment enchantment = EnchantmentUtil.getStoredEnchantment(stack);
-          if (enchantment != null) {
-            result.add(enchantment.getRegistryName().toString());
-          }
+      result.addAll(enchantmentsIn(stacks));
+    }
+    return result;
+  }
+
+  private static final class InspirationsShelf {
+    private static final ResourceLocation ID = new ResourceLocation("inspirations", "bookshelf");
+    private static final Block BLOCK =
+        ForgeRegistries.BLOCKS.containsKey(ID) ? ForgeRegistries.BLOCKS.getValue(ID) : null;
+  }
+
+  static List<String> enchantmentsIn(List<ItemStack> stacks) {
+    List<String> result = new ArrayList<>();
+    for (ItemStack stack : stacks) {
+      if (!stack.isEmpty() && stack.getItem() == ModItems.ANCIENT_BOOK) {
+        Enchantment enchantment = EnchantmentUtil.getStoredEnchantment(stack);
+        if (enchantment != null) {
+          result.add(enchantment.getRegistryName().toString());
         }
       }
     }
