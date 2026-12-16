@@ -74,7 +74,8 @@ public final class GeneratedChestHandler {
 
   /**
    * Leaves the containers that a fresh chunk already holds when a populate starts next to it, since
-   * they are older than the generation, and may be a player's.
+   * they are older than the generation, and may be a player's. The chunk is recent from then on, so
+   * a populate nested inside this one does not shield what this one adds.
    */
   @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
   public static void protectExisting(PopulateChunkEvent.Pre event) {
@@ -92,6 +93,7 @@ public final class GeneratedChestHandler {
             && !CHUNKS.isRecent(true, world, x, z)) {
           chunk.getTileEntityMap().values().forEach(tile -> CHUNKS.shield(true, tile));
         }
+        CHUNKS.refresh(true, world, x, z);
       }
     }
   }

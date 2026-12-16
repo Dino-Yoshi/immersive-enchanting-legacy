@@ -35,7 +35,9 @@ final class FreshChunkScenarios {
         new Scenario("generated-chest-fresh-chunk-late-replace", FreshChunkScenarios::lateReplace),
         new Scenario("generated-chest-fresh-chunk-late-off", FreshChunkScenarios::lateOff),
         new Scenario(
-            "generated-chest-fresh-chunk-after-populate", FreshChunkScenarios::afterPopulate));
+            "generated-chest-fresh-chunk-after-populate", FreshChunkScenarios::afterPopulate),
+        new Scenario(
+            "generated-chest-fresh-chunk-nested-populate", FreshChunkScenarios::nestedPopulate));
   }
 
   /** The chest of a fresh chunk ends with two Ancient Books, not the vanilla book. */
@@ -187,6 +189,41 @@ final class FreshChunkScenarios {
       GeneratedChestScenarios.request(h, chunkX);
       String chests = GeneratedChestScenarios.chests(h, chunkX);
       h.check(isConverted(chests), "the chest added after populate was not converted: " + chests);
+      return chests;
+    } finally {
+      restore(h);
+    }
+  }
+
+  /**
+   * A chest added after the populate step is still converted when another populate starts at once,
+   * inside the first, next to it.
+   */
+  private static String nestedPopulate(Harness h) throws Exception {
+    setOption(h, true);
+    setMode(h, EnchantedBookLootMode.REPLACE);
+    try {
+      int chunkX = 1318;
+      provide(h, chunkX);
+      h.awaitTicks(FreshChunks.RECENT_TICKS + 3);
+      GeneratedChestScenarios.query(
+          h,
+          "plan "
+              + OVERWORLD
+              + " "
+              + chunkX
+              + " "
+              + ROW
+              + " "
+              + POST_POINT
+              + " NEST "
+              + (chunkX + 1)
+              + " "
+              + ROW);
+      GeneratedChestScenarios.request(h, chunkX);
+      String chests = GeneratedChestScenarios.chests(h, chunkX);
+      h.check(
+          isConverted(chests), "the chest next to a nested populate was not converted: " + chests);
       return chests;
     } finally {
       restore(h);
