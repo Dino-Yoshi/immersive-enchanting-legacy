@@ -1,5 +1,6 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
+import com.dinoyoshi.immersiveenchanting.loot.FreshChunks;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -103,6 +104,7 @@ final class FishingStructureScenarios {
     int z = Integer.parseInt(at.get(1));
     h.teleport(x + 0.5, TELEPORT_Y, z + 0.5, 0F, 0F);
     int chests = awaitChests(h);
+    h.awaitTicks(FreshChunks.ACTIVE_TICKS + 3);
 
     BlockPos frame = new BlockPos(x - 2, TELEPORT_Y, z);
     BlockPos container = new BlockPos(x + 2, TELEPORT_Y, z);

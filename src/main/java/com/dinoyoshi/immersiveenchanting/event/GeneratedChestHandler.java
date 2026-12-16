@@ -71,7 +71,7 @@ public final class GeneratedChestHandler {
     for (TileEntity tile : chunk.getTileEntityMap().values()) {
       convertGenerated(tile);
     }
-    startGeneration(chunk.getWorld());
+    startGeneration();
   }
 
   /**
@@ -81,7 +81,7 @@ public final class GeneratedChestHandler {
   @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
   public static void startOnPopulate(PopulateChunkEvent.Pre event) {
     if (onServerThread() && followsMode()) {
-      startGeneration(event.getWorld());
+      startGeneration();
     }
   }
 
@@ -125,12 +125,14 @@ public final class GeneratedChestHandler {
   }
 
   /** Activates generation, and at the start of a burst shields what the fresh chunks hold. */
-  private static void startGeneration(World world) {
+  private static void startGeneration() {
     if (CHUNKS.activate(true)) {
-      for (TileEntity tile : new ArrayList<>(world.loadedTileEntityList)) {
-        BlockPos pos = tile.getPos();
-        if (CHUNKS.isFresh(true, world, pos.getX() >> 4, pos.getZ() >> 4)) {
-          CHUNKS.shield(true, tile);
+      for (WorldServer world : FMLCommonHandler.instance().getMinecraftServerInstance().worlds) {
+        for (TileEntity tile : new ArrayList<>(world.loadedTileEntityList)) {
+          BlockPos pos = tile.getPos();
+          if (CHUNKS.isFresh(true, world, pos.getX() >> 4, pos.getZ() >> 4)) {
+            CHUNKS.shield(true, tile);
+          }
         }
       }
     }
