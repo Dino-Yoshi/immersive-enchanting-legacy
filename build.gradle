@@ -58,6 +58,10 @@ configurations {
         canBeConsumed = false
         canBeResolved = true
     }
+    inspirationsMods {
+        canBeConsumed = false
+        canBeResolved = true
+    }
     // LootTweaker and CraftTweaker, for the runLootTweakerServerTests launch only.
     lootTweakerMods {
         canBeConsumed = false
@@ -128,6 +132,8 @@ dependencies {
     compileOnly rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
     testMods rfg.deobf(files('libs/test/SoManyEnchantments-1.0.9-1.12.2.jar'))
     testMods files('libs/test/FermiumBooter-1.6.3.jar')
+    inspirationsMods rfg.deobf(files('libs/test/Inspirations-1.12.2-0.2.9.jar'))
+    inspirationsMods rfg.deobf(files('libs/test/Mantle-1.12-1.3.3.55.jar'))
     lootTweakerMods rfg.deobf(files("libs/test/${lootTweakerJar}"))
     lootTweakerMods rfg.deobf(files(craftTweakerRemapJar).builtBy(craftTweakerRemapInput))
     // LootTweaker 0.5.1 is a Mixin mod, so the launch loads Mixin from FermiumBooter, as the test mods do.
@@ -195,13 +201,15 @@ sourceSets {
 //                             SME_DEFAULT scenarios. The mod filter click scenario needs that config: under
 //                             the player's stable config its enchantments do not apply to a diamond sword.
 //   runGameTestsSmeBeta       launch D: SME with a copy of one player's beta config, the SME_BETA scenarios.
-//   runGameTestLaunches       all of A, B, C and D, one after another.
+//   runGameTestsInspirations launch E: Inspirations and Mantle, the INSPIRATIONS scenario.
+//   runGameTestLaunches       all of A, B, C, D and E.
 // -PgameTestFailFast=true stops each run at its first failing scenario, after its smoke scenarios.
 // The dedicated-server check (runServerTests) keeps So Many Enchantments. Launches run with --continue
 // when one of them should not stop the others.
 def smeConfigDir = 'src/gameTest/resources/sme-configs'
 // Runs the in-game scenarios in one dev client. The options pick the So Many Enchantments setup:
 //   sme          loads the test mods (their coremod, mixin tweaker and refmap) and runs with them;
+//   inspirations loads Inspirations and Mantle only in this launch;
 //   smeConfig    'player-stable' copies the committed config into the game, 'default' deletes it so SME
 //                writes its defaults;
 //   smeCosts     copies the disabled cost files that keep SME's enchantments out of the table;
@@ -250,6 +258,9 @@ def gameTestLaunch = { String taskName, String text, String gameFolder, String r
       mainClass.set(client.mainClass.get())
       classpath = options.sme ? client.classpath + sourceSets.gameTest.output + configurations.testMods
               : client.classpath + sourceSets.gameTest.output
+      if (options.inspirations) {
+        classpath += configurations.inspirationsMods
+      }
       // The game folder is the launch's own folder, so its config and saves stay out of run/.
       def clientArgs = new ArrayList<String>(client.calculateArgs())
       def gameDirArg = clientArgs.indexOf('--gameDir')
@@ -277,6 +288,9 @@ def gameTestLaunch = { String taskName, String text, String gameFolder, String r
       ]
       if (options.sme) {
         jvmArgs "-Dimmersiveenchanting.smeFixtureDir=${layout.projectDirectory.dir('src/test/resources/sme-fixtures').asFile.absolutePath}"
+      }
+      if (options.inspirations) {
+        jvmArgs "-Dimmersiveenchanting.inspirationsFixture=${layout.projectDirectory.file('src/test/resources/fixtures/inspirations-bookshelf.json').asFile.absolutePath}"
       }
       if (options.generatedChestStandIns) {
         jvmArgs "-Dimmersiveenchanting.generatedChestStandIns=true"
@@ -328,6 +342,10 @@ gameTestLaunch('runGameTestsSmeBeta',
         'run/game-tests-d', 'game-tests-d',
         [sme: true, smeConfig: 'player-beta', smeCosts: true, launch: 'SME_BETA'])
 
+gameTestLaunch('runGameTestsInspirations',
+        'Launch E: Ancient Books in real Inspirations bookshelves, with Inspirations and Mantle.',
+        'run/game-tests-e', 'game-tests-e', [inspirations: true, launch: 'INSPIRATIONS'])
+
 // Launch A's two shards, combined into one report that fails when either shard has a failure.
 def noSmeCombined = layout.buildDirectory.file('game-tests-no-sme/report.txt')
 tasks.register('runGameTestsNoSme') {
@@ -360,8 +378,8 @@ tasks.register('combineNoSmeGameTestReports') {
 
 tasks.register('runGameTestLaunches') {
   group = 'verification'
-  description = 'Runs every game launch: A (two shards, combined), B, C and D.'
-  dependsOn 'runGameTestsNoSme', 'runGameTestsSmeStable', 'runGameTestsSmeDefault', 'runGameTestsSmeBeta'
+  description = 'Runs every game launch: A (two shards, combined), B, C, D and E.'
+  dependsOn 'runGameTestsNoSme', 'runGameTestsSmeStable', 'runGameTestsSmeDefault', 'runGameTestsSmeBeta', 'runGameTestsInspirations'
 }
 
 // Dedicated-server helpers shared by the server tasks. Each check adds its problems to the list it gets.
