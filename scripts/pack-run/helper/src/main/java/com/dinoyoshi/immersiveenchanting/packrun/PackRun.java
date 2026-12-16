@@ -38,7 +38,12 @@ import org.apache.logging.log4j.Logger;
 public final class PackRun {
 
   static final String WORLD = "packrun";
-  private static final boolean SPEED_ONLY = "1".equals(System.getenv("PACKRUN_SPEED"));
+  private static final String SPEED = System.getenv("PACKRUN_SPEED");
+  private static final boolean SPEED_ONLY = "1".equals(SPEED) || "OFF".equals(SPEED);
+
+  /** The timing run's book mode: REPLACE with the follow option on, or OFF with it off. */
+  private static final String SPEED_MODE = "OFF".equals(SPEED) ? "OFF" : "REPLACE";
+
   private static final Logger LOGGER = LogManager.getLogger("packrun");
   private static final int TICKS_IN_WORLD = 400;
   private static final long START_SECONDS = 300L;
@@ -82,7 +87,7 @@ public final class PackRun {
   private volatile Record record;
   private volatile long stageStart = System.nanoTime();
   private long otgStart;
-  private int otgWorldIndex;
+  private int otgWorldIndex = SeedSearch.enabled() ? SeedSearch.start() : 0;
   private int ticks;
 
   @Mod.EventHandler
@@ -121,6 +126,11 @@ public final class PackRun {
     switch (stage) {
       case FLAT_MENU:
         if (mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
+          if (SeedSearch.enabled()) {
+            SeedSearch.begin();
+            launchSearchWorld(mc);
+            break;
+          }
           if (SPEED_ONLY) {
             launchSpeedWorld(mc);
             break;
@@ -141,6 +151,10 @@ public final class PackRun {
         break;
       case OTG_MENU:
         if (mc.world == null && mc.currentScreen instanceof GuiMainMenu) {
+          if (SeedSearch.enabled()) {
+            launchSearchWorld(mc);
+            break;
+          }
           String mode = OtgWorld.mode(otgWorldIndex);
           boolean followMode = OtgWorld.followsMode(otgWorldIndex);
           LOGGER.info("Opening generated-area world {}", mode);
@@ -263,7 +277,7 @@ public final class PackRun {
   }
 
   private void launchSpeedWorld(Minecraft mc) {
-    BookMode.setWorldGeneration("REPLACE", true);
+    setSpeedBooks();
     WorldSettings settings =
         new WorldSettings(OtgWorld.seed(), GameType.CREATIVE, true, false, otgType());
     settings.setGeneratorOptions(OtgWorld.GENERATOR_OPTIONS);
@@ -316,6 +330,10 @@ public final class PackRun {
   private void runOtg(Minecraft mc) throws Exception {
     MinecraftServer server = mc.getIntegratedServer();
     steps = new Steps(server, record);
+    if (SeedSearch.enabled()) {
+      runSearch(mc, server);
+      return;
+    }
     if (SPEED_ONLY) {
       runSpeed(server);
       finish(mc);
@@ -323,9 +341,10 @@ public final class PackRun {
     }
     int index = otgWorldIndex;
     String mode = OtgWorld.mode(index);
-    OtgWorld.generateAreas(steps, server, otgStart, mode, OtgWorld.followsMode(index));
+    Villages.Square village =
+        OtgWorld.generateAreas(steps, server, otgStart, mode, OtgWorld.followsMode(index));
     if (index == 0) {
-      OtgWorld.run(steps, server, otgStart);
+      OtgWorld.run(steps, server, otgStart, village);
     }
     if (index + 1 == 3) {
       finish(mc);
@@ -334,19 +353,56 @@ public final class PackRun {
     }
   }
 
+  /** Launches the fresh world of the current try, seeded from the try's index. */
+  private void launchSearchWorld(Minecraft mc) {
+    int index = otgWorldIndex;
+    WorldSettings settings =
+        new WorldSettings(SeedSearch.seed(index), GameType.CREATIVE, true, false, otgType());
+    settings.setGeneratorOptions(OtgWorld.GENERATOR_OPTIONS);
+    settings.enableCommands();
+    OtgWorld.forgetFlatWorld();
+    otgStart = System.nanoTime();
+    String name = SeedSearch.worldName(index);
+    LOGGER.info("Opening seed search world {}", index);
+    mc.launchIntegratedServer(name, name, settings);
+    setStage(Stage.OTG_WORLD);
+  }
+
+  /** Makes one try, then stops when it found a library or hit the cap, else moves on. */
+  private void runSearch(Minecraft mc, MinecraftServer server) throws Exception {
+    int index = otgWorldIndex;
+    if (SeedSearch.attempt(steps, server, index)) {
+      SeedSearch.keep(index, steps);
+      finish(mc);
+    } else if (index + 1 >= SeedSearch.tries()) {
+      steps.add("search\tcapped\t" + SeedSearch.tries());
+      finish(mc);
+    } else if (index + 1 - SeedSearch.start() >= SeedSearch.batch()) {
+      steps.add("search\tbatch\t" + (index + 1));
+      finish(mc);
+    } else {
+      clientWork.add(() -> leaveOtg(mc));
+    }
+  }
+
+  /** Sets the book options of the timing run: REPLACE with the follow option, or OFF without it. */
+  private static void setSpeedBooks() {
+    BookMode.setWorldGeneration("REPLACE", SPEED_MODE.equals("REPLACE"));
+  }
+
   private void runSpeed(MinecraftServer server) throws Exception {
-    BookMode.setWorldGeneration("REPLACE", true);
+    setSpeedBooks();
     steps.call(
         "install generation timing",
         () -> {
           GenerationSpeed.install();
           return null;
         });
-    long done = ChunkDriver.run(steps, server, "REPLACE");
+    long done = ChunkDriver.run(steps, server, SPEED_MODE);
     for (String row : GenerationSpeed.rows(ChunkDriver.generationNanos(), done)) {
       steps.add(row);
     }
-    steps.add("mode\tREPLACE");
+    steps.add("mode\t" + SPEED_MODE);
     steps.flush();
   }
 

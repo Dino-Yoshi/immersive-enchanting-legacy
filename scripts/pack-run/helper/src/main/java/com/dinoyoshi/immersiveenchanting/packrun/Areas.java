@@ -2,6 +2,7 @@ package com.dinoyoshi.immersiveenchanting.packrun;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.util.math.BlockPos;
 
 /**
  * The areas the pack run generates. Each is a grid of chunk targets around a block position from
@@ -14,6 +15,9 @@ final class Areas {
 
   /** How far an area reaches from its centre along each axis, in blocks. */
   private static final int REACH = 160;
+
+  /** The type of a village's chests, which the village square gives before any fixed area. */
+  private static final String VILLAGE = "village";
 
   private static final Area[] AREAS = {
     new Area("rogue", -1500, -650),
@@ -73,6 +77,14 @@ final class Areas {
       }
     }
     return type;
+  }
+
+  /** The type of a position in the village's square, else the type of its fixed area. */
+  static String typeAt(BlockPos pos, Villages.Square village) {
+    if (village != null && village.contains(pos)) {
+      return VILLAGE;
+    }
+    return typeAt(pos.getX(), pos.getZ());
   }
 
   private static final class Area {

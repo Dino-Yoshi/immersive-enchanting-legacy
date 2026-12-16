@@ -24,12 +24,13 @@ final class GeneratedChests {
   private GeneratedChests() {}
 
   /** Records containers before opening any unrolled inventory. Must run on the server thread. */
-  static List<String> scan(MinecraftServer server, String mode, boolean openWitnesses) {
+  static List<String> scan(
+      MinecraftServer server, String mode, boolean openWitnesses, Villages.Square village) {
     pending.clear();
     List<String> rows = new ArrayList<>();
     int id = 0;
     for (TileEntity tile : server.getWorld(0).loadedTileEntityList) {
-      String area = Areas.typeAt(tile.getPos().getX(), tile.getPos().getZ());
+      String area = Areas.typeAt(tile.getPos(), village);
       if (area == null || !(tile instanceof IInventory)) {
         continue;
       }

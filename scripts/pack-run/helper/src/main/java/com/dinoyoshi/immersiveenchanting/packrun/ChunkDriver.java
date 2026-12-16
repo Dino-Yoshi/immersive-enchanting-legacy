@@ -76,12 +76,17 @@ final class ChunkDriver {
     return finished.contains(new ChunkPos(target.chunkX, target.chunkZ));
   }
 
+  /** Loads the 3x3 block around a chunk, the chunk last, so that its population runs. */
+  static void loadAround(ChunkProviderServer provider, int chunkX, int chunkZ) {
+    for (int[] offset : LOAD_ORDER) {
+      provider.provideChunk(chunkX + offset[0], chunkZ + offset[1]);
+    }
+  }
+
   private static void generate(MinecraftServer server, List<Areas.Target> batch) {
     ChunkProviderServer provider = (ChunkProviderServer) server.getWorld(0).getChunkProvider();
     for (Areas.Target target : batch) {
-      for (int[] offset : LOAD_ORDER) {
-        provider.provideChunk(target.chunkX + offset[0], target.chunkZ + offset[1]);
-      }
+      loadAround(provider, target.chunkX, target.chunkZ);
       if (!isFinished(target)) {
         throw new IllegalStateException(
             "a chunk target in the " + target.type + " areas did not finish generating");

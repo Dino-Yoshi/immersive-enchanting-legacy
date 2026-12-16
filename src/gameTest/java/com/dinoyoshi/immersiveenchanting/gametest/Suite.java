@@ -79,6 +79,9 @@ final class Suite {
           scenarios.addAll(GeneratedChestAutomationScenarios.all());
           scenarios.addAll(GeneratedChestFailureScenarios.all());
           scenarios.addAll(GeneratedChestRuleScenarios.all());
+          scenarios.addAll(FreshChunkScenarios.all());
+          // The safety scenarios leave a generator failure behind, which would flag later chunk
+          // loads.
           scenarios.addAll(GeneratedChestSafetyScenarios.all());
         } else if (SME_SYNC.equals(System.getProperty(PHASE_PROPERTY))) {
           scenarios.addAll(DedicatedUpgradeScenarios.all());

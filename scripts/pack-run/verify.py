@@ -22,6 +22,11 @@ Doomlike-looking area each need a generated container with an enchanted book, va
 REPLACE, no vanilla enchanted book may be left in a read container of those two areas. Recurrent
 Complex areas are reported but not required.
 
+The village area is the nearest village to each generated world's spawn, with its square generated.
+A village without a VillageLargeLibrary is a setup failure, not a pass. REPLACE and REMOVE leave no
+vanilla enchanted book in its chests, and REPLACE must keep some Ancient Books there. OFF keeps
+vanilla books in its chests, so its check can fail.
+
 Each mode also needs a real fishing catch that fired one ItemFishedEvent per catch and gave a drop
 (REPLACE gives Ancient Books and no vanilla enchanted book, REMOVE neither, KEEP vanilla books and no
 Ancient Book), a generated container from the pack's OTG world, and the books tables rolled.
@@ -68,6 +73,12 @@ ROTTEN_FLESH = "minecraft:rotten_flesh"
 # The areas the run generates, by type. Only the first two must hold books.
 GENERATED_AREAS = ("rogue", "doom", "rc")
 REQUIRED_AREAS = ("rogue", "doom")
+GENERATED_WORLDS = ("REPLACE", "REMOVE", "OFF")
+VILLAGE_AREA = "village"
+VILLAGE_SETUP = {
+    "none": "no village near the spawn",
+    "nolibrary": "the village has no VillageLargeLibrary",
+}
 PLAIN_BOOK = "minecraft:book"
 INFERNAL_CASES = ("books", "nobooks", "pack")
 INFERNAL_TIERS = (1, 2, 3)
@@ -725,6 +736,63 @@ def generated_summary(rows):
     return lines
 
 
+def village_status(rows, world):
+    found = [row[2] for row in rows if row[0] == "village" and row[1] == world]
+    return found[0] if found else None
+
+
+def village_chests(rows, world):
+    return [row for row in rows
+            if row[0] == "generated" and row[1] == world and row[2] == VILLAGE_AREA]
+
+
+def village_problems(rows):
+    """The village area of each world. Its nearest village must hold a VillageLargeLibrary, or the
+    setup failed. REPLACE and REMOVE leave no vanilla enchanted book in its chests, and REPLACE
+    keeps Ancient Books there. OFF keeps vanilla books, so its check can fail."""
+    problems = []
+    for world in GENERATED_WORLDS:
+        status = village_status(rows, world)
+        if status is None:
+            problems.append("village row missing for %s world" % world)
+            continue
+        if status != "library":
+            problems.append("setup failure in %s world: %s"
+                            % (world, VILLAGE_SETUP.get(status, "unknown village status")))
+            continue
+        if not any(row[0] == "villagesecs" and row[1] == world for row in rows):
+            problems.append("village time row missing for %s world" % world)
+        chests = village_chests(rows, world)
+        if not chests:
+            problems.append("no generated chest in the village in %s world" % world)
+            continue
+        if world == "OFF":
+            if sum(int(row[5]) for row in chests if row[5] != "-") < 1:
+                problems.append("no vanilla enchanted book in the village chests of OFF world")
+            continue
+        filled = [row for row in chests if row[4] == "filled"]
+        vanilla = sum(int(row[5]) for row in filled)
+        if vanilla:
+            problems.append("%d vanilla enchanted books left in village chests of %s world"
+                            % (vanilla, world))
+        if world == "REPLACE" and sum(int(row[6]) for row in filled) < 1:
+            problems.append("no Ancient Book in the village chests of REPLACE world")
+    return problems
+
+
+def village_summary(rows):
+    lines = []
+    for world in GENERATED_WORLDS:
+        chests = village_chests(rows, world)
+        read = [row for row in chests if row[5] != "-"]
+        seconds = [row[2] for row in rows if row[0] == "villagesecs" and row[1] == world]
+        lines.append("village %s: %s, %d chests, %d vanilla enchanted books, %d Ancient Books, %s s"
+                     % (world.lower(), village_status(rows, world) or "missing", len(chests),
+                        sum(int(row[5]) for row in read), sum(int(row[6]) for row in read),
+                        seconds[0] if seconds else "missing"))
+    return lines
+
+
 def record_checks(rows, scripts):
     added = {table: added_items_for(scripts[table], table) if scripts.get(table) else set()
              for table in (DUNGEON, FISHING, ZOMBIE)}
@@ -742,6 +810,7 @@ def record_checks(rows, scripts):
         + unchanged_problems(rows)
         + otg_problems(rows)
         + generated_problems(rows)
+        + village_problems(rows)
         + vanilla_book_problems(rows)
     )
 
@@ -789,6 +858,7 @@ def summary(record_text, scripts):
     lines += infernal_summary(rows)
     lines += world_summary(rows)
     lines += generated_summary(rows)
+    lines += village_summary(rows)
     lines.append(
         "mods: " + ", ".join("%s %s" % (mod, versions.get(mod, "missing")) for mod in MODS)
     )
@@ -802,44 +872,95 @@ def read(path):
         return f.read()
 
 
-def speed_record_problems(record_text, game_exit, targets_expected=288):
+SPEED_TARGETS = 288
+SPEED_OVERHEAD_LIMIT = 0.10
+SPEED_OFF_LOAD_LIMIT = 0.01
+SPEED_MODES = ("REPLACE", "OFF")
+SPEED_NUMBERS = ("total_ns", "scope_ns", "load_ns", "populate_calls", "disk_calls",
+                 "closer_calls", "load_calls", "tick_calls", "targets_done")
+SPEED_CALLS = (("populate_calls", "populate"), ("closer_calls", "closer"),
+               ("load_calls", "load"))
+
+
+def speed_rows(record_text):
+    return [line.split("\t", 1) if "\t" in line else [line, ""]
+            for line in record_text.splitlines() if line]
+
+
+def speed_record_problems(record_text, game_exit, targets_expected=SPEED_TARGETS):
     if game_exit != 0:
         return ["game exited with %d" % game_exit]
     if record_text is None:
         return ["speed record is missing"]
-    rows = [line.split("\t", 1) if "\t" in line else [line, ""]
-            for line in record_text.splitlines() if line]
+    rows = speed_rows(record_text)
     values = {row[0]: row[1] for row in rows}
     problems = ["the speed run did not finish"] if not any(row[0] == "done" for row in rows) else []
     problems.extend("the speed run stopped: " + row[1] for row in rows if row[0] == "error")
-    required = ("total_ns", "ours_ns", "populate_calls", "disk_calls", "closer_calls",
-                "tick_calls", "targets_done", "mode")
-    missing = [key for key in required if key not in values]
+    missing = [key for key in SPEED_NUMBERS + ("mode",) if key not in values]
     if missing:
         return problems + ["missing " + key for key in missing]
-    if values["mode"] != "REPLACE":
-        problems.append("speed run mode was not REPLACE")
+    if values["mode"] not in SPEED_MODES:
+        problems.append("speed run mode was not REPLACE or OFF")
     try:
-        numbers = {key: int(values[key]) for key in required if key != "mode"}
+        numbers = {key: int(values[key]) for key in SPEED_NUMBERS}
     except ValueError:
         return problems + ["timing values must be integers"]
     total = numbers["total_ns"]
-    ours = numbers["ours_ns"]
-    if total <= 0 or ours < 0 or ours >= total:
+    scope = numbers["scope_ns"]
+    load = numbers["load_ns"]
+    ours = scope + load
+    if total <= 0 or min(scope, load) < 0 or ours >= total:
         problems.append("invalid total or measured nanoseconds")
-    if numbers["populate_calls"] == 0:
-        problems.append("populate wrapper had zero calls")
-    if numbers["closer_calls"] == 0:
-        problems.append("closer wrapper had zero calls")
+    for key, name in SPEED_CALLS:
+        if numbers[key] == 0:
+            problems.append("%s wrapper had zero calls" % name)
     if numbers["targets_done"] != targets_expected:
         problems.append("completed %d of %d targets" % (numbers["targets_done"], targets_expected))
-    if total > ours >= 0 and ours / (total - ours) > 0.10:
-        problems.append("overhead %.2f%% exceeds 10%%" % (100 * ours / (total - ours)))
+    if total > ours >= 0:
+        generation = total - ours
+        if values["mode"] == "OFF":
+            if load > SPEED_OFF_LOAD_LIMIT * generation:
+                problems.append("load step took %.2f%% with the option off, limit %d%%"
+                                % (100 * load / generation, 100 * SPEED_OFF_LOAD_LIMIT))
+        elif ours > SPEED_OVERHEAD_LIMIT * generation:
+            problems.append("overhead %.2f%% exceeds %d%%"
+                            % (100 * ours / generation, 100 * SPEED_OVERHEAD_LIMIT))
     return problems
 
 
+def speed_summary(record_text):
+    if record_text is None:
+        return []
+    values = {row[0]: row[1] for row in speed_rows(record_text)}
+    if not all(values.get(key, "").isdigit() for key in SPEED_NUMBERS):
+        return []
+    numbers = {key: int(values[key]) for key in SPEED_NUMBERS}
+    total = numbers["total_ns"]
+    scope = numbers["scope_ns"]
+    load = numbers["load_ns"]
+    lines = [
+        "mode: " + values.get("mode", "missing"),
+        "total generation (wall, with our work): %.1f ms" % (total / 1e6),
+        "scope work: %.1f ms" % (scope / 1e6),
+        "load work: %.1f ms" % (load / 1e6),
+        "targets generated: %d of %d" % (numbers["targets_done"], SPEED_TARGETS),
+    ]
+    if total > scope + load:
+        generation = total - scope - load
+        lines.append("overhead (scope plus load over generation without them): %.2f%%, limit %d%%"
+                     % (100 * (scope + load) / generation, 100 * SPEED_OVERHEAD_LIMIT))
+        share = "load share of that generation: %.3f%%" % (100 * load / generation)
+        if values["mode"] == "OFF":
+            share += ", limit %d%%" % (100 * SPEED_OFF_LOAD_LIMIT)
+        lines.append(share)
+    return lines
+
+
 def speed_main(argv):
-    issues = speed_record_problems(read(argv[2]), int(argv[3]))
+    text = read(argv[2])
+    issues = speed_record_problems(text, int(argv[3]))
+    for line in speed_summary(text):
+        print(line)
     for issue in issues:
         print(issue)
     print("PASS" if not issues else "FAIL: %d problems" % len(issues))

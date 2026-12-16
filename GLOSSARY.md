@@ -66,7 +66,7 @@ The vanilla `enchanted_book` item. Under replace and remove, loot stops producin
 _Avoid_: Ancient Book
 
 **Generated book**:
-A vanilla enchanted book created by loot or a mob death, or placed in an eligible container during chunk generation. World-generation books follow `enchantedBookLootMode` when `worldGenBooksFollowMode` is enabled.
+A vanilla enchanted book created by loot or a mob death, or placed in an eligible container of a fresh chunk, whichever mod placed it. World-generation books follow `enchantedBookLootMode` when `worldGenBooksFollowMode` is enabled.
 _Avoid_: new book, loot book
 
 **Never changed**:
@@ -77,7 +77,11 @@ _Avoid_: converted, protected
 A drop from a mob's death: from its loot table, added by another mod, or spawned at its spot while its drop event runs. A player's death drops are not mob drops.
 
 **Generation scope**:
-The period when a chunk is populated. Eligible containers found during it can be considered for the world-generation book rule.
+The period when a chunk is populated, from its first populate event to the last world generator. Eligible containers found during it can be considered for the world-generation book rule. Structures built before populate are covered by the fresh chunk's load instead.
+
+**Fresh chunk**:
+A chunk that loads without having been read from disk since its last load, so it was generated. Its eligible containers are also considered when it loads, and for the next few ticks.
+_Avoid_: new chunk
 
 **Deferred eligibility**:
 An in-memory record for an eligible generated chest with an unrolled loot table. It lasts only until its first fill or a reload.

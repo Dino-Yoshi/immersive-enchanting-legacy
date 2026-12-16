@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig.EnchantedBookLootMode;
+import com.dinoyoshi.immersiveenchanting.loot.FreshChunks;
 import java.util.Arrays;
 import java.util.List;
 
@@ -55,6 +56,7 @@ final class GeneratedChestSafetyScenarios {
       int chunkX = 1100;
       String before = provide(h, OVERWORLD, chunkX, ROW);
       h.check(before.contains("populated=false"), "the chunk populated too early: " + before);
+      h.awaitTicks(PAST_RECENT_TICKS);
       int playerX = chunkX * 16 + 4;
       int playerZ = ROW * 16 + 10;
       place(h, OVERWORLD, playerX, playerZ, "CHEST");
@@ -84,6 +86,7 @@ final class GeneratedChestSafetyScenarios {
       int chunkX = 1105;
       int neighbour = 1106;
       provide(h, OVERWORLD, chunkX, ROW);
+      h.awaitTicks(PAST_RECENT_TICKS);
       int playerX = chunkX * 16 + 13;
       int spillX = neighbour * 16 - 2;
       int z = ROW * 16 + 2;
@@ -182,6 +185,7 @@ final class GeneratedChestSafetyScenarios {
       int outer = 1114;
       String before = provide(h, OVERWORLD, inner, ROW);
       h.check(before.contains("populated=false"), "the inner chunk populated too early: " + before);
+      h.awaitTicks(PAST_RECENT_TICKS);
       int playerX = inner * 16 + 4;
       int playerZ = ROW * 16 + 10;
       place(h, OVERWORLD, playerX, playerZ, "CHEST");
@@ -224,18 +228,15 @@ final class GeneratedChestSafetyScenarios {
       plan(h, OVERWORLD, next, ROW, "LOW", "BOOKS");
       int playerX = failing * 16 + 13;
       int playerZ = ROW * 16 + 10;
-      String reply = requestAndPlace(h, OVERWORLD, failing, ROW, playerX, playerZ);
+      String reply = query(h, "request " + OVERWORLD + " " + failing + " " + ROW);
       h.check(!reply.contains("threw=none"), "the generator did not throw: " + reply);
-      h.check(reply.contains("placed"), "the player chest was not placed: " + reply);
+      h.awaitTicks(PAST_RECENT_TICKS);
+      place(h, OVERWORLD, playerX, playerZ, "CHEST");
       String player = at(h, OVERWORLD, playerX, playerZ);
       String playerExact = exactAt(h, OVERWORLD, playerX, playerZ);
       h.check(isVanilla(player), "the player chest changed: " + player);
       String failed = chests(h, OVERWORLD, failing, ROW);
-      h.check(isVanilla(failed), "the failed chunk was converted: " + failed);
-      String failedBaseline = query(h, "baseline " + OVERWORLD + " " + failing + " " + ROW);
-      String failedExact = exactAt(h, OVERWORLD, failing * 16 + 10, ROW * 16 + 2);
-      h.check(
-          failedBaseline.equals(failedExact), "the failed chunk's stack changed: " + failedExact);
+      h.check(isConverted(failed), "the failed chunk's fresh chest was not converted: " + failed);
       String counts = counts(h, OVERWORLD, failing, ROW);
       h.check(callsOf(counts, "low") >= 1, "the low stand-in did not run: " + counts);
       request(h, OVERWORLD, next, ROW);
@@ -274,10 +275,8 @@ final class GeneratedChestSafetyScenarios {
       String outerChest = chests(h, OVERWORLD, outer, ROW);
       String innerChest = chests(h, OVERWORLD, inner, ROW);
       h.check(isConvertedOnce(outerChest), "the outer chest was not converted once: " + outerChest);
-      h.check(isVanilla(innerChest), "the failed inner chest changed: " + innerChest);
-      String innerBaseline = query(h, "baseline " + OVERWORLD + " " + inner + " " + ROW);
-      String innerExact = exactAt(h, OVERWORLD, inner * 16 + 10, ROW * 16 + 2);
-      h.check(innerBaseline.equals(innerExact), "the failed inner stack changed: " + innerExact);
+      h.check(
+          isConverted(innerChest), "the failed inner fresh chest was not converted: " + innerChest);
       return "outer " + outerChest + "; inner " + innerChest;
     } finally {
       restore(h);
@@ -313,6 +312,7 @@ final class GeneratedChestSafetyScenarios {
       int overworldX = 1122;
       int netherX = 1120;
       provide(h, OVERWORLD, overworldX, ROW);
+      h.awaitTicks(PAST_RECENT_TICKS);
       int playerX = overworldX * 16 + 13;
       int playerZ = ROW * 16 + 10;
       place(h, OVERWORLD, playerX, playerZ, "CHEST");
@@ -468,16 +468,14 @@ final class GeneratedChestSafetyScenarios {
     return query(h, "unload " + dim + " " + chunkX + " " + chunkZ);
   }
 
+  /** Enough ticks for a fresh chunk to stop being recent, so a chest placed now is a player's. */
+  private static final int PAST_RECENT_TICKS = FreshChunks.RECENT_TICKS + 3;
+
   private static String request(Harness h, int dim, int chunkX, int chunkZ) throws Exception {
     String reply = query(h, "request " + dim + " " + chunkX + " " + chunkZ);
     h.check(reply.contains("threw=none"), "the request threw: " + reply);
     h.check(reply.contains("populated=true"), "the chunk is not populated: " + reply);
     return reply;
-  }
-
-  private static String requestAndPlace(Harness h, int dim, int chunkX, int chunkZ, int x, int z)
-      throws Exception {
-    return query(h, "request " + dim + " " + chunkX + " " + chunkZ + " " + x + " " + z);
   }
 
   private static void place(Harness h, int dim, int x, int z, String kind) throws Exception {

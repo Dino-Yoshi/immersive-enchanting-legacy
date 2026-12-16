@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.terraingen.PopulateChunkEvent;
 import net.minecraftforge.event.world.ChunkDataEvent;
+import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.IWorldGenerator;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
@@ -25,10 +26,12 @@ final class GenerationSpeed {
   private static final AtomicLong DISK_NS = new AtomicLong();
   private static final AtomicLong TICK_NS = new AtomicLong();
   private static final AtomicLong CLOSER_NS = new AtomicLong();
+  private static final AtomicLong LOAD_NS = new AtomicLong();
   private static final AtomicLong POPULATE_CALLS = new AtomicLong();
   private static final AtomicLong DISK_CALLS = new AtomicLong();
   private static final AtomicLong TICK_CALLS = new AtomicLong();
   private static final AtomicLong CLOSER_CALLS = new AtomicLong();
+  private static final AtomicLong LOAD_CALLS = new AtomicLong();
 
   private GenerationSpeed() {}
 
@@ -45,16 +48,18 @@ final class GenerationSpeed {
   static String[] rows(long total, long targets) {
     return new String[] {
       "total_ns\t" + total,
-      "ours_ns\t" + totalNanos(),
+      "scope_ns\t" + scopeNanos(),
+      "load_ns\t" + LOAD_NS.get(),
       "populate_calls\t" + POPULATE_CALLS.get(),
       "disk_calls\t" + DISK_CALLS.get(),
       "closer_calls\t" + CLOSER_CALLS.get(),
       "tick_calls\t" + TICK_CALLS.get(),
+      "load_calls\t" + LOAD_CALLS.get(),
       "targets_done\t" + targets
     };
   }
 
-  private static long totalNanos() {
+  private static long scopeNanos() {
     return POPULATE_NS.get() + DISK_NS.get() + TICK_NS.get() + CLOSER_NS.get();
   }
 
@@ -131,11 +136,38 @@ final class GenerationSpeed {
     private final Method openScope;
     private final Method noteChunkFromDisk;
     private final Method dropScopes;
+    private final Method convertFreshChunk;
+    private final Method sweepFreshChunks;
 
     TimedEvents(Class<?> handler) {
       openScope = Reflect.method(handler, PopulateChunkEvent.Pre.class, "openScope");
       noteChunkFromDisk = Reflect.method(handler, ChunkDataEvent.Load.class, "noteChunkFromDisk");
       dropScopes = Reflect.method(handler, TickEvent.ServerTickEvent.class, "dropScopes");
+      convertFreshChunk = Reflect.method(handler, ChunkEvent.Load.class, "convertFreshChunk");
+      sweepFreshChunks =
+          Reflect.method(handler, TickEvent.ServerTickEvent.class, "sweepFreshChunks");
+    }
+
+    @SubscribeEvent
+    public void freshChunk(ChunkEvent.Load event) {
+      long start = System.nanoTime();
+      LOAD_CALLS.incrementAndGet();
+      try {
+        Reflect.invoke(convertFreshChunk, null, event);
+      } finally {
+        LOAD_NS.addAndGet(System.nanoTime() - start);
+      }
+    }
+
+    @SubscribeEvent
+    public void sweep(TickEvent.ServerTickEvent event) {
+      long start = System.nanoTime();
+      LOAD_CALLS.incrementAndGet();
+      try {
+        Reflect.invoke(sweepFreshChunks, null, event);
+      } finally {
+        LOAD_NS.addAndGet(System.nanoTime() - start);
+      }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)

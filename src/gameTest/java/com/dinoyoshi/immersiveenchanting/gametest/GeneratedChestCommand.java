@@ -382,6 +382,7 @@ final class GeneratedChestCommand extends CommandBase {
     String threw;
     try {
       GeneratedChestStandIns.requestChunks(world, chunkX, chunkZ);
+      GeneratedChestStandIns.late(world, chunkX, chunkZ);
       threw = "none";
     } catch (RuntimeException e) {
       threw = e.getClass().getSimpleName();

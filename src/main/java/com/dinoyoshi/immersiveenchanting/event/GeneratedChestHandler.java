@@ -4,18 +4,23 @@ import com.dinoyoshi.immersiveenchanting.ImmersiveEnchanting;
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig;
 import com.dinoyoshi.immersiveenchanting.loot.DeferredGeneratedBooks;
 import com.dinoyoshi.immersiveenchanting.loot.EnchantedBookLoot;
+import com.dinoyoshi.immersiveenchanting.loot.FreshChunks;
 import com.dinoyoshi.immersiveenchanting.loot.GeneratedContainer;
 import com.dinoyoshi.immersiveenchanting.loot.GenerationScopes;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.IChunkGenerator;
 import net.minecraftforge.event.terraingen.PopulateChunkEvent;
 import net.minecraftforge.event.world.ChunkDataEvent;
+import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.IWorldGenerator;
 import net.minecraftforge.fml.common.Mod;
@@ -26,13 +31,15 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 /**
  * Converts the vanilla enchanted books that world generation places into a container, whichever mod
  * places it. A scope opens when a chunk starts populating, and the closer, the last world
- * generator, converts the containers the scope found. Nothing is opened or converted off the server
- * thread.
+ * generator, converts the containers the scope found. A chunk that was generated, rather than read
+ * from disk, is converted as it loads, and swept at the end of each tick for a few seconds, for
+ * structures that are built outside populate. Nothing is opened or converted off the server thread.
  */
 @Mod.EventBusSubscriber(modid = ImmersiveEnchanting.MODID)
 public final class GeneratedChestHandler {
 
   private static final GenerationScopes<World, TileEntity> SCOPES = new GenerationScopes<>();
+  private static final FreshChunks<World, TileEntity> CHUNKS = new FreshChunks<>();
 
   private GeneratedChestHandler() {}
 
@@ -47,11 +54,45 @@ public final class GeneratedChestHandler {
 
   @SubscribeEvent
   public static void noteChunkFromDisk(ChunkDataEvent.Load event) {
-    if (!onServerThread()) {
+    Chunk chunk = event.getChunk();
+    CHUNKS.noteDiskRead(chunk.getWorld(), chunk.x, chunk.z);
+    if (onServerThread()) {
+      SCOPES.readFromDisk(chunk.getWorld(), chunk.x, chunk.z);
+    }
+  }
+
+  @SubscribeEvent
+  public static void convertFreshChunk(ChunkEvent.Load event) {
+    Chunk chunk = event.getChunk();
+    if (!CHUNKS.takeFresh(onServerThread(), chunk.getWorld(), chunk.x, chunk.z) || !followsMode()) {
       return;
     }
-    Chunk chunk = event.getChunk();
-    SCOPES.readFromDisk(chunk.getWorld(), chunk.x, chunk.z);
+    for (TileEntity tile : chunk.getTileEntityMap().values()) {
+      convertGenerated(tile);
+    }
+  }
+
+  /**
+   * Converts the containers a structure adds to a fresh chunk after the chunk's load event, as one
+   * built while its chunk generates does. Only chunks that were fresh in the last few seconds are
+   * swept.
+   */
+  @SubscribeEvent
+  public static void sweepFreshChunks(TickEvent.ServerTickEvent event) {
+    if (event.phase != TickEvent.Phase.END || !onServerThread()) {
+      return;
+    }
+    if (followsMode() && CHUNKS.hasRecent()) {
+      for (WorldServer world : FMLCommonHandler.instance().getMinecraftServerInstance().worlds) {
+        for (TileEntity tile : new ArrayList<>(world.loadedTileEntityList)) {
+          BlockPos pos = tile.getPos();
+          if (CHUNKS.isRecent(true, world, pos.getX() >> 4, pos.getZ() >> 4)) {
+            convertGenerated(tile);
+          }
+        }
+      }
+    }
+    CHUNKS.advance(true);
   }
 
   /** Drops any scope a failed generator left open, so it cannot match a later chunk. */
@@ -70,6 +111,22 @@ public final class GeneratedChestHandler {
   private static boolean onServerThread() {
     MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
     return server != null && server.isCallingFromMinecraftThread();
+  }
+
+  /** Hands a generated container to the conversion, unless either path has handled it already. */
+  private static void convertGenerated(TileEntity tile) {
+    if (CHUNKS.claim(onServerThread(), tile) && !DeferredGeneratedBooks.mark(tile)) {
+      convert(tile);
+    }
+  }
+
+  private static void convert(TileEntity tile) {
+    try {
+      GeneratedContainer.convertBooks(tile, ServerConfig.loot.enchantedBookLootMode);
+    } catch (RuntimeException e) {
+      ImmersiveEnchanting.LOGGER.warn(
+          "Could not convert the books in a generated container at {}", tile.getPos(), e);
+    }
   }
 
   /**
@@ -101,18 +158,7 @@ public final class GeneratedChestHandler {
         return;
       }
       for (TileEntity tile : added) {
-        if (!DeferredGeneratedBooks.mark(tile)) {
-          convert(tile);
-        }
-      }
-    }
-
-    private static void convert(TileEntity tile) {
-      try {
-        GeneratedContainer.convertBooks(tile, ServerConfig.loot.enchantedBookLootMode);
-      } catch (RuntimeException e) {
-        ImmersiveEnchanting.LOGGER.warn(
-            "Could not convert the books in a generated container at {}", tile.getPos(), e);
+        convertGenerated(tile);
       }
     }
   }

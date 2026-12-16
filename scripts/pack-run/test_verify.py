@@ -14,7 +14,10 @@ from verify import (
     item_of,
     summary,
     speed_record_problems,
+    speed_summary,
     table_book_problems,
+    village_problems,
+    village_summary,
 )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -219,8 +222,9 @@ WORLD_ROWS = ["otgsecs\t120"] + [row for mode in MODES for row in world_case_row
 
 def good_rows():
     generated = ["\t".join(row) for row in fixture(GENERATED_FIXTURE)]
+    villages = ["\t".join(row) for row in fixture(VILLAGE_FIXTURE)]
     return (DUNGEON_ROWS + FISHING_ROWS + ZOMBIE_ROWS + CHAMPION_ROWS + WORLD_ROWS
-            + INFERNAL_ROWS + generated)
+            + INFERNAL_ROWS + generated + villages)
 
 
 def without(rows, *unwanted):
@@ -451,6 +455,7 @@ class CheckTest(unittest.TestCase):
 
 
 GENERATED_FIXTURE = "generated-chests.tsv"
+VILLAGE_FIXTURE = "village-areas.tsv"
 
 
 def with_books(rows, area, vanilla, ancient):
@@ -632,6 +637,85 @@ class RealWorldGeneratedTest(unittest.TestCase):
                             if line.startswith("unreadable container classes: "))
         self.assertIn("mod.Crate", summary_line)
         self.assertIn("mod.LootChest", summary_line)
+
+
+class VillageAreaTest(unittest.TestCase):
+    """The village checks use recorded rows of a library village in each generated world."""
+
+    def test_recordedVillagePasses(self):
+        self.assertEqual([], village_problems(fixture(VILLAGE_FIXTURE)))
+
+    def test_vanillaBookInReplaceVillageIsReported(self):
+        rows = fixture(VILLAGE_FIXTURE)
+        next(row for row in rows if row[0] == "generated" and row[1] == "REPLACE"
+             and row[2] == "village" and row[4] == "filled")[5] = "1"
+        self.assertEqual(["1 vanilla enchanted books left in village chests of REPLACE world"],
+                         village_problems(rows))
+
+    def test_vanillaBookInRemoveVillageIsReported(self):
+        rows = fixture(VILLAGE_FIXTURE)
+        next(row for row in rows if row[0] == "generated" and row[1] == "REMOVE"
+             and row[2] == "village" and row[4] == "filled")[5] = "2"
+        self.assertEqual(["2 vanilla enchanted books left in village chests of REMOVE world"],
+                         village_problems(rows))
+
+    def test_replaceVillageWithoutAncientBookIsReported(self):
+        rows = fixture(VILLAGE_FIXTURE)
+        for row in rows:
+            if row[0] == "generated" and row[1] == "REPLACE" and row[2] == "village":
+                row[6] = "0"
+        self.assertEqual(["no Ancient Book in the village chests of REPLACE world"],
+                         village_problems(rows))
+
+    def test_offVillageWithoutVanillaBookIsReported(self):
+        rows = fixture(VILLAGE_FIXTURE)
+        for row in rows:
+            if row[0] == "generated" and row[1] == "OFF" and row[2] == "village":
+                row[5] = "0"
+        self.assertEqual(["no vanilla enchanted book in the village chests of OFF world"],
+                         village_problems(rows))
+
+    def test_villageWithoutLibraryIsASetupFailure(self):
+        rows = fixture(VILLAGE_FIXTURE)
+        next(row for row in rows if row[0] == "village" and row[1] == "REMOVE")[2] = "nolibrary"
+        self.assertEqual(
+            ["setup failure in REMOVE world: the village has no VillageLargeLibrary"],
+            village_problems(rows))
+
+    def test_worldWithoutANearbyVillageIsASetupFailure(self):
+        rows = fixture(VILLAGE_FIXTURE)
+        next(row for row in rows if row[0] == "village" and row[1] == "OFF")[2] = "none"
+        self.assertEqual(["setup failure in OFF world: no village near the spawn"],
+                         village_problems(rows))
+
+    def test_missingVillageRowIsReported(self):
+        rows = [row for row in fixture(VILLAGE_FIXTURE)
+                if not (row[0] == "village" and row[1] == "OFF")]
+        self.assertEqual(["village row missing for OFF world"], village_problems(rows))
+
+    def test_villageWithoutChestsIsReported(self):
+        rows = [row for row in fixture(VILLAGE_FIXTURE)
+                if not (row[0] == "generated" and row[1] == "REMOVE" and row[2] == "village")]
+        self.assertEqual(["no generated chest in the village in REMOVE world"],
+                         village_problems(rows))
+
+    def test_missingVillageTimeIsReported(self):
+        rows = [row for row in fixture(VILLAGE_FIXTURE)
+                if not (row[0] == "villagesecs" and row[1] == "OFF")]
+        self.assertEqual(["village time row missing for OFF world"], village_problems(rows))
+
+    def test_villageRowsAreRequiredInTheWholeRun(self):
+        self.assertIn("village row missing for OFF world",
+                      problems_of(without(good_rows(), "village\tOFF")))
+
+    def test_summaryNamesChestsBooksAndTimeOfEachWorld(self):
+        self.assertEqual(
+            ["village replace: library, 3 chests, 0 vanilla enchanted books, 3 Ancient Books, "
+             "41 s",
+             "village remove: library, 2 chests, 0 vanilla enchanted books, 0 Ancient Books, "
+             "39 s",
+             "village off: library, 2 chests, 3 vanilla enchanted books, 0 Ancient Books, 40 s"],
+            village_summary(fixture(VILLAGE_FIXTURE)))
 
 
 class BooksTableRecordTest(unittest.TestCase):
@@ -830,6 +914,12 @@ class SummaryTest(unittest.TestCase):
                 "rustic.common.tileentity.TileEntityBarrel, "
                 "rustic.common.tileentity.TileEntityCabinet, "
                 "rustic.common.tileentity.TileEntityVase",
+                "village replace: library, 3 chests, 0 vanilla enchanted books, 3 Ancient Books, "
+                "41 s",
+                "village remove: library, 2 chests, 0 vanilla enchanted books, 0 Ancient Books, "
+                "39 s",
+                "village off: library, 2 chests, 3 vanilla enchanted books, 0 Ancient Books, "
+                "40 s",
                 "mods: immersiveenchanting 1.0.0, loottweaker 0.3.1, champions 1.0.11.10, "
                 "infernalmobs 1.0",
             ],
@@ -1126,23 +1216,29 @@ class InfernalRowsTest(unittest.TestCase):
 
 class GenerationSpeedTest(unittest.TestCase):
     def record(self, **changes):
-        values = dict(total_ns="1000000", ours_ns="50000", populate_calls="288",
-                      disk_calls="40", closer_calls="288", tick_calls="20",
-                      targets_done="288", mode="REPLACE")
+        values = dict(total_ns="1000000", scope_ns="40000", load_ns="10000",
+                      populate_calls="288", disk_calls="40", closer_calls="288",
+                      load_calls="288", tick_calls="20", targets_done="288", mode="REPLACE")
         values.update(changes)
         return "\n".join("%s\t%s" % item for item in values.items()) + "\ndone\n"
 
     def test_acceptsAtOrBelowTenPercent(self):
-        self.assertEqual([], speed_record_problems(self.record(ours_ns="90909"), 0))
+        self.assertEqual([], speed_record_problems(
+            self.record(scope_ns="40000", load_ns="50909"), 0))
 
     def test_rejectsOverTenPercent(self):
         self.assertIn("overhead 11.11% exceeds 10%",
-                      speed_record_problems(self.record(ours_ns="100000"), 0))
+                      speed_record_problems(self.record(scope_ns="40000", load_ns="60000"), 0))
 
-    def test_rejectsZeroPopulateAndCloserCalls(self):
-        self.assertEqual(["populate wrapper had zero calls", "closer wrapper had zero calls"],
-                         speed_record_problems(
-                             self.record(populate_calls="0", closer_calls="0"), 0))
+    def test_countsScopeAndLoadTogether(self):
+        self.assertIn("overhead 11.11% exceeds 10%",
+                      speed_record_problems(self.record(scope_ns="60000", load_ns="40000"), 0))
+
+    def test_rejectsZeroPopulateCloserAndLoadCalls(self):
+        self.assertEqual(["populate wrapper had zero calls", "closer wrapper had zero calls",
+                          "load wrapper had zero calls"],
+                         speed_record_problems(self.record(
+                             populate_calls="0", closer_calls="0", load_calls="0"), 0))
 
     def test_rejectsMissingTargets(self):
         self.assertEqual(["completed 287 of 288 targets"],
@@ -1151,10 +1247,44 @@ class GenerationSpeedTest(unittest.TestCase):
     def test_rejectsBadTimeAndUnfinishedRun(self):
         self.assertEqual(["game exited with 1"], speed_record_problems(self.record(), 1))
         self.assertIn("invalid total or measured nanoseconds",
-                      speed_record_problems(self.record(total_ns="100", ours_ns="100"), 0))
+                      speed_record_problems(
+                          self.record(total_ns="100", scope_ns="60", load_ns="40"), 0))
 
     def test_rejectsMissingTimingFields(self):
         self.assertIn("missing closer_calls", speed_record_problems("done\n", 0))
+
+    def test_rejectsUnknownMode(self):
+        self.assertEqual(["speed run mode was not REPLACE or OFF"],
+                         speed_record_problems(self.record(mode="KEEP"), 0))
+
+    def test_acceptsOffRunWhoseLoadStepIsNegligible(self):
+        self.assertEqual([], speed_record_problems(
+            self.record(mode="OFF", scope_ns="0", load_ns="5000"), 0))
+
+    def test_rejectsOffRunWhoseLoadStepDoesWork(self):
+        self.assertEqual(["load step took 2.04% with the option off, limit 1%"],
+                         speed_record_problems(
+                             self.record(mode="OFF", scope_ns="0", load_ns="20000"), 0))
+
+    def test_summaryShowsTheTimingsAndOverhead(self):
+        lines = speed_summary(self.record(total_ns="1000000000", scope_ns="30000000",
+                                          load_ns="5000000"))
+        self.assertIn("scope work: 30.0 ms", lines)
+        self.assertIn("load work: 5.0 ms", lines)
+        self.assertIn("targets generated: 288 of 288", lines)
+        self.assertIn("overhead (scope plus load over generation without them): 3.63%, limit 10%",
+                      lines)
+
+    def test_summaryIsEmptyWithoutATimingRecord(self):
+        self.assertEqual([], speed_summary(None))
+        self.assertEqual([], speed_summary("done\n"))
+
+    def test_summaryStatesTheLoadLimitForOffRunsOnly(self):
+        timings = dict(total_ns="1000000000", scope_ns="0", load_ns="5000000")
+        self.assertIn("load share of that generation: 0.503%",
+                      speed_summary(self.record(**timings)))
+        self.assertIn("load share of that generation: 0.503%, limit 1%",
+                      speed_summary(self.record(mode="OFF", **timings)))
 
 
 if __name__ == "__main__":
