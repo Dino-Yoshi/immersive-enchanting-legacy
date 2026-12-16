@@ -19,6 +19,11 @@ class ServerConfigDefaultsTest {
   }
 
   @Test
+  void readsAncientBooksInInspirationsShelvesByDefault() {
+    assertTrue(new ServerConfig.Bookshelves().enableInspirationsBookshelves);
+  }
+
+  @Test
   void allowsRemovalAndObfuscatesLockedEnchantmentsByDefault() {
     ServerConfig.EnchantingTable table = new ServerConfig.EnchantingTable();
 
