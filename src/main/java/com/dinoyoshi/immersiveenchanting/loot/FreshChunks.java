@@ -18,8 +18,9 @@ import java.util.Set;
  * would take a disk chunk for a fresh one. A load with no note is a fresh chunk, and a note is
  * forgotten once a load uses it, so a chunk loaded again needs a new note. A fresh chunk stays
  * recent for a number of ticks, because a structure built while it generates can add containers to
- * it after its load event. A claimed tile entity is held weakly by identity, so the scope closer
- * and the load step never both handle one container.
+ * it after its load event. Generation next to it makes it recent again until it unloads. A claimed
+ * tile entity is held weakly by identity, so the scope closer and the load step never both handle
+ * one container.
  *
  * @param <W> the world type
  * @param <T> the tile entity type
@@ -33,6 +34,7 @@ public final class FreshChunks<W, T> {
   public static final int RECENT_TICKS = 5;
 
   private final Set<ChunkKey<W>> fromDisk = new HashSet<>();
+  private final Set<ChunkKey<W>> fresh = new HashSet<>();
   private final Map<ChunkKey<W>, Integer> recent = new HashMap<>();
   private final Set<ClaimedTile<T>> claimed = new HashSet<>();
   private final ReferenceQueue<T> collected = new ReferenceQueue<>();
@@ -52,11 +54,38 @@ public final class FreshChunks<W, T> {
     }
     ChunkKey<W> key = new ChunkKey<>(world, chunkX, chunkZ);
     if (fromDisk.remove(key)) {
+      fresh.remove(key);
       recent.remove(key);
       return false;
     }
+    fresh.add(key);
     recent.put(key, RECENT_TICKS);
     return true;
+  }
+
+  /** Tells whether a chunk was generated since it was last read from disk, and is still loaded. */
+  public synchronized boolean isFresh(boolean serverThread, W world, int chunkX, int chunkZ) {
+    return serverThread && fresh.contains(new ChunkKey<>(world, chunkX, chunkZ));
+  }
+
+  /**
+   * Makes a fresh chunk recent again, because generation next to it can still add containers to it.
+   * A chunk that is not fresh stays as it is.
+   */
+  public synchronized void refresh(boolean serverThread, W world, int chunkX, int chunkZ) {
+    ChunkKey<W> key = new ChunkKey<>(world, chunkX, chunkZ);
+    if (serverThread && fresh.contains(key)) {
+      recent.put(key, RECENT_TICKS);
+    }
+  }
+
+  /** Forgets a chunk that has unloaded. */
+  public synchronized void forget(boolean serverThread, W world, int chunkX, int chunkZ) {
+    if (serverThread) {
+      ChunkKey<W> key = new ChunkKey<>(world, chunkX, chunkZ);
+      fresh.remove(key);
+      recent.remove(key);
+    }
   }
 
   /** Tells whether a chunk was fresh within the last {@link #RECENT_TICKS} ticks. */

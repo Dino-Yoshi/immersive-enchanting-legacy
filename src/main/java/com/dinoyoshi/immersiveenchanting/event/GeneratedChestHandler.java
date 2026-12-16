@@ -73,9 +73,52 @@ public final class GeneratedChestHandler {
   }
 
   /**
+   * Leaves the containers that a fresh chunk already holds when a populate starts next to it, since
+   * they are older than the generation, and may be a player's.
+   */
+  @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
+  public static void protectExisting(PopulateChunkEvent.Pre event) {
+    if (!onServerThread() || !followsMode()) {
+      return;
+    }
+    World world = event.getWorld();
+    for (int dx = -1; dx <= 1; dx++) {
+      for (int dz = -1; dz <= 1; dz++) {
+        int x = event.getChunkX() + dx;
+        int z = event.getChunkZ() + dz;
+        Chunk chunk = world.getChunkProvider().getLoadedChunk(x, z);
+        if (chunk != null
+            && CHUNKS.isFresh(true, world, x, z)
+            && !CHUNKS.isRecent(true, world, x, z)) {
+          chunk.getTileEntityMap().values().forEach(tile -> CHUNKS.claim(true, tile));
+        }
+      }
+    }
+  }
+
+  /** Makes the fresh chunks around a populated chunk recent again, for what it added to them. */
+  @SubscribeEvent(receiveCanceled = true)
+  public static void sweepAfterPopulate(PopulateChunkEvent.Post event) {
+    if (!onServerThread()) {
+      return;
+    }
+    for (int dx = -1; dx <= 1; dx++) {
+      for (int dz = -1; dz <= 1; dz++) {
+        CHUNKS.refresh(true, event.getWorld(), event.getChunkX() + dx, event.getChunkZ() + dz);
+      }
+    }
+  }
+
+  @SubscribeEvent
+  public static void forgetChunk(ChunkEvent.Unload event) {
+    Chunk chunk = event.getChunk();
+    CHUNKS.forget(onServerThread(), chunk.getWorld(), chunk.x, chunk.z);
+  }
+
+  /**
    * Converts the containers a structure adds to a fresh chunk after the chunk's load event, as one
-   * built while its chunk generates does. Only chunks that were fresh in the last few seconds are
-   * swept.
+   * built while its chunk generates does. Only chunks that were fresh, or next to a populate, in
+   * the last few ticks are swept.
    */
   @SubscribeEvent
   public static void sweepFreshChunks(TickEvent.ServerTickEvent event) {

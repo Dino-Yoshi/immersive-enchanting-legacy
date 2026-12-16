@@ -76,6 +76,81 @@ class FreshChunksTest {
   }
 
   @Test
+  void freshChunkStaysFreshAfterItIsNoLongerRecent() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+    for (int tick = 0; tick < FreshChunks.RECENT_TICKS; tick++) {
+      chunks.advance(true);
+    }
+
+    assertTrue(chunks.isFresh(true, OVERWORLD, 1, 1));
+    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
+  }
+
+  @Test
+  void refreshMakesAFreshChunkRecentAgain() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+    for (int tick = 0; tick < FreshChunks.RECENT_TICKS; tick++) {
+      chunks.advance(true);
+    }
+
+    chunks.refresh(true, OVERWORLD, 1, 1);
+
+    assertTrue(chunks.isRecent(true, OVERWORLD, 1, 1));
+  }
+
+  @Test
+  void refreshLeavesAChunkThatWasNeverFreshAlone() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.noteDiskRead(OVERWORLD, 1, 1);
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+
+    chunks.refresh(true, OVERWORLD, 1, 1);
+    chunks.refresh(true, OVERWORLD, 5, 5);
+
+    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
+    assertFalse(chunks.isRecent(true, OVERWORLD, 5, 5));
+  }
+
+  @Test
+  void unloadedChunkIsNoLongerFreshOrRecent() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+
+    chunks.forget(true, OVERWORLD, 1, 1);
+    chunks.refresh(true, OVERWORLD, 1, 1);
+
+    assertFalse(chunks.isFresh(true, OVERWORLD, 1, 1));
+    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
+  }
+
+  @Test
+  void chunkReadFromDiskAfterBeingFreshIsNoLongerFresh() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+    chunks.noteDiskRead(OVERWORLD, 1, 1);
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+
+    assertFalse(chunks.isFresh(true, OVERWORLD, 1, 1));
+  }
+
+  @Test
+  void offTheServerThreadRefreshAndForgetDoNothing() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+    for (int tick = 0; tick < FreshChunks.RECENT_TICKS; tick++) {
+      chunks.advance(true);
+    }
+
+    chunks.refresh(false, OVERWORLD, 1, 1);
+    chunks.forget(false, OVERWORLD, 1, 1);
+
+    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
+    assertTrue(chunks.isFresh(true, OVERWORLD, 1, 1));
+  }
+
+  @Test
   void chunkWithoutADiskReadIsFresh() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
 
