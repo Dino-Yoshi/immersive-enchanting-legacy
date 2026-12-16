@@ -110,6 +110,7 @@ final class Scenarios {
     scenarios.addAll(FidelityScenarios.all());
     scenarios.addAll(EnchantmentMatrixScenarios.all());
     scenarios.addAll(CreativeBookshelfScenarios.all());
+    scenarios.addAll(InspirationsBookshelfScenarios.all());
     scenarios.addAll(DiscScenarios.all());
     scenarios.addAll(ModFilterScenarios.all());
     scenarios.addAll(ModFilterTooltipScenarios.all());
