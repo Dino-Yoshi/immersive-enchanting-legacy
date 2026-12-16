@@ -258,6 +258,20 @@ Against upstream's reference shots 19a to 19e (scenario `19-mod-filters`):
 
 This is a port-only addition with no upstream counterpart. With So Many Enchantments 1.0.8 or newer, the table continues an enchantment's branch into SME's next tier. Without SME, or with an older SME, the addition is inert and the table is unchanged. The decision is in ADR 0004, and the pack maker's guide is in `docs/modpack-cost-files.md` under "Tier upgrades with So Many Enchantments".
 
+## Inspirations shelves
+
+This is a port-only addition with no upstream counterpart. It targets
+Inspirations for Minecraft 1.12.2 and reads Ancient Books only from
+`inspirations:bookshelf` inside the Bookshelf ring. Other Inspirations
+blocks and other bookshelf mods are not supported. If the shelf block
+is absent or its tile has no inventory, it is skipped.
+
+Inspirations' enchanting power, keywords, overrides and book rendering
+are unchanged. The addition does not extend this mod's shelf interaction
+or library generation to Inspirations shelves. Packs whose Inspirations
+keywords exclude the Ancient Book need an Inspirations override to place
+it; see `docs/modpack-cost-files.md` under "Inspirations shelves".
+
 ## Pack icons
 
 This is a port-only addition with no upstream counterpart. When an enabled resource pack has OptiFine-style CIT rules for enchanted books, such as RLEnchantedBooks, the level nodes, the upgrade node and the book tab show that pack's picture for the enchantment and level. The mod reads the rules itself on every resource reload, so it works without OptiFine. Without such a pack the table is unchanged. A picture taller than wide, such as an animated texture, draws as its first frame. The pack author's page is `docs/pack-icons.md`.
