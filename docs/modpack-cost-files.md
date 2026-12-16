@@ -133,6 +133,19 @@ The same folder works for vanilla enchantments. Put a file at
 and it replaces the built-in Sharpness costs completely. Delete the file
 and restart to go back to the default.
 
+## Inspirations shelves
+
+The server boolean `bookshelves.enableInspirationsBookshelves` in
+`config/immersiveenchanting/server.cfg` defaults to `true`. Ancient Books
+in an Inspirations shelf (`inspirations:bookshelf`) inside the Bookshelf
+ring unlock their enchantments, just as in a Chiseled Bookshelf. Set it
+to `false` to stop reading Inspirations shelves.
+
+Inspirations' default keywords accept the Ancient Book. If your pack's
+Inspirations keywords exclude `ancient_book`, add an Inspirations
+override for `immersiveenchanting:ancient_book` so it can be placed in
+the shelf.
+
 ## Tier upgrades with So Many Enchantments
 
 With So Many Enchantments (SME) 1.0.8 or newer, an enchantment at its max

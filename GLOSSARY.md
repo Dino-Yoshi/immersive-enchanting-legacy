@@ -16,6 +16,11 @@ _Avoid_: input slot, item slot
 The six-slot shelf block whose books a table scans.
 _Avoid_: bookcase
 
+**Inspirations shelf**:
+Inspirations' 14-slot bookshelf (`inspirations:bookshelf`). Ancient Books
+in it unlock enchantments inside the Bookshelf ring while
+`bookshelves.enableInspirationsBookshelves` is on.
+
 **Ancient Book**:
 A book holding one enchantment, which unlocks it for tables whose Bookshelf ring contains it.
 _Avoid_: enchanted book, lore book
