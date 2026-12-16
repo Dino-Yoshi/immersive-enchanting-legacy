@@ -1,6 +1,5 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
-import com.dinoyoshi.immersiveenchanting.loot.FreshChunks;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -13,6 +12,9 @@ import net.minecraft.util.math.BlockPos;
  * enchanted book mode, and a book stored in a chest or an item frame never changes.
  */
 final class FishingStructureScenarios {
+
+  /** Ticks for the chunks around a teleport to finish generating. */
+  private static final int SETTLE_TICKS = 100;
 
   private static final String ANCIENT_BOOK = "immersiveenchanting:ancient_book";
   private static final String ANCIENT_SHARPNESS = ANCIENT_BOOK + "=minecraft:sharpness";
@@ -104,7 +106,7 @@ final class FishingStructureScenarios {
     int z = Integer.parseInt(at.get(1));
     h.teleport(x + 0.5, TELEPORT_Y, z + 0.5, 0F, 0F);
     int chests = awaitChests(h);
-    h.awaitTicks(FreshChunks.ACTIVE_TICKS + 3);
+    h.awaitTicks(SETTLE_TICKS);
 
     BlockPos frame = new BlockPos(x - 2, TELEPORT_Y, z);
     BlockPos container = new BlockPos(x + 2, TELEPORT_Y, z);
