@@ -11,118 +11,24 @@ class FreshChunksTest {
   private static final String NETHER = "nether";
 
   @Test
-  void freshChunkIsRecent() {
+  void freshChunkStaysFreshUntilItUnloads() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
     chunks.takeFresh(true, OVERWORLD, 1, 1);
-
-    assertTrue(chunks.isRecent(true, OVERWORLD, 1, 1));
-    assertTrue(chunks.hasRecent());
-  }
-
-  @Test
-  void chunkReadFromDiskIsNotRecent() {
-    FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.noteDiskRead(OVERWORLD, 1, 1);
-    chunks.takeFresh(true, OVERWORLD, 1, 1);
-
-    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
-    assertFalse(chunks.hasRecent());
-  }
-
-  @Test
-  void freshChunkStaysRecentForTheWindowThenExpires() {
-    FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.takeFresh(true, OVERWORLD, 1, 1);
-
-    for (int tick = 1; tick < FreshChunks.RECENT_TICKS; tick++) {
-      chunks.advance(true);
-    }
-    assertTrue(chunks.isRecent(true, OVERWORLD, 1, 1));
-
-    chunks.advance(true);
-
-    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
-    assertFalse(chunks.hasRecent());
-  }
-
-  @Test
-  void chunkReadFromDiskAfterBeingFreshIsNoLongerRecent() {
-    FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.takeFresh(true, OVERWORLD, 1, 1);
-    chunks.noteDiskRead(OVERWORLD, 1, 1);
-    chunks.takeFresh(true, OVERWORLD, 1, 1);
-
-    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
-  }
-
-  @Test
-  void recentChunksOfAnotherWorldAreSeparate() {
-    FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.takeFresh(true, OVERWORLD, 1, 1);
-
-    assertFalse(chunks.isRecent(true, NETHER, 1, 1));
-  }
-
-  @Test
-  void offTheServerThreadNothingIsRecentAndTimeDoesNotPass() {
-    FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.takeFresh(true, OVERWORLD, 1, 1);
-
-    assertFalse(chunks.isRecent(false, OVERWORLD, 1, 1));
-    for (int tick = 0; tick < FreshChunks.RECENT_TICKS; tick++) {
-      chunks.advance(false);
-    }
-    assertTrue(chunks.isRecent(true, OVERWORLD, 1, 1));
-  }
-
-  @Test
-  void freshChunkStaysFreshAfterItIsNoLongerRecent() {
-    FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.takeFresh(true, OVERWORLD, 1, 1);
-    for (int tick = 0; tick < FreshChunks.RECENT_TICKS; tick++) {
-      chunks.advance(true);
-    }
 
     assertTrue(chunks.isFresh(true, OVERWORLD, 1, 1));
-    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
+
+    chunks.forget(true, OVERWORLD, 1, 1);
+
+    assertFalse(chunks.isFresh(true, OVERWORLD, 1, 1));
   }
 
   @Test
-  void refreshMakesAFreshChunkRecentAgain() {
-    FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.takeFresh(true, OVERWORLD, 1, 1);
-    for (int tick = 0; tick < FreshChunks.RECENT_TICKS; tick++) {
-      chunks.advance(true);
-    }
-
-    chunks.refresh(true, OVERWORLD, 1, 1);
-
-    assertTrue(chunks.isRecent(true, OVERWORLD, 1, 1));
-  }
-
-  @Test
-  void refreshLeavesAChunkThatWasNeverFreshAlone() {
+  void chunkReadFromDiskIsNeverFresh() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
     chunks.noteDiskRead(OVERWORLD, 1, 1);
     chunks.takeFresh(true, OVERWORLD, 1, 1);
 
-    chunks.refresh(true, OVERWORLD, 1, 1);
-    chunks.refresh(true, OVERWORLD, 5, 5);
-
-    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
-    assertFalse(chunks.isRecent(true, OVERWORLD, 5, 5));
-  }
-
-  @Test
-  void unloadedChunkIsNoLongerFreshOrRecent() {
-    FreshChunks<String, Tile> chunks = new FreshChunks<>();
-    chunks.takeFresh(true, OVERWORLD, 1, 1);
-
-    chunks.forget(true, OVERWORLD, 1, 1);
-    chunks.refresh(true, OVERWORLD, 1, 1);
-
     assertFalse(chunks.isFresh(true, OVERWORLD, 1, 1));
-    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
   }
 
   @Test
@@ -136,18 +42,92 @@ class FreshChunksTest {
   }
 
   @Test
-  void offTheServerThreadRefreshAndForgetDoNothing() {
+  void freshChunksOfAnotherWorldAreSeparate() {
     FreshChunks<String, Tile> chunks = new FreshChunks<>();
     chunks.takeFresh(true, OVERWORLD, 1, 1);
-    for (int tick = 0; tick < FreshChunks.RECENT_TICKS; tick++) {
+
+    assertFalse(chunks.isFresh(true, NETHER, 1, 1));
+  }
+
+  @Test
+  void offTheServerThreadNoChunkIsFreshAndForgetDoesNothing() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.takeFresh(true, OVERWORLD, 1, 1);
+
+    chunks.forget(false, OVERWORLD, 1, 1);
+
+    assertFalse(chunks.isFresh(false, OVERWORLD, 1, 1));
+    assertTrue(chunks.isFresh(true, OVERWORLD, 1, 1));
+  }
+
+  @Test
+  void generationIsNotActiveAtFirst() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+
+    assertFalse(chunks.isActive());
+  }
+
+  @Test
+  void firstActivationStartsABurstAndLaterOnesDoNot() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+
+    assertTrue(chunks.activate(true));
+    assertFalse(chunks.activate(true));
+    assertTrue(chunks.isActive());
+  }
+
+  @Test
+  void generationStaysActiveForTheWindowThenEnds() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.activate(true);
+
+    for (int tick = 1; tick < FreshChunks.ACTIVE_TICKS; tick++) {
+      chunks.advance(true);
+    }
+    assertTrue(chunks.isActive());
+
+    chunks.advance(true);
+
+    assertFalse(chunks.isActive());
+  }
+
+  @Test
+  void activatingAgainRestartsTheWindow() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.activate(true);
+    for (int tick = 1; tick < FreshChunks.ACTIVE_TICKS; tick++) {
       chunks.advance(true);
     }
 
-    chunks.refresh(false, OVERWORLD, 1, 1);
-    chunks.forget(false, OVERWORLD, 1, 1);
+    chunks.activate(true);
+    chunks.advance(true);
 
-    assertFalse(chunks.isRecent(true, OVERWORLD, 1, 1));
-    assertTrue(chunks.isFresh(true, OVERWORLD, 1, 1));
+    assertTrue(chunks.isActive());
+  }
+
+  @Test
+  void aNewBurstStartsAfterTheWindowEnds() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+    chunks.activate(true);
+    for (int tick = 0; tick < FreshChunks.ACTIVE_TICKS; tick++) {
+      chunks.advance(true);
+    }
+
+    assertTrue(chunks.activate(true));
+  }
+
+  @Test
+  void offTheServerThreadNothingActivatesAndTimeDoesNotPass() {
+    FreshChunks<String, Tile> chunks = new FreshChunks<>();
+
+    assertFalse(chunks.activate(false));
+    assertFalse(chunks.isActive());
+
+    chunks.activate(true);
+    for (int tick = 0; tick < FreshChunks.ACTIVE_TICKS; tick++) {
+      chunks.advance(false);
+    }
+    assertTrue(chunks.isActive());
   }
 
   @Test

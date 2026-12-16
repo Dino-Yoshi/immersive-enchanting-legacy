@@ -183,7 +183,7 @@ final class FreshChunkScenarios {
     try {
       int chunkX = 1314;
       provide(h, chunkX);
-      h.awaitTicks(FreshChunks.RECENT_TICKS + 3);
+      h.awaitTicks(FreshChunks.ACTIVE_TICKS + 3);
       GeneratedChestScenarios.query(
           h, "plan " + OVERWORLD + " " + chunkX + " " + ROW + " " + POST_POINT);
       GeneratedChestScenarios.request(h, chunkX);
@@ -208,7 +208,7 @@ final class FreshChunkScenarios {
       provide(h, chunkX + 2);
       GeneratedChestScenarios.query(
           h, "provide " + OVERWORLD + " " + (chunkX + 2) + " " + (ROW + 1));
-      h.awaitTicks(FreshChunks.RECENT_TICKS + 3);
+      h.awaitTicks(FreshChunks.ACTIVE_TICKS + 3);
       GeneratedChestScenarios.query(
           h,
           "plan "

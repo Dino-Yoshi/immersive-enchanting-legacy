@@ -32,8 +32,9 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
  * Converts the vanilla enchanted books that world generation places into a container, whichever mod
  * places it. A scope opens when a chunk starts populating, and the closer, the last world
  * generator, converts the containers the scope found. A chunk that was generated, rather than read
- * from disk, is converted as it loads, and swept at the end of each tick for a few seconds, for
- * structures that are built outside populate. Nothing is opened or converted off the server thread.
+ * from disk, is converted as it loads, and every chunk generated this session is swept at the end
+ * of each tick while generation is active, for structures that are built outside populate. Nothing
+ * is opened or converted off the server thread.
  */
 @Mod.EventBusSubscriber(modid = ImmersiveEnchanting.MODID)
 public final class GeneratedChestHandler {
@@ -70,44 +71,25 @@ public final class GeneratedChestHandler {
     for (TileEntity tile : chunk.getTileEntityMap().values()) {
       convertGenerated(tile);
     }
+    startGeneration(chunk.getWorld());
   }
 
   /**
-   * Leaves the containers that a fresh chunk already holds when a populate starts next to it, since
-   * they are older than the generation, and may be a player's. The chunk is recent from then on, so
-   * a populate nested inside this one does not shield what this one adds.
+   * Leaves the containers that the fresh chunks already hold when a burst of generation starts,
+   * since they are older than it, and may be a player's.
    */
   @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
-  public static void protectExisting(PopulateChunkEvent.Pre event) {
-    if (!onServerThread() || !followsMode()) {
-      return;
-    }
-    World world = event.getWorld();
-    for (int dx = -1; dx <= 1; dx++) {
-      for (int dz = -1; dz <= 1; dz++) {
-        int x = event.getChunkX() + dx;
-        int z = event.getChunkZ() + dz;
-        Chunk chunk = world.getChunkProvider().getLoadedChunk(x, z);
-        if (chunk != null
-            && CHUNKS.isFresh(true, world, x, z)
-            && !CHUNKS.isRecent(true, world, x, z)) {
-          chunk.getTileEntityMap().values().forEach(tile -> CHUNKS.shield(true, tile));
-        }
-        CHUNKS.refresh(true, world, x, z);
-      }
+  public static void startOnPopulate(PopulateChunkEvent.Pre event) {
+    if (onServerThread() && followsMode()) {
+      startGeneration(event.getWorld());
     }
   }
 
-  /** Makes the fresh chunks around a populated chunk recent again, for what it added to them. */
+  /** Keeps generation active until a few ticks after the populate step ends. */
   @SubscribeEvent(receiveCanceled = true)
-  public static void sweepAfterPopulate(PopulateChunkEvent.Post event) {
-    if (!onServerThread()) {
-      return;
-    }
-    for (int dx = -1; dx <= 1; dx++) {
-      for (int dz = -1; dz <= 1; dz++) {
-        CHUNKS.refresh(true, event.getWorld(), event.getChunkX() + dx, event.getChunkZ() + dz);
-      }
+  public static void endOnPopulate(PopulateChunkEvent.Post event) {
+    if (onServerThread() && followsMode()) {
+      CHUNKS.activate(true);
     }
   }
 
@@ -118,20 +100,20 @@ public final class GeneratedChestHandler {
   }
 
   /**
-   * Converts the containers a structure adds to a fresh chunk after the chunk's load event, as one
-   * built while its chunk generates does. Only chunks that were fresh, or next to a populate, in
-   * the last few ticks are swept.
+   * Converts the containers that a structure adds to any chunk generated this session while
+   * generation is active, as one built while its chunk generates does, outside the populate that
+   * placed it.
    */
   @SubscribeEvent
   public static void sweepFreshChunks(TickEvent.ServerTickEvent event) {
     if (event.phase != TickEvent.Phase.END || !onServerThread()) {
       return;
     }
-    if (followsMode() && CHUNKS.hasRecent()) {
+    if (followsMode() && CHUNKS.isActive()) {
       for (WorldServer world : FMLCommonHandler.instance().getMinecraftServerInstance().worlds) {
         for (TileEntity tile : new ArrayList<>(world.loadedTileEntityList)) {
           BlockPos pos = tile.getPos();
-          if (CHUNKS.isRecent(true, world, pos.getX() >> 4, pos.getZ() >> 4)
+          if (CHUNKS.isFresh(true, world, pos.getX() >> 4, pos.getZ() >> 4)
               && CHUNKS.claimForSweep(true, tile)
               && !DeferredGeneratedBooks.mark(tile)) {
             convert(tile);
@@ -140,6 +122,18 @@ public final class GeneratedChestHandler {
       }
     }
     CHUNKS.advance(true);
+  }
+
+  /** Activates generation, and at the start of a burst shields what the fresh chunks hold. */
+  private static void startGeneration(World world) {
+    if (CHUNKS.activate(true)) {
+      for (TileEntity tile : new ArrayList<>(world.loadedTileEntityList)) {
+        BlockPos pos = tile.getPos();
+        if (CHUNKS.isFresh(true, world, pos.getX() >> 4, pos.getZ() >> 4)) {
+          CHUNKS.shield(true, tile);
+        }
+      }
+    }
   }
 
   /** Drops any scope a failed generator left open, so it cannot match a later chunk. */

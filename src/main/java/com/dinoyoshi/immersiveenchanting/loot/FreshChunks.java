@@ -3,10 +3,7 @@ package com.dinoyoshi.immersiveenchanting.loot;
 import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -17,25 +14,23 @@ import java.util.Set;
  * <p>A chunk read from disk is noted before its load event, from any thread, since a missed note
  * would take a disk chunk for a fresh one. A load with no note is a fresh chunk, and a note is
  * forgotten once a load uses it, so a chunk loaded again needs a new note. A fresh chunk stays
- * recent for a number of ticks, because a structure built while it generates can add containers to
- * it after its load event. Generation next to it makes it recent again until it unloads. A claimed
- * tile entity is held weakly by identity, so the scope closer and the load step never both handle
- * one container.
+ * known until it unloads. Generation is active from a fresh load or a populate until a number of
+ * ticks after the last one, because a structure can add containers to any chunk generated this
+ * session while it builds, outside the populate that placed it. A claimed tile entity is held
+ * weakly by identity, so the scope closer, the load step and the sweep never handle one container
+ * twice.
  *
  * @param <W> the world type
  * @param <T> the tile entity type
  */
 public final class FreshChunks<W, T> {
 
-  /**
-   * The ticks a fresh chunk stays recent: long enough for the generation that built it, too short
-   * for a player.
-   */
-  public static final int RECENT_TICKS = 5;
+  /** The ticks generation stays active after its last event. */
+  public static final int ACTIVE_TICKS = 5;
 
   private final Set<ChunkKey<W>> fromDisk = new HashSet<>();
   private final Set<ChunkKey<W>> fresh = new HashSet<>();
-  private final Map<ChunkKey<W>, Integer> recent = new HashMap<>();
+  private int activeTicks;
   private final Set<ClaimedTile<T>> claimed = new HashSet<>();
   private final Set<ClaimedTile<T>> shielded = new HashSet<>();
   private final ReferenceQueue<T> collected = new ReferenceQueue<>();
@@ -56,11 +51,9 @@ public final class FreshChunks<W, T> {
     ChunkKey<W> key = new ChunkKey<>(world, chunkX, chunkZ);
     if (fromDisk.remove(key)) {
       fresh.remove(key);
-      recent.remove(key);
       return false;
     }
     fresh.add(key);
-    recent.put(key, RECENT_TICKS);
     return true;
   }
 
@@ -70,48 +63,34 @@ public final class FreshChunks<W, T> {
   }
 
   /**
-   * Makes a fresh chunk recent again, because generation next to it can still add containers to it.
-   * A chunk that is not fresh stays as it is.
+   * Marks generation active for the next {@link #ACTIVE_TICKS} ticks. Returns true when it was not
+   * active before, which is the start of a burst of generation.
    */
-  public synchronized void refresh(boolean serverThread, W world, int chunkX, int chunkZ) {
-    ChunkKey<W> key = new ChunkKey<>(world, chunkX, chunkZ);
-    if (serverThread && fresh.contains(key)) {
-      recent.put(key, RECENT_TICKS);
+  public synchronized boolean activate(boolean serverThread) {
+    if (!serverThread) {
+      return false;
+    }
+    boolean start = activeTicks == 0;
+    activeTicks = ACTIVE_TICKS;
+    return start;
+  }
+
+  /** Tells whether generation is active. */
+  public synchronized boolean isActive() {
+    return activeTicks > 0;
+  }
+
+  /** Ends one tick of the active window. */
+  public synchronized void advance(boolean serverThread) {
+    if (serverThread && activeTicks > 0) {
+      activeTicks--;
     }
   }
 
   /** Forgets a chunk that has unloaded. */
   public synchronized void forget(boolean serverThread, W world, int chunkX, int chunkZ) {
     if (serverThread) {
-      ChunkKey<W> key = new ChunkKey<>(world, chunkX, chunkZ);
-      fresh.remove(key);
-      recent.remove(key);
-    }
-  }
-
-  /** Tells whether a chunk was fresh within the last {@link #RECENT_TICKS} ticks. */
-  public synchronized boolean isRecent(boolean serverThread, W world, int chunkX, int chunkZ) {
-    return serverThread && recent.containsKey(new ChunkKey<>(world, chunkX, chunkZ));
-  }
-
-  /** Tells whether any chunk is still recent. */
-  public synchronized boolean hasRecent() {
-    return !recent.isEmpty();
-  }
-
-  /** Ages the recent chunks by one tick, and forgets those that are out of ticks. */
-  public synchronized void advance(boolean serverThread) {
-    if (!serverThread) {
-      return;
-    }
-    Iterator<Map.Entry<ChunkKey<W>, Integer>> entries = recent.entrySet().iterator();
-    while (entries.hasNext()) {
-      Map.Entry<ChunkKey<W>, Integer> entry = entries.next();
-      if (entry.getValue() <= 1) {
-        entries.remove();
-      } else {
-        entry.setValue(entry.getValue() - 1);
-      }
+      fresh.remove(new ChunkKey<>(world, chunkX, chunkZ));
     }
   }
 
