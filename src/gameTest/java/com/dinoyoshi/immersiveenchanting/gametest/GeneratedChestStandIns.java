@@ -60,7 +60,9 @@ final class GeneratedChestStandIns {
     /** Fills on the chunk's load event, before the load step, outside any population scope. */
     GENERATED(0),
     /** Fills after the chunk has loaded and populated, outside any population scope. */
-    LATE(12);
+    LATE(12),
+    /** Fills on the populate post event, after the closer, outside any population scope. */
+    POST(8);
 
     final int offset;
 
@@ -127,6 +129,7 @@ final class GeneratedChestStandIns {
     MinecraftForge.EVENT_BUS.register(new Listener());
     MinecraftForge.TERRAIN_GEN_BUS.register(new PopulateListener());
     MinecraftForge.EVENT_BUS.register(new LoadListener());
+    MinecraftForge.EVENT_BUS.register(new PostListener());
     GameRegistry.registerWorldGenerator(new Generator(Point.LOW), LOW_WEIGHT);
     GameRegistry.registerWorldGenerator(new Generator(Point.HIGH), HIGH_WEIGHT);
   }
@@ -428,6 +431,15 @@ final class GeneratedChestStandIns {
     public void onChunkLoad(ChunkEvent.Load event) {
       Chunk chunk = event.getChunk();
       stand(chunk.getWorld(), chunk.x, chunk.z, Point.GENERATED);
+    }
+  }
+
+  /** The stand-in for the end of the populate step, which runs after every world generator. */
+  public static final class PostListener {
+
+    @SubscribeEvent
+    public void onPopulatePost(PopulateChunkEvent.Post event) {
+      stand(event.getWorld(), event.getChunkX(), event.getChunkZ(), Point.POST);
     }
   }
 

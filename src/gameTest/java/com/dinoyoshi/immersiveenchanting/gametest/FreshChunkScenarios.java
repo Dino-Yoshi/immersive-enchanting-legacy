@@ -1,6 +1,7 @@
 package com.dinoyoshi.immersiveenchanting.gametest;
 
 import com.dinoyoshi.immersiveenchanting.config.ServerConfig.EnchantedBookLootMode;
+import com.dinoyoshi.immersiveenchanting.loot.FreshChunks;
 import java.util.Arrays;
 import java.util.List;
 
@@ -15,6 +16,7 @@ final class FreshChunkScenarios {
   private static final int ROW = 1000;
   private static final String FRESH_POINT = "GENERATED";
   private static final String LATE_POINT = "LATE";
+  private static final String POST_POINT = "POST";
   private static final String FRESH_COUNT = "generated";
   private static final String VANILLA_BOOK = "enchanted_book";
   private static final String ANCIENT_BOOK = "ancient_book";
@@ -31,7 +33,9 @@ final class FreshChunkScenarios {
         new Scenario("generated-chest-fresh-chunk-option-off", FreshChunkScenarios::optionOff),
         new Scenario("generated-chest-fresh-chunk-from-disk", FreshChunkScenarios::fromDisk),
         new Scenario("generated-chest-fresh-chunk-late-replace", FreshChunkScenarios::lateReplace),
-        new Scenario("generated-chest-fresh-chunk-late-off", FreshChunkScenarios::lateOff));
+        new Scenario("generated-chest-fresh-chunk-late-off", FreshChunkScenarios::lateOff),
+        new Scenario(
+            "generated-chest-fresh-chunk-after-populate", FreshChunkScenarios::afterPopulate));
   }
 
   /** The chest of a fresh chunk ends with two Ancient Books, not the vanilla book. */
@@ -161,6 +165,28 @@ final class FreshChunkScenarios {
       GeneratedChestScenarios.request(h, chunkX);
       String chests = GeneratedChestScenarios.chests(h, chunkX);
       h.check(isVanilla(chests), "the option off changed the late chest: " + chests);
+      return chests;
+    } finally {
+      restore(h);
+    }
+  }
+
+  /**
+   * A chunk that loaded long before it populates still has its chest converted, when a structure
+   * adds the chest after the populate step has finished.
+   */
+  private static String afterPopulate(Harness h) throws Exception {
+    setOption(h, true);
+    setMode(h, EnchantedBookLootMode.REPLACE);
+    try {
+      int chunkX = 1314;
+      provide(h, chunkX);
+      h.awaitTicks(FreshChunks.RECENT_TICKS + 3);
+      GeneratedChestScenarios.query(
+          h, "plan " + OVERWORLD + " " + chunkX + " " + ROW + " " + POST_POINT);
+      GeneratedChestScenarios.request(h, chunkX);
+      String chests = GeneratedChestScenarios.chests(h, chunkX);
+      h.check(isConverted(chests), "the chest added after populate was not converted: " + chests);
       return chests;
     } finally {
       restore(h);
