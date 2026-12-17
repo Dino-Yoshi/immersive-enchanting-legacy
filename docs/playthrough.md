@@ -14,6 +14,14 @@ It runs the unit tests, the game tests and the dedicated-server tests on a headl
 
 A step is a fail when any scenario behind it fails, so a red line names the exact scenario to look at.
 
+`runGameTestLaunches` also includes the separate `runGameTestsInspirations`
+launch with Inspirations 0.2.9 and Mantle 1.3.3.55. On 2026-12-16 it added
+16.4 seconds wall time with compiled classes, including private headless
+display startup and shutdown; the single scenario took about 2 seconds.
+It checks the live shelf against the 14-slot fixture and tests both config
+settings in one process. The playthrough runner above does not include
+this separate launch.
+
 ## 2. Look at the rest by hand (5 minutes)
 
 The runner checks counts, items, packets, sounds by name, volume and pitch, and saved state. It can't tell whether something looks or feels right. Run `scripts/playthrough.sh start`, then `scripts/playthrough.sh client`, and check these. You get the kit, 30 levels, a shelf station at `-6 4 8` and an enchanting station at `6 4 8`.

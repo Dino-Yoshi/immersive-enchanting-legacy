@@ -32,6 +32,10 @@ public final class ServerConfig {
 
   public static final class Bookshelves {
 
+    @Config.Comment("Allow Ancient Books in Inspirations bookshelves to unlock enchantments.")
+    @Config.LangKey("immersiveenchanting.config.enable_inspirations_bookshelves")
+    public boolean enableInspirationsBookshelves = true;
+
     @Config.Comment(
         "The number of blocks in the X-position that the enchanting table can detect chiseled bookshelves. Each 'row' can hold up to 96 books. If you have many enchantments, you may need to increase this value to provide more space.")
     @Config.LangKey("immersiveenchanting.config.bookshelf_search_x")

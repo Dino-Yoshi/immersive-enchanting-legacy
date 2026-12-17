@@ -13,13 +13,14 @@ final class Scenario {
   /**
    * The game launch a scenario runs in. Each scenario belongs to exactly one launch: NO_SME without
    * So Many Enchantments, SME_STABLE with its player stable config, SME_DEFAULT with its default
-   * config, SME_BETA with its player beta config.
+   * config, SME_BETA with its player beta config, INSPIRATIONS with Inspirations and Mantle.
    */
   enum Launch {
     NO_SME,
     SME_STABLE,
     SME_DEFAULT,
-    SME_BETA
+    SME_BETA,
+    INSPIRATIONS
   }
 
   final String name;
