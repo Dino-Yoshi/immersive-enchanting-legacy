@@ -695,9 +695,13 @@ loot {
             from layout.projectDirectory.dir("${smeConfigDir}/player-stable")
             into new File(serverDir, 'config')
         }
+        // The earlier phases left a stub for every SME enchantment. The stable config registers only some
+        // of them, so the stubs for the rest would be reported as unrecognised.
+        def smeCosts = new File(serverDir, 'config/immersiveenchanting/enchantment_costs/somanyenchantments')
+        smeCosts.deleteDir()
         project.copy {
             from layout.projectDirectory.dir('src/gameTest/resources/dedicated-sme-costs/somanyenchantments')
-            into new File(serverDir, 'config/immersiveenchanting/enchantment_costs/somanyenchantments')
+            into smeCosts
         }
         def smeSync = startServer('server-console-sme-sync.txt')
         try {
