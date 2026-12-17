@@ -58,7 +58,7 @@ def warnings():
     if not os.path.exists(client) or not os.path.exists(console):
         return None
     chat = [l for l in open(client, errors="replace") if re.search(r"\[CHAT\] \[ImmersiveEnchanting\]", l, re.I)]
-    errors = [l for l in open(console, errors="replace") if re.search(r"ERROR\].*immersiveenchanting", l, re.I)]
+    errors = [l for l in open(console, errors="replace") if re.search(r"ERROR\] \[immersiveenchanting\]", l, re.I)]
     others = [l for l in errors if not SME_MISSING.search(l)]
     # The join warning is about missing cost files of any id, so it is expected only when all of them are SME's.
     found = [l for l in chat if not (COST_WARNING in l and not others)]
